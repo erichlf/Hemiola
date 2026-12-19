@@ -74,10 +74,16 @@ published, so the pinned ARMv6 toolchain and sysroot from
 is used instead:
 
 ```bash
+sudo apt update
+sudo apt install -y cmake git curl xz-utils
+
 mkdir -p "$HOME/opt"
-curl -fsSL -o /tmp/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz \
+tmpdir="$(mktemp -d)"
+curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
   https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-tar -xJf /tmp/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz -C "$HOME/opt"
+echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
+tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
+rm -rf "$tmpdir"
 
 cmake -B build-armhf \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" \
