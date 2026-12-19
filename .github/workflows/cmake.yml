@@ -37,4 +37,59 @@ jobs:
       # Execute tests defined by the CMake configuration.  
       # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       run: ctest -C ${{env.BUILD_TYPE}}
+
+  sanitizers:
+    # TODO: remove continue-on-error and make this job required after <follow-up-issue-url>
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [ g++, clang++ ]
+    env:
+      BUILD_TYPE: RelWithDebInfo
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+    steps:
+    - name: Install gtest
+      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+
+    - uses: actions/checkout@v4
+
+    - name: Configure CMake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_CXX_COMPILER=${{matrix.cxx}} -DHEMIOLA_ENABLE_SANITIZERS=ON
+
+    - name: Build
+      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+
+    - name: Test
+      working-directory: ${{github.workspace}}/build/
+      run: ctest --output-on-failure
+
+  valgrind:
+    # TODO: remove continue-on-error and make this job required after <follow-up-issue-url>
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    env:
+      BUILD_TYPE: RelWithDebInfo
+
+    steps:
+    - name: Install gtest
+      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+
+    - uses: actions/checkout@v4
+
+    # valgrind must be installed before configure so CTest finds it on PATH
+    - name: Install valgrind
+      run: sudo apt-get update && sudo apt-get install -y valgrind
+
+    - name: Configure CMake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+
+    - name: Build
+      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+
+    - name: Memcheck
+      working-directory: ${{github.workspace}}/build/
+      run: ctest -T memcheck
       
