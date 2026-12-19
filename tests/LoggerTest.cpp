@@ -77,7 +77,8 @@ TEST ( LoggerTest, messageFormat )
     spdlog::default_logger()->flush();
     spdlog::shutdown();
     ASSERT_EQ ( sink->messages().size(), 1u );
-    EXPECT_TRUE ( std::regex_match ( sink->messages()[0], std::regex ( R"(\[[0-9]+\] hello\s*)" ) ) );
+    EXPECT_TRUE (
+        std::regex_match ( sink->messages() [0], std::regex ( R"(\[[0-9]+\] hello\s*)" ) ) );
 }
 
 TEST ( LoggerTest, levelFilter )
@@ -91,7 +92,8 @@ TEST ( LoggerTest, levelFilter )
     spdlog::set_level ( spdlog::level::info );
     spdlog::shutdown();
     ASSERT_EQ ( sink->messages().size(), 1u );
-    EXPECT_TRUE ( std::regex_match ( sink->messages()[0], std::regex ( R"(\[[0-9]+\] shown\s*)" ) ) );
+    EXPECT_TRUE (
+        std::regex_match ( sink->messages() [0], std::regex ( R"(\[[0-9]+\] shown\s*)" ) ) );
 }
 
 TEST ( LoggerTest, stderrFallback )
@@ -114,7 +116,7 @@ TEST ( LoggerTest, stderrFallback )
     close ( savedStderr );
 
     std::rewind ( captured );
-    char buffer[256] = {};
+    char buffer [256] = {};
     const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, captured );
     std::fclose ( captured );
 
