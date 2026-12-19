@@ -54,7 +54,7 @@ void hemiola::Hemiola::addKey ( const unsigned int key )
         return;
     }
 
-    auto notShiftOrAltGr = [this] ( const auto key ) -> bool {
+    auto notShiftOrAltGr = [] ( const auto key ) -> bool {
         return key != KEY_RIGHTALT && key != KEY_RIGHTSHIFT && key != KEY_LEFTSHIFT;
     };
 
