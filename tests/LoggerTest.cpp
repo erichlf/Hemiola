@@ -1,0 +1,122 @@
+/*
+  MIT License
+  Copyright (c) 2021-2022 Erich L Foster
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+*/
+#include "Logger.h"
+
+#include <gtest/gtest.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/spdlog.h>
+#include <unistd.h>
+
+#include <cstdio>
+#include <mutex>
+#include <regex>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace
+{
+    class RecordingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        const std::vector<std::string>& messages() const { return m_Messages; }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            m_Messages.emplace_back ( msg.payload.data(), msg.payload.size() );
+        }
+
+        void flush_() override {}
+
+    private:
+        std::vector<std::string> m_Messages;
+    };
+
+    class ThrowingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& ) override
+        {
+            throw std::runtime_error ( "journald failed" );
+        }
+
+        void flush_() override {}
+    };
+}
+
+TEST ( LoggerTest, defaultLoggerName )
+{
+    hemiola::Logger logger;
+    spdlog::default_logger()->flush();
+    EXPECT_EQ ( spdlog::default_logger()->name(), "hemiola" );
+}
+
+TEST ( LoggerTest, messageFormat )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink );
+    LOG ( INFO, "hello" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_TRUE ( std::regex_match ( sink->messages()[0], std::regex ( R"(\[[0-9]+\] hello\s*)" ) ) );
+}
+
+TEST ( LoggerTest, levelFilter )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink );
+    spdlog::set_level ( spdlog::level::warn );
+    LOG ( INFO, "filtered" );
+    LOG ( WARN, "shown" );
+    spdlog::default_logger()->flush();
+    spdlog::set_level ( spdlog::level::info );
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_TRUE ( std::regex_match ( sink->messages()[0], std::regex ( R"(\[[0-9]+\] shown\s*)" ) ) );
+}
+
+TEST ( LoggerTest, stderrFallback )
+{
+    FILE* captured = std::tmpfile();
+    ASSERT_NE ( captured, nullptr );
+    std::fflush ( stderr );
+    const int savedStderr = dup ( STDERR_FILENO );
+    ASSERT_NE ( savedStderr, -1 );
+    ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
+
+    auto sink = std::make_shared<ThrowingSink>();
+    hemiola::Logger logger ( sink );
+    LOG ( ERROR, "fallback" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    std::fflush ( stderr );
+
+    dup2 ( savedStderr, STDERR_FILENO );
+    close ( savedStderr );
+
+    std::rewind ( captured );
+    char buffer[256] = {};
+    const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, captured );
+    std::fclose ( captured );
+
+    EXPECT_NE ( std::string ( buffer, size ).find ( "] fallback" ), std::string::npos );
+}

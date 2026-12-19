@@ -24,6 +24,14 @@
 
 #include <memory>
 
+namespace spdlog
+{
+    namespace sinks
+    {
+        class sink;
+    }
+}
+
 using spdlog::source_loc;
 using spdlog::level::level_enum;
 /*!
@@ -48,14 +56,9 @@ namespace hemiola
 
         /*!
          * @brief Logger CTOR
-         * @param logFile location of the log file
-         * @param maxSize the maximum size of log files in bytes
-         * @param maxFiles the maximum number of files to maintain
-         * @post creates a daily spdlogger that output to logFile
+         * @param sink sink that receives the formatted log line; a failure falls back to stderr
          */
-        Logger ( const std::string& logFile,
-                 const std::size_t maxSize,
-                 const std::size_t maxFiles );
+        explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
         Logger ( const Logger& ) = delete;
         Logger ( Logger&& ) = delete;
         Logger& operator= ( const Logger& ) = delete;
@@ -63,21 +66,6 @@ namespace hemiola
         ~Logger();
 
     private:
-        /*!
-         * @brief location of log file
-         */
-        std::string m_LogFile;
-
-        /*!
-         * @brief max log size in bytes
-         */
-        std::size_t m_MaxSize;
-
-        /*!
-         * @brief max number of files to maintain
-         */
-        std::size_t m_MaxFiles;
-
         /*!
          * @brief our logger
          */

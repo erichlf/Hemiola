@@ -13,6 +13,7 @@ things.
 - C++17 compiler, GCC >= v8, Clang >= v7, MSVC >= 2017
 - CMake >= v3.12
 - ICU4C
+- libsystemd-dev
 
 We also provide a `Dockerfile` and `devcontainer` for convenience.
 
@@ -24,7 +25,7 @@ preinstalled.
 For Ubuntu and Debian:
 
 ```bash
-sudo apt install gcc git cmake libicu-dev
+sudo apt install gcc git cmake libicu-dev libsystemd-dev
 ```
 
 To get the source code clone the repository
@@ -86,4 +87,15 @@ To run hemiola one simply can execute the following command on your rpi:
 sudo ./hemiola/build/hemiola
 ```
 
-Currently logging is output to `/var/log/hemiola/hemiola.log`
+## Logs
+Hemiola logs to the systemd journal. To view the logs:
+
+```bash
+journalctl -t hemiola
+```
+
+For priority and source location fields:
+
+```bash
+journalctl -t hemiola -o verbose
+```

@@ -11,7 +11,8 @@ RUN DEBIAN_FRONTEND=noninteractive \
     clang-format=1:14.0-55~exp2 \
     gdb=12.1-0ubuntu1~22.04 \
     libicu-dev=70.1-2 \
-    libgtest-dev=1.11.0-3
+    libgtest-dev=1.11.0-3 \
+    libsystemd-dev
 
 RUN useradd -m hemiola
 

@@ -8,6 +8,20 @@ option(BUILD_SHARED_LIBS "Build as shared library" ON)
 
 include(cmake/External.cmake)
 
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(SYSTEMD QUIET IMPORTED_TARGET libsystemd)
+endif()
+if(TARGET PkgConfig::SYSTEMD)
+    set(SYSTEMD_TARGET PkgConfig::SYSTEMD)
+else()
+    find_library(SYSTEMD_LIBRARY systemd)
+    if(NOT SYSTEMD_LIBRARY)
+        message(FATAL_ERROR "libsystemd not found. Install libsystemd-dev (Debian/Ubuntu).")
+    endif()
+    set(SYSTEMD_TARGET ${SYSTEMD_LIBRARY})
+endif()
+
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
 
 ##################  create a hemiola library ##################
@@ -26,7 +40,7 @@ add_library(hemiolalib
 
 add_dependencies(hemiolalib ${EXTERNAL_DEPENDENCIES})
 
-target_link_libraries(hemiolalib ${EXTERNAL_LIBS})
+target_link_libraries(hemiolalib ${EXTERNAL_LIBS} ${SYSTEMD_TARGET})
 
 target_include_directories(hemiolalib
     PUBLIC
