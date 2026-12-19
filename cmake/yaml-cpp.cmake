@@ -9,7 +9,7 @@ ExternalProject_Add(yaml-cpp
   PREFIX ${YAML-CPP_INSTALL_DIR}
   INSTALL_DIR ${YAML-CPP_INSTALL_DIR}
   GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
-  GIT_TAG "yaml-cpp-0.7.0"
+  GIT_TAG "yaml-cpp-0.9.0"
   CMAKE_ARGS
   -DCMAKE_INSTALL_PREFIX:PATH=${YAML-CPP_INSTALL_DIR}
   -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
