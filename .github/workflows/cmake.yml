@@ -91,5 +91,5 @@ jobs:
 
     - name: Memcheck
       working-directory: ${{github.workspace}}/build/
-      run: ctest -T memcheck
+      run: ctest -T memcheck --output-on-failure
       

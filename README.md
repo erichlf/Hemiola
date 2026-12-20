@@ -52,7 +52,7 @@ first-party targets with AddressSanitizer and UndefinedBehaviorSanitizer:
 cmake -B ./build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEMIOLA_ENABLE_SANITIZERS=ON
 cmake --build ./build-asan
 cd ./build-asan
-UBSAN_OPTIONS=halt_on_error=1 ctest --output-on-failure
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --output-on-failure
 ```
 
 `UBSAN_OPTIONS=halt_on_error=1` makes UBSan reports exit nonzero, so `ctest`
