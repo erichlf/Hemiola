@@ -49,10 +49,11 @@ namespace hemiola
         /*!
          * @brief read event from device
          * @param event input_event that we are going to save
+         * @return true if an event was read, false if a stop was requested
          * @throw IoException if we are unable to read from device
          * @assumption device has been opened for reading
          */
-        void read ( input_event& event ) override;
+        bool read ( input_event& event ) override;
 
     private:
         /*!

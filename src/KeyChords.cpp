@@ -23,11 +23,19 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <fstream>
 #include <queue>
 
 using namespace hemiola;
 
-const static std::string CONFIG { "config/settings.yml" };
+static std::string configPath()
+{
+    std::ifstream installed { HEMIOLA_CONFIG_PATH };
+    if ( installed.good() ) {
+        return HEMIOLA_CONFIG_PATH;
+    }
+    return "config/settings.yml";
+}
 
 const static char DEFAULT_DUP { '=' };
 const static char DEFAULT_PLURAL { ';' };
@@ -44,7 +52,7 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 
 void hemiola::KeyChords::buildMap()
 {
-    auto config = YAML::LoadFile ( CONFIG );
+    auto config = YAML::LoadFile ( configPath() );
 
     if ( config ["dup"] ) {
         m_Dup = m_KeyTable->getKeyCode ( config ["dup"].as<std::string>() );
@@ -108,8 +116,11 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
     }
 
     // we assume chords are written with letters first and then special characters
-    std::size_t end = seps.empty() ? chord.size() : seps.front() + 1;
-    seps.pop();
+    std::size_t end = chord.size();
+    if ( !seps.empty() ) {
+        end = seps.front() + 1;
+        seps.pop();
+    }
 
     std::set<unsigned int> chordSet;
     // empty spaces have been removed so don't worry about them

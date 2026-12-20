@@ -33,15 +33,31 @@ To get the source code clone the repository
 git clone --recurse-submodules https://github.com/erichlf/Hemiola.git
 ```
 
-To build Hemiola
+To build and install Hemiola
 
 ```bash
 cd Hemiola
-mkdir build
-cmake -B ./build .
-cmake --build ./build
-cmake --install ./build
+cmake -B build -DCMAKE_INSTALL_PREFIX=/usr/local .
+cmake --build build
+sudo cmake --install build
 ```
+
+The systemd units are generated at install time and follow the effective
+prefix, so `cmake --install build --prefix /usr` relocates the binary,
+library, headers, and units together with matching `ExecStart` paths. A
+non-standard prefix (e.g. `/opt/hemiola`) is not scanned by systemd,
+`sysusers.d`, or udev, so those files must be linked or copied into `/etc` or
+`/usr/lib` for the service setup below. The
+compiled-in config path and installed settings stay at the sysconfdir chosen
+when configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
+`/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
+existing `settings.yml`, so local edits are preserved.
+
+This installs the `hemiola` binary, `hemiola_usb`, the shared library, the
+public headers to `${prefix}/include`, `settings.yml` to the configured
+sysconfdir path above, the systemd units to
+`${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
+and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
 
 #### Sanitizer builds
 
@@ -67,7 +83,7 @@ sudo apt install valgrind
 cmake -B ./build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build ./build-valgrind
 cd ./build-valgrind
-ctest -T memcheck --output-on-failure
+ctest -T memcheck -LE install --output-on-failure
 ```
 
 `ctest -T memcheck` runs each test under
@@ -154,12 +170,11 @@ ssh pi@<ip-address-of-rpi>
 sudo apt install git
 
 git clone https://github.com/erichlf/hemiola
-cd hemiola/hid
+cd hemiola
 
-chmod +x install.sh
-chmod +x enableModules.sh
+chmod +x hid/enableModules.sh
 
-sudo ./install.sh
+sudo ./hid/enableModules.sh
 
 sudo shutdown
 ```
@@ -178,8 +193,32 @@ sudo python3 testHID.py
 > works
 in the editor that you left open.
 
-## Running Hemiola
-To run hemiola one simply can execute the following command on your rpi:
+## Running Hemiola as a Service
+After installing with `cmake --install` (see above), set up the service once:
+
+```bash
+# creates the hemiola system user and group (or just reboot)
+sudo systemd-sysusers
+
+# applies the /dev/hidg0 ownership rule (or just reboot)
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+
+# picks up the installed units
+sudo systemctl daemon-reload
+
+sudo systemctl enable --now hemiola-gadget.service hemiola.service
+```
+
+- `hemiola-gadget.service` runs the installed `hemiola_usb` as root first to
+  create the USB HID gadget (`/dev/hidg0`).
+- `hemiola.service` starts after the gadget service and runs the binary as
+  user `hemiola` in group `hemiola` with supplementary group `input`, so it can
+  read the keyboard event device and write `/dev/hidg0` without root.
+- `sudo systemctl stop hemiola` stops the service gracefully.
+- A failed run is restarted after 5 seconds by `Restart=on-failure`.
+
+To run hemiola in the foreground instead, execute:
 ```bash
 sudo ./hemiola/build/hemiola
 ```

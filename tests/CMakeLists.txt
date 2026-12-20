@@ -26,6 +26,15 @@ set_target_properties(HemiolaTest
     CXX_STANDARD 17
     )
 
+add_executable(KeyChordsTest KeyChordsTest.cpp)
+target_link_libraries(KeyChordsTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
+target_compile_definitions(KeyChordsTest PRIVATE HEMIOLA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+gtest_add_tests(TARGET KeyChordsTest)
+set_target_properties(KeyChordsTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
 add_executable(LoggerTest LoggerTest.cpp)
 target_link_libraries(LoggerTest hemiolalib hemiola_sanitizers GTest::GTest GTest::Main)
 gtest_add_tests(TARGET LoggerTest)
@@ -33,3 +42,21 @@ set_target_properties(LoggerTest
     PROPERTIES
     CXX_STANDARD 17
     )
+
+set(HEMIOLA_ALT_PREFIX "/opt/hemiola-test")
+add_test(NAME InstallLayoutTest
+    COMMAND ${CMAKE_COMMAND}
+        -DBUILD_DIR=${CMAKE_BINARY_DIR}
+        -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
+        -DDESTDIR=${CMAKE_BINARY_DIR}/install-layout-test
+        -DPREFIX=${CMAKE_INSTALL_PREFIX}
+        -DBINDIR=${CMAKE_INSTALL_FULL_BINDIR}
+        -DSYSCONFDIR=${CMAKE_INSTALL_FULL_SYSCONFDIR}
+        -DINCLUDEDIR=${CMAKE_INSTALL_FULL_INCLUDEDIR}
+        -DFULL_LIBDIR=${CMAKE_INSTALL_FULL_LIBDIR}
+        -DALT_PREFIX=${HEMIOLA_ALT_PREFIX}
+        -DALT_BINDIR=${HEMIOLA_ALT_PREFIX}/${CMAKE_INSTALL_BINDIR}
+        -DALT_LIBDIR=${HEMIOLA_ALT_PREFIX}/${CMAKE_INSTALL_LIBDIR}
+        -DALT_INCLUDEDIR=${HEMIOLA_ALT_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/InstallLayoutTest.cmake)
+set_tests_properties(InstallLayoutTest PROPERTIES LABELS install)

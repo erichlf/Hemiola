@@ -25,10 +25,12 @@
 
 #include <fcntl.h>
 #include <linux/input.h>
+#include <poll.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cassert>
+#include <cerrno>
 #include <fstream>
 #include <iostream>
 #include <queue>
@@ -37,6 +39,10 @@
 
 using namespace hemiola;
 using ScoredHID = std::pair<std::string, unsigned short>;
+
+static_assert ( std::atomic<int>::is_always_lock_free,
+                "stopRequested must be lock-free for the signal handler" );
+std::atomic<int> hemiola::stopRequested { 0 };
 
 hemiola::Keyboard::Keyboard()
     : InputHID()
@@ -51,14 +57,6 @@ void hemiola::Keyboard::open()
 
 std::string hemiola::Keyboard::getKeyboard()
 {
-    // better be safe than sory: while running other programs, switch user to nobody from root
-    if ( setegid ( 65534 ) < 0 ) {
-        throw CodedException ( "Unable to set user group to 65534", errno );
-    }
-    if ( seteuid ( 65534 ) < 0 ) {
-        throw CodedException ( "Unable to set user id to 65534", errno );
-    }
-
     // Look for devices with keybit bitmask that has keys a keyboard does
     // If a bitmask ends with 'e', it supports KEY_2, KEY_1, KEY_ESC, and KEY_RESERVED is set to 0,
     // so it's probably a keyboard keybit:
@@ -130,25 +128,39 @@ std::string hemiola::Keyboard::getKeyboard()
         throw KeyboardException ( "Couldn't determine keyboard." );
     }
 
-    // now we reclaim those root privileges
-    if ( setegid ( 0 ) < 0 ) {
-        throw CodedException ( "Unable to set user group to 0", errno );
-    }
-    if ( seteuid ( 0 ) < 0 ) {
-        throw CodedException ( "Unable to set user id to 0", errno );
-    }
-
     LOG ( INFO, "Found device: {}", devices.top().first );
 
     // Choose device with the best score
     return devices.top().first;
 }
 
-void hemiola::Keyboard::read ( input_event& event )
+bool hemiola::Keyboard::read ( input_event& event )
 {
     assert ( m_Opened );
 
-    if ( ::read ( m_HIDId, &event, sizeof ( struct input_event ) ) <= 0 ) {
-        throw IoException ( "Unable to read from input device", errno );
+    pollfd fd { m_HIDId, POLLIN, 0 };
+    while ( !hemiola::stopRequested ) {
+        const int ready = ::poll ( &fd, 1, 100 );
+        if ( ready < 0 ) {
+            if ( errno == EINTR ) {
+                continue;
+            }
+            throw IoException ( "Unable to poll input device", errno );
+        }
+        if ( ready == 0 ) {
+            continue;
+        }
+        if ( hemiola::stopRequested ) {
+            return false;
+        }
+        const ssize_t bytes = ::read ( m_HIDId, &event, sizeof ( struct input_event ) );
+        if ( bytes < 0 && errno == EINTR ) {
+            continue;
+        }
+        if ( bytes <= 0 ) {
+            throw IoException ( "Unable to read from input device", errno );
+        }
+        return true;
     }
+    return false;
 }
