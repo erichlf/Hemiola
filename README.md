@@ -43,8 +43,11 @@ sudo cmake --install build
 ```
 
 The systemd units are generated at install time and follow the effective
-prefix, so `cmake --install build --prefix /opt/hemiola` relocates the binary,
-library, headers, and units together with matching `ExecStart` paths. The
+prefix, so `cmake --install build --prefix /usr` relocates the binary,
+library, headers, and units together with matching `ExecStart` paths. A
+non-standard prefix (e.g. `/opt/hemiola`) is not scanned by systemd,
+`sysusers.d`, or udev, so those files must be linked or copied into `/etc` or
+`/usr/lib` for the service setup below. The
 compiled-in config path and installed settings stay at the sysconfdir chosen
 when configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
 `/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
