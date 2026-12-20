@@ -46,7 +46,7 @@ auto logger = hemiola::Logger();
 
 static void shutdownHandler ( int /*sig*/ )
 {
-    hemiola::stopRequested = true;
+    hemiola::stopRequested = 1;
 }
 
 static void signalHandler ( int sig )
@@ -71,7 +71,7 @@ try {
     signal ( SIGABRT, signalHandler );
     signal ( SIGFPE, signalHandler );
 
-    struct sigaction stopAction {};
+    struct sigaction stopAction = {};
     stopAction.sa_handler = shutdownHandler;
     sigemptyset ( &stopAction.sa_mask );
     sigaction ( SIGTERM, &stopAction, nullptr );
@@ -103,7 +103,7 @@ try {
     std::atomic<bool> captureDone { false };
     auto onError = [&e, &captureDone] ( std::exception_ptr exc ) {
         e = exc;
-        hemiola::stopRequested = true;  // unblock the capture thread's read loop
+        hemiola::stopRequested = 1;  // unblock the capture thread's read loop
         captureDone = true;
         cv.notify_all();
     };

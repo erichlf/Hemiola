@@ -62,10 +62,10 @@
 namespace hemiola
 {
     /*!
-     * @brief set by the SIGTERM/SIGINT handler to request a graceful stop
+     * @brief set to 1 by the SIGTERM/SIGINT handler to request a graceful stop
      * @note must stay lock-free so the signal handler can store to it safely
      */
-    extern std::atomic<bool> stopRequested;
+    extern std::atomic<int> stopRequested;
 
     /*!
      * @brief executes a given command
