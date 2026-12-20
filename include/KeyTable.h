@@ -23,6 +23,7 @@
 
 #include <linux/input.h>
 
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -508,8 +509,6 @@ namespace hemiola
             { KEY_RIGHTALT, 0x40 },    // Keyboard Right Alt
             { KEY_RIGHTMETA, 0x80 },   // Keyboard Right GUI
         };
-
-        unsigned short N_KEYS_DEFINED = 106;  // sum of all 'c' and 'f' chars in charOrFunc[]
 
         const std::string m_BeginModifierFmt = "<{}>";
         const std::string m_EndModifierFmt = "</{}>";
