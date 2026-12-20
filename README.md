@@ -55,8 +55,8 @@ cd ./build-asan
 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --output-on-failure
 ```
 
-`UBSAN_OPTIONS=halt_on_error=1` makes UBSan reports exit nonzero, so `ctest`
-fails on them.
+`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1` makes UBSan reports exit
+nonzero and print a stack trace, so `ctest` fails on them.
 
 #### Valgrind
 
@@ -67,7 +67,7 @@ sudo apt install valgrind
 cmake -B ./build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build ./build-valgrind
 cd ./build-valgrind
-ctest -T memcheck
+ctest -T memcheck --output-on-failure
 ```
 
 `ctest -T memcheck` runs each test under

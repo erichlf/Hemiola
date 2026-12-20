@@ -7,6 +7,7 @@ set(PROJECT_HOMEPAGE_URL "https://github.com/erichlf/Hemiola")
 option(BUILD_SHARED_LIBS "Build as shared library" ON)
 option(HEMIOLA_ENABLE_SANITIZERS "Build first-party targets with ASan and UBSan" OFF)
 
+# First-party targets must link this explicitly; PRIVATE on hemiolalib so nothing propagates to consumers.
 add_library(hemiola_sanitizers INTERFACE)
 if(HEMIOLA_ENABLE_SANITIZERS)
     target_compile_options(hemiola_sanitizers INTERFACE
