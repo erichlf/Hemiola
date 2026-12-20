@@ -25,3 +25,11 @@ set_target_properties(HemiolaTest
     PROPERTIES
     CXX_STANDARD 17
     )
+
+add_executable(LoggerTest LoggerTest.cpp)
+target_link_libraries(LoggerTest hemiolalib hemiola_sanitizers GTest::GTest GTest::Main)
+gtest_add_tests(TARGET LoggerTest)
+set_target_properties(LoggerTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )

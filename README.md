@@ -5,14 +5,14 @@ Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.
 Instead of typing one letter at a time one would press multiple letters at
 the same time and the letters would show as if one had typed the letters
 in order. The only physical requirements are a usb keyboard and a
-Rapberry Pi Zero. There are no dependency requirements on the OS side of
-things.
+Rapberry Pi Zero.
 
 ## Building Hemiola
 ### Build Dependencies
 - C++17 compiler, GCC >= v8, Clang >= v7, MSVC >= 2017
 - CMake >= v3.12
 - ICU4C
+- libsystemd-dev
 
 We also provide a `Dockerfile` and `devcontainer` for convenience.
 
@@ -24,7 +24,7 @@ preinstalled.
 For Ubuntu and Debian:
 
 ```bash
-sudo apt install gcc git cmake libicu-dev
+sudo apt install gcc git cmake libicu-dev libsystemd-dev
 ```
 
 To get the source code clone the repository
@@ -87,7 +87,12 @@ For 64-bit Raspberry Pi OS (Bookworm or newer):
 
 ```bash
 sudo apt update
-sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake git
+sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake git curl
+
+# Provision target libsystemd, so pkg-config does not pick up the host x86_64
+# library. The script uses Ubuntu ports jammy arm64, matching this Ubuntu cross
+# toolchain, and extracts into /usr/aarch64-linux-gnu.
+./scripts/provision-cross-libsystemd.sh aarch64
 
 cmake -B build-aarch64 \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" \
@@ -118,6 +123,11 @@ curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
 echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c - &&
   tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
 rm -rf "$tmpdir"
+
+# Provision target libsystemd, so pkg-config does not pick up the host x86_64
+# library. The script uses Debian bullseye armhf, matching the tttapa sysroot's
+# glibc 2.31, and extracts into the ARMv6 sysroot.
+./scripts/provision-cross-libsystemd.sh armhf
 
 cmake -B build-armhf \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" \
@@ -174,4 +184,15 @@ To run hemiola one simply can execute the following command on your rpi:
 sudo ./hemiola/build/hemiola
 ```
 
-Currently logging is output to `/var/log/hemiola/hemiola.log`
+## Logs
+Hemiola logs to the systemd journal. To view the logs:
+
+```bash
+journalctl -t hemiola
+```
+
+For priority and source location fields:
+
+```bash
+journalctl -t hemiola -o verbose
+```

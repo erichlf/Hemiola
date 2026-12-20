@@ -20,6 +20,22 @@ endif()
 
 include(cmake/External.cmake)
 
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(SYSTEMD QUIET IMPORTED_TARGET libsystemd)
+endif()
+if(TARGET PkgConfig::SYSTEMD)
+    set(SYSTEMD_TARGET PkgConfig::SYSTEMD)
+else()
+    find_library(SYSTEMD_LIBRARY systemd)
+    find_path(SYSTEMD_INCLUDE_DIR systemd/sd-journal.h)
+    if(NOT SYSTEMD_LIBRARY OR NOT SYSTEMD_INCLUDE_DIR)
+        message(FATAL_ERROR "libsystemd not found. Install libsystemd-dev (Debian/Ubuntu).")
+    endif()
+    set(SYSTEMD_TARGET ${SYSTEMD_LIBRARY})
+    set(SYSTEMD_INCLUDE_DIRS ${SYSTEMD_INCLUDE_DIR})
+endif()
+
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
 
 ##################  create a hemiola library ##################
@@ -38,13 +54,14 @@ add_library(hemiolalib
 
 add_dependencies(hemiolalib ${EXTERNAL_DEPENDENCIES})
 
-target_link_libraries(hemiolalib PRIVATE hemiola_sanitizers ${EXTERNAL_LIBS})
+target_link_libraries(hemiolalib PRIVATE hemiola_sanitizers ${EXTERNAL_LIBS} ${SYSTEMD_TARGET})
 
 target_include_directories(hemiolalib
     PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
     ${EXTERNAL_INCLUDE_DIRS}
+    ${SYSTEMD_INCLUDE_DIRS}
     )
 
 set_target_properties(hemiolalib

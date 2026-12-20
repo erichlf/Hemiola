@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Install gtest
-      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+    - name: Install dependencies
+      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
    
     - uses: actions/checkout@v2
 
@@ -51,8 +51,8 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
-    - name: Install gtest
-      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+    - name: Install dependencies
+      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
     - uses: actions/checkout@v4
 
@@ -74,8 +74,8 @@ jobs:
       BUILD_TYPE: RelWithDebInfo
 
     steps:
-    - name: Install gtest
-      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+    - name: Install dependencies
+      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
     - uses: actions/checkout@v4
 
@@ -117,6 +117,12 @@ jobs:
         echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
         tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
         rm -rf "$tmpdir"
+
+    - name: Provision aarch64 libsystemd
+      run: ./scripts/provision-cross-libsystemd.sh aarch64
+
+    - name: Provision armhf libsystemd
+      run: ./scripts/provision-cross-libsystemd.sh armhf
 
     - name: Build aarch64
       run: |

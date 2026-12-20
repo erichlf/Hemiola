@@ -24,6 +24,14 @@
 
 #include <memory>
 
+namespace spdlog
+{
+    namespace sinks
+    {
+        class sink;
+    }
+}
+
 using spdlog::source_loc;
 using spdlog::level::level_enum;
 /*!
@@ -42,18 +50,18 @@ namespace hemiola
     class Logger
     {
     public:
+        /*!
+         * @brief production constructor; logs to the systemd journal as the default logger hemiola
+         */
         Logger();
 
         /*!
          * @brief Logger CTOR
-         * @param logFile location of the log file
-         * @param maxSize the maximum size of log files in bytes
-         * @param maxFiles the maximum number of files to maintain
-         * @post creates a daily spdlogger that output to logFile
+         * @param sink sink that receives the pattern-formatted log line rather than the raw
+         * message; a throw from its sink_it_ triggers the stderr fallback
+         * @throws std::invalid_argument if sink is empty
          */
-        Logger ( const std::string& logFile,
-                 const std::size_t maxSize,
-                 const std::size_t maxFiles );
+        explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
         Logger ( const Logger& ) = delete;
         Logger ( Logger&& ) = delete;
         Logger& operator= ( const Logger& ) = delete;
@@ -61,11 +69,6 @@ namespace hemiola
         ~Logger();
 
     private:
-        /*!
-         * @brief location of log file
-         */
-        std::string m_LogFile;
-
         /*!
          * @brief our logger
          */
