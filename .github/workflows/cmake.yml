@@ -51,8 +51,8 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
-    - name: Install gtest
-      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+    - name: Install dependencies
+      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
     - uses: actions/checkout@v4
 
@@ -74,8 +74,8 @@ jobs:
       BUILD_TYPE: RelWithDebInfo
 
     steps:
-    - name: Install gtest
-      run: sudo apt install -y libgtest-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+    - name: Install dependencies
+      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
     - uses: actions/checkout@v4
 
@@ -119,29 +119,10 @@ jobs:
         rm -rf "$tmpdir"
 
     - name: Provision aarch64 libsystemd
-      run: |
-        tmpdir="$(mktemp -d)"
-        base=https://ports.ubuntu.com/ubuntu-ports/pool/main/s/systemd
-        curl -fsSL -o "$tmpdir/libsystemd-dev.deb" "$base/libsystemd-dev_249.11-0ubuntu3_arm64.deb"
-        curl -fsSL -o "$tmpdir/libsystemd0.deb" "$base/libsystemd0_249.11-0ubuntu3_arm64.deb"
-        echo "c7de327243ddae76387dba3dc93ea0d5319c969ce51d48d00f952f1ca34f40c1  $tmpdir/libsystemd-dev.deb" | sha256sum -c -
-        echo "6149423a06971f126cb24fdd9196f70f75fbe0808f894f8009e1a51d2e08b340  $tmpdir/libsystemd0.deb" | sha256sum -c -
-        sudo dpkg-deb -x "$tmpdir/libsystemd-dev.deb" /usr/aarch64-linux-gnu
-        sudo dpkg-deb -x "$tmpdir/libsystemd0.deb" /usr/aarch64-linux-gnu
-        rm -rf "$tmpdir"
+      run: ./scripts/provision-cross-libsystemd.sh aarch64
 
     - name: Provision armhf libsystemd
-      run: |
-        tmpdir="$(mktemp -d)"
-        base=https://deb.debian.org/debian/pool/main/s/systemd
-        curl -fsSL -o "$tmpdir/libsystemd-dev.deb" "$base/libsystemd-dev_247.3-7+deb11u5_armhf.deb"
-        curl -fsSL -o "$tmpdir/libsystemd0.deb" "$base/libsystemd0_247.3-7+deb11u5_armhf.deb"
-        echo "136f438ef5080edddaffd40602e59992c27a1b0d3e43db56d0a968fbc2e39a6b  $tmpdir/libsystemd-dev.deb" | sha256sum -c -
-        echo "894c380fbc1d2e96d78b6a6c154a224d72b78671db9b376b3fc2ae620ae713ad  $tmpdir/libsystemd0.deb" | sha256sum -c -
-        sysroot="$HOME/opt/x-tools/armv6-rpi-linux-gnueabihf/armv6-rpi-linux-gnueabihf/sysroot"
-        dpkg-deb -x "$tmpdir/libsystemd-dev.deb" "$sysroot"
-        dpkg-deb -x "$tmpdir/libsystemd0.deb" "$sysroot"
-        rm -rf "$tmpdir"
+      run: ./scripts/provision-cross-libsystemd.sh armhf
 
     - name: Build aarch64
       run: |

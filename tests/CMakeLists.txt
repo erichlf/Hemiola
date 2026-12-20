@@ -27,7 +27,7 @@ set_target_properties(HemiolaTest
     )
 
 add_executable(LoggerTest LoggerTest.cpp)
-target_link_libraries(LoggerTest hemiolalib GTest::GTest GTest::Main)
+target_link_libraries(LoggerTest hemiolalib hemiola_sanitizers GTest::GTest GTest::Main)
 gtest_add_tests(TARGET LoggerTest)
 set_target_properties(LoggerTest
     PROPERTIES
