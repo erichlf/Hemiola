@@ -43,6 +43,40 @@ cmake --build ./build
 cmake --install ./build
 ```
 
+#### Sanitizer builds
+
+Configure with `-DHEMIOLA_ENABLE_SANITIZERS=ON` to compile and link the
+first-party targets with AddressSanitizer and UndefinedBehaviorSanitizer:
+
+```bash
+cmake -B ./build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEMIOLA_ENABLE_SANITIZERS=ON
+cmake --build ./build-asan
+cd ./build-asan
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --output-on-failure
+```
+
+`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1` makes UBSan reports exit
+nonzero and print a stack trace, so `ctest` fails on them.
+
+#### Valgrind
+
+Install valgrind before configuring so CTest can find it on `PATH`:
+
+```bash
+sudo apt install valgrind
+cmake -B ./build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build ./build-valgrind
+cd ./build-valgrind
+ctest -T memcheck --output-on-failure
+```
+
+`ctest -T memcheck` runs each test under
+`valgrind --leak-check=full --errors-for-leak-kinds=all --error-exitcode=1`,
+so any error or leak fails the run.
+
+Valgrind has a high memory overhead, so it may need testing on a Raspberry
+Pi 3 or 4.
+
 ### Cross-compiling for Raspberry Pi
 
 Cross builds start from an Ubuntu 22.04 x86_64 host. Tests are turned off with
