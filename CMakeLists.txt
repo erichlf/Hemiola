@@ -5,6 +5,18 @@ project(hemiola VERSION 0.0.1)
 set(PROJECT_HOMEPAGE_URL "https://github.com/erichlf/Hemiola")
 
 option(BUILD_SHARED_LIBS "Build as shared library" ON)
+option(HEMIOLA_ENABLE_SANITIZERS "Build first-party targets with ASan and UBSan" OFF)
+
+# First-party targets must link this explicitly; PRIVATE on hemiolalib so nothing propagates to consumers.
+add_library(hemiola_sanitizers INTERFACE)
+if(HEMIOLA_ENABLE_SANITIZERS)
+    target_compile_options(hemiola_sanitizers INTERFACE
+        -fsanitize=address,undefined
+        )
+    target_link_libraries(hemiola_sanitizers INTERFACE
+        -fsanitize=address,undefined
+        )
+endif()
 
 include(cmake/External.cmake)
 
@@ -26,7 +38,7 @@ add_library(hemiolalib
 
 add_dependencies(hemiolalib ${EXTERNAL_DEPENDENCIES})
 
-target_link_libraries(hemiolalib ${EXTERNAL_LIBS})
+target_link_libraries(hemiolalib PRIVATE hemiola_sanitizers ${EXTERNAL_LIBS})
 
 target_include_directories(hemiolalib
     PUBLIC
@@ -46,7 +58,7 @@ target_compile_options(hemiolalib PRIVATE
 ##################   create the executable for hemiola ##################
 add_executable(hemiola src/hemiola.cpp)
 
-target_link_libraries(hemiola PRIVATE hemiolalib)
+target_link_libraries(hemiola PRIVATE hemiolalib hemiola_sanitizers)
 
 target_include_directories(hemiolalib
     PUBLIC
@@ -65,6 +77,7 @@ target_compile_options(hemiola PRIVATE
 find_package(GTest 1.8)
 
 if((TARGET GTest::GTest) AND (TARGET GTest::Main))
+    set(MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --errors-for-leak-kinds=all --error-exitcode=1" CACHE STRING "Options passed to valgrind by ctest -T memcheck")
     include(CTest)
 endif()
 
