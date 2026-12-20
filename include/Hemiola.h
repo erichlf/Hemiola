@@ -70,6 +70,12 @@ namespace hemiola
          */
         void run();
 
+        /*!
+         * @brief stop the timer thread and wait for it to exit
+         * @post no output is written after this returns
+         */
+        void stop();
+
     private:
         /*!
          * @brief remove the most recent key in m_Captured, including any surrounding modifiers

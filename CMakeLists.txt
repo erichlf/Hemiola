@@ -108,24 +108,38 @@ if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-set(HEMIOLA_INSTALL_FULL_BINDIR "${CMAKE_INSTALL_FULL_BINDIR}")
-configure_file(systemd/hemiola.service.in
-               "${CMAKE_CURRENT_BINARY_DIR}/hemiola.service" @ONLY)
-configure_file(systemd/hemiola-gadget.service.in
-               "${CMAKE_CURRENT_BINARY_DIR}/hemiola-gadget.service" @ONLY)
-
 install(TARGETS hemiola hemiolalib
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
         LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 set_target_properties(hemiola PROPERTIES
         INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 install(PROGRAMS hid/hemiola_usb DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hemiola.service"
-              "${CMAKE_CURRENT_BINARY_DIR}/hemiola-gadget.service"
-              DESTINATION "lib/systemd/system")
+install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+        FILES_MATCHING PATTERN "*.h")
+# Units are generated at install time so `cmake --install --prefix` rewrites
+# ExecStart to the effective install prefix.
+install(CODE "
+    if(IS_ABSOLUTE \"${CMAKE_INSTALL_BINDIR}\")
+        set(hemiola_bindir \"${CMAKE_INSTALL_BINDIR}\")
+    else()
+        set(hemiola_bindir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
+    endif()
+    set(unit_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/systemd/system\")
+    file(MAKE_DIRECTORY \"\${unit_dir}\")
+    foreach(unit hemiola hemiola-gadget)
+        file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/systemd/\${unit}.service.in\" content)
+        string(REPLACE \"@HEMIOLA_INSTALL_FULL_BINDIR@\" \"\${hemiola_bindir}\" content \"\${content}\")
+        file(WRITE \"\${unit_dir}/\${unit}.service\" \"\${content}\")
+    endforeach()
+")
 # Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
-# (/etc, not /usr/etc, when the prefix is /usr).
-install(FILES config/settings.yml
-        DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola")
+# (/etc, not /usr/etc, when the prefix is /usr). Keep local edits on reinstall.
+install(CODE "
+    set(settings_dir \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola\")
+    if(NOT EXISTS \"\${settings_dir}/settings.yml\")
+        file(INSTALL DESTINATION \"${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola\" TYPE FILE
+             FILES \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\")
+    endif()
+")
 install(FILES sysusers.d/hemiola.conf DESTINATION "lib/sysusers.d")
 install(FILES udev/99-hemiola.rules DESTINATION "lib/udev/rules.d")

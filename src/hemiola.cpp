@@ -46,7 +46,7 @@ auto logger = hemiola::Logger();
 
 static void shutdownHandler ( int /*sig*/ )
 {
-    hemiola::stopRequested = 1;
+    hemiola::stopRequested = true;
 }
 
 static void signalHandler ( int sig )
@@ -81,13 +81,16 @@ try {
     std::unique_lock lock ( mutex );
 
     auto input = std::make_shared<Keyboard>();
-    auto output = std::make_shared<USBHID>();
     auto keys = std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
+
+    // build the chord map before creating the output device so a bad config
+    // fails without USBHID's destructor writing a release report
     chords->buildMap();
 
     // open devices so they can be used
     input->open();
+    auto output = std::make_shared<USBHID>();
     output->open();
 
     Hemiola hemiola ( keys, chords, output );
@@ -100,7 +103,7 @@ try {
     std::atomic<bool> captureDone { false };
     auto onError = [&e, &captureDone] ( std::exception_ptr exc ) {
         e = exc;
-        hemiola::stopRequested = 1;  // unblock the capture thread's read loop
+        hemiola::stopRequested = true;  // unblock the capture thread's read loop
         captureDone = true;
         cv.notify_all();
     };
@@ -125,6 +128,9 @@ try {
     while ( !hemiola::stopRequested && !captureDone.load() ) {
         cv.wait_for ( lock, std::chrono::milliseconds ( 100 ) );
     }
+
+    // stop the timer before joining capture so it cannot emit after shutdown
+    hemiola.stop();
     captureThread.join();
 
     if ( e != nullptr ) {

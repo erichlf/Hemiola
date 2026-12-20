@@ -26,7 +26,7 @@
 
 #include <stdio.h>
 
-#include <csignal>
+#include <atomic>
 
 // these event.value-s aren't defined in <linux/input.h> ?
 #define EV_BREAK 0   // when key released
@@ -63,8 +63,9 @@ namespace hemiola
 {
     /*!
      * @brief set by the SIGTERM/SIGINT handler to request a graceful stop
+     * @note must stay lock-free so the signal handler can store to it safely
      */
-    extern volatile std::sig_atomic_t stopRequested;
+    extern std::atomic<bool> stopRequested;
 
     /*!
      * @brief executes a given command

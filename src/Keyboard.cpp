@@ -40,7 +40,9 @@
 using namespace hemiola;
 using ScoredHID = std::pair<std::string, unsigned short>;
 
-volatile std::sig_atomic_t hemiola::stopRequested = 0;
+static_assert ( std::atomic<bool>::is_always_lock_free,
+                "stopRequested must be lock-free for the signal handler" );
+std::atomic<bool> hemiola::stopRequested { false };
 
 hemiola::Keyboard::Keyboard()
     : InputHID()

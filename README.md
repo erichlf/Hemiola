@@ -42,13 +42,17 @@ cmake --build build
 sudo cmake --install build
 ```
 
-The configure-time prefix is baked into the systemd units and the compiled-in
-config path, so pass the same prefix to `cmake --install --prefix` if you
-override it there.
+The systemd units are generated at install time and follow the effective
+prefix, so `cmake --install build --prefix /opt/hemiola` relocates the binary,
+library, headers, and units together with matching `ExecStart` paths. The
+compiled-in config path and installed settings stay at the sysconfdir chosen
+when configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
+`/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
+existing `settings.yml`, so local edits are preserved.
 
-This installs the `hemiola` binary, `hemiola_usb`, the shared library,
-`settings.yml` to `${prefix}/etc/hemiola/settings.yml` (`/etc/hemiola` when the
-prefix is `/usr`), the systemd units to
+This installs the `hemiola` binary, `hemiola_usb`, the shared library, the
+public headers to `${prefix}/include`, `settings.yml` to the configured
+sysconfdir path above, the systemd units to
 `${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
 and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
 

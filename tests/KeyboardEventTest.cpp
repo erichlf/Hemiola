@@ -211,12 +211,12 @@ TEST_F ( KeyboardEventTest, StopRequestEndsCaptureWithoutError )
     bool errored = false;
     auto onEvent = [&events] ( KeyReport, unsigned int ) {
         ++events;
-        hemiola::stopRequested = 1;
+        hemiola::stopRequested = true;
     };
     auto onError = [&errored] ( std::exception_ptr ) { errored = true; };
 
     keys.capture ( onEvent, onError );
-    hemiola::stopRequested = 0;
+    hemiola::stopRequested = false;
 
     EXPECT_EQ ( events, 1u );
     EXPECT_FALSE ( errored );
