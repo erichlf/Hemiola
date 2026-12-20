@@ -24,8 +24,9 @@
 #include "Exceptions.h"
 #include "KeyboardEvents.h"
 
-#include <csignal>
 #include <stdio.h>
+
+#include <csignal>
 
 // these event.value-s aren't defined in <linux/input.h> ?
 #define EV_BREAK 0   // when key released
