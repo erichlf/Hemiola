@@ -55,6 +55,17 @@ For 64-bit Raspberry Pi OS (Bookworm or newer):
 sudo apt update
 sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake git
 
+# Target libsystemd, so pkg-config does not pick up the host x86_64 library.
+tmpdir="$(mktemp -d)"
+base=https://ports.ubuntu.com/ubuntu-ports/pool/main/s/systemd
+curl -fsSL -o "$tmpdir/libsystemd-dev.deb" "$base/libsystemd-dev_249.11-0ubuntu3_arm64.deb"
+curl -fsSL -o "$tmpdir/libsystemd0.deb" "$base/libsystemd0_249.11-0ubuntu3_arm64.deb"
+echo "c7de327243ddae76387dba3dc93ea0d5319c969ce51d48d00f952f1ca34f40c1  $tmpdir/libsystemd-dev.deb" | sha256sum -c -
+echo "6149423a06971f126cb24fdd9196f70f75fbe0808f894f8009e1a51d2e08b340  $tmpdir/libsystemd0.deb" | sha256sum -c -
+sudo dpkg-deb -x "$tmpdir/libsystemd-dev.deb" /usr/aarch64-linux-gnu
+sudo dpkg-deb -x "$tmpdir/libsystemd0.deb" /usr/aarch64-linux-gnu
+rm -rf "$tmpdir"
+
 cmake -B build-aarch64 \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" \
   -DBUILD_TESTING=OFF .
@@ -83,6 +94,19 @@ curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
   https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
 echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c - &&
   tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
+rm -rf "$tmpdir"
+
+# Target libsystemd for the ARMv6 sysroot, so pkg-config does not pick up the
+# host x86_64 library.
+tmpdir="$(mktemp -d)"
+base=https://deb.debian.org/debian/pool/main/s/systemd
+curl -fsSL -o "$tmpdir/libsystemd-dev.deb" "$base/libsystemd-dev_247.3-7+deb11u5_armhf.deb"
+curl -fsSL -o "$tmpdir/libsystemd0.deb" "$base/libsystemd0_247.3-7+deb11u5_armhf.deb"
+echo "136f438ef5080edddaffd40602e59992c27a1b0d3e43db56d0a968fbc2e39a6b  $tmpdir/libsystemd-dev.deb" | sha256sum -c -
+echo "894c380fbc1d2e96d78b6a6c154a224d72b78671db9b376b3fc2ae620ae713ad  $tmpdir/libsystemd0.deb" | sha256sum -c -
+sysroot="$HOME/opt/x-tools/armv6-rpi-linux-gnueabihf/armv6-rpi-linux-gnueabihf/sysroot"
+dpkg-deb -x "$tmpdir/libsystemd-dev.deb" "$sysroot"
+dpkg-deb -x "$tmpdir/libsystemd0.deb" "$sysroot"
 rm -rf "$tmpdir"
 
 cmake -B build-armhf \
