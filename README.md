@@ -14,7 +14,7 @@ Rapberry Pi Zero.
 - ICU4C
 - libsystemd-dev
 
-We also provide a `Dockerfile` and `devcontainer` for convenience.
+We also provide a container definition at `docker/Dockerfile` for convenience.
 
 ### Building on GNU/Linux and Unixes
 
@@ -92,6 +92,102 @@ so any error or leak fails the run.
 
 Valgrind has a high memory overhead, so it may need testing on a Raspberry
 Pi 3 or 4.
+
+### Building with Docker
+
+The image is defined at `docker/Dockerfile` and builds and tests Hemiola with
+Clang, the sanitizers, Valgrind, and both Raspberry Pi cross builds. Build it
+from the repository root:
+
+```bash
+docker build -f docker/Dockerfile -t hemiola .
+```
+
+Run commands with the host uid and gid so files in the mounted repository
+belong to you:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola <command>
+```
+
+The base image is floating `ubuntu:latest`, so rebuilding picks up a new
+Ubuntu release and its compiler versions. Build directories such as
+`build-clang` are created in the mounted repository and belong to the host
+uid that ran the container. The first CMake configure downloads the
+ExternalProject dependencies `fmt`, `spdlog`, and `yaml-cpp`, so it needs
+network access; reusing a build directory on the host mount reuses those
+downloads.
+
+Plain Clang, `Release`, no sanitizers:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-clang -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ &&
+    cmake --build build-clang &&
+    ctest --test-dir build-clang --output-on-failure'
+```
+
+Sanitizers with `g++`:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-asan-gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=g++ -DHEMIOLA_ENABLE_SANITIZERS=ON &&
+    cmake --build build-asan-gcc &&
+    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --test-dir build-asan-gcc --output-on-failure'
+```
+
+Sanitizers with `clang++`:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-asan-clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=clang++ -DHEMIOLA_ENABLE_SANITIZERS=ON &&
+    cmake --build build-asan-clang &&
+    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --test-dir build-asan-clang --output-on-failure'
+```
+
+Valgrind (`SYS_PTRACE` is needed by Valgrind):
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  --cap-add=SYS_PTRACE -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
+    cmake --build build-valgrind &&
+    ctest --test-dir build-valgrind -T memcheck -LE install --output-on-failure'
+```
+
+The aarch64 and ARMv6 cross compilers, the ARMv6 toolchain, and target
+libsystemd for both are already in the image, so the cross recipes need no apt
+install, toolchain download, or `scripts/provision-cross-libsystemd.sh` step.
+
+aarch64 cross build:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE=/work/cmake/toolchains/aarch64-linux-gnu.cmake -DBUILD_TESTING=OFF &&
+    cmake --build build-aarch64'
+```
+
+ARMv6 cross build for the Pi Zero:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  -v "$PWD:/work" -w /work hemiola \
+  sh -c 'cmake -B build-armhf -DCMAKE_TOOLCHAIN_FILE=/work/cmake/toolchains/armhf-raspberrypi.cmake -DARMHF_TOOLCHAIN_DIR=/opt/x-tools/armv6-rpi-linux-gnueabihf -DBUILD_TESTING=OFF &&
+    cmake --build build-armhf'
+```
+
+Interactive shell with `gdb` and the formatting tools (`SYS_PTRACE` is needed
+by `gdb`):
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
+  --cap-add=SYS_PTRACE -v "$PWD:/work" -w /work hemiola bash
+```
 
 ### Cross-compiling for Raspberry Pi
 
