@@ -30,7 +30,8 @@ RUN apt-get update && \
 RUN tmpdir="$(mktemp -d)" && \
     curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
     https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz && \
-    echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c - && \
+    printf '%s  %s\n' "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398" "$tmpdir/toolchain.tar.xz" > "$tmpdir/toolchain.sha256" && \
+    sha256sum -c "$tmpdir/toolchain.sha256" && \
     tar -xJf "$tmpdir/toolchain.tar.xz" -C /opt && \
     rm -rf "$tmpdir"
 
