@@ -52,11 +52,15 @@ namespace hemiola
     class Logger
     {
     public:
+        /*!
+         * @brief production constructor; logs to the systemd journal as the default logger hemiola
+         */
         Logger();
 
         /*!
          * @brief Logger CTOR
-         * @param sink sink that receives the formatted log line; a failure falls back to stderr
+         * @param sink sink that receives the pattern-formatted log line rather than the raw message;
+         *             a throw or failure from its sink_it_ writes the line to stderr instead
          */
         explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
         Logger ( const Logger& ) = delete;

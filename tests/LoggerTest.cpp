@@ -60,6 +60,25 @@ namespace
 
         void flush_() override {}
     };
+
+    class StderrGuard
+    {
+    public:
+        StderrGuard()
+            : saved ( dup ( STDERR_FILENO ) )
+        {}
+
+        ~StderrGuard()
+        {
+            std::fflush ( stderr );
+            if ( saved != -1 ) {
+                dup2 ( saved, STDERR_FILENO );
+                close ( saved );
+            }
+        }
+
+        int saved;
+    };
 }
 
 TEST ( LoggerTest, defaultLoggerName )
@@ -96,13 +115,30 @@ TEST ( LoggerTest, levelFilter )
         std::regex_match ( sink->messages() [0], std::regex ( R"(\[[0-9]+\] shown\s*)" ) ) );
 }
 
+TEST ( LoggerTest, backtrace )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink );
+    spdlog::set_level ( spdlog::level::warn );
+    LOG ( INFO, "trace" );
+    spdlog::dump_backtrace();
+    spdlog::default_logger()->flush();
+    spdlog::set_level ( spdlog::level::info );
+    spdlog::shutdown();
+    bool found = false;
+    for ( const auto& message : sink->messages() ) {
+        found = found || message.find ( "] trace" ) != std::string::npos;
+    }
+    EXPECT_TRUE ( found );
+}
+
 TEST ( LoggerTest, stderrFallback )
 {
     FILE* captured = std::tmpfile();
     ASSERT_NE ( captured, nullptr );
     std::fflush ( stderr );
-    const int savedStderr = dup ( STDERR_FILENO );
-    ASSERT_NE ( savedStderr, -1 );
+    StderrGuard guard;
+    ASSERT_NE ( guard.saved, -1 );
     ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
 
     auto sink = std::make_shared<ThrowingSink>();
@@ -111,9 +147,6 @@ TEST ( LoggerTest, stderrFallback )
     spdlog::default_logger()->flush();
     spdlog::shutdown();
     std::fflush ( stderr );
-
-    dup2 ( savedStderr, STDERR_FILENO );
-    close ( savedStderr );
 
     std::rewind ( captured );
     char buffer [256] = {};

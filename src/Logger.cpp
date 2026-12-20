@@ -74,9 +74,9 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink )
                                                      wrapped,
                                                      spdlog::thread_pool(),
                                                      spdlog::async_overflow_policy::block );
-    spdlog::enable_backtrace ( 32 );
     spdlog::flush_every ( std::chrono::seconds ( 3 ) );
     spdlog::register_logger ( m_Log );
+    spdlog::enable_backtrace ( 32 );
     spdlog::set_default_logger ( m_Log );
 }
 
