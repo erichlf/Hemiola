@@ -153,7 +153,7 @@ Valgrind (`SYS_PTRACE` is needed by Valgrind):
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
-  --cap-add=SYS_PTRACE -v "$PWD:/work" -w /work hemiola \
+  --cap-add=SYS_PTRACE --ulimit nofile=4096:4096 -v "$PWD:/work" -w /work hemiola \
   sh -c 'cmake -B build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
     cmake --build build-valgrind &&
     ctest --test-dir build-valgrind -T memcheck -LE install --output-on-failure'
