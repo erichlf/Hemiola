@@ -25,7 +25,6 @@
 
 #include <chrono>
 #include <cstdio>
-#include <exception>
 #include <memory>
 #include <utility>
 
@@ -44,17 +43,29 @@ namespace
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
             spdlog::memory_buf_t formatted;
-            formatter_->format ( msg, formatted );
+            try {
+                formatter_->format ( msg, formatted );
+            } catch ( ... ) {
+                return;
+            }
             auto journalMsg = msg;
             journalMsg.payload = spdlog::string_view_t ( formatted.data(), formatted.size() );
             try {
                 m_Inner->log ( journalMsg );
-            } catch ( const std::exception& ) {
+            } catch ( ... ) {
                 std::fwrite ( formatted.data(), 1, formatted.size(), stderr );
                 std::fputc ( '\n', stderr );
             }
         }
-        void flush_() override { m_Inner->flush(); }
+
+        void flush_() override
+        {
+            try {
+                m_Inner->flush();
+            } catch ( ... ) {
+                // Logging must never crash Hemiola.
+            }
+        }
 
     private:
         std::shared_ptr<spdlog::sinks::sink> m_Inner;

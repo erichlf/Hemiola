@@ -61,23 +61,52 @@ namespace
         void flush_() override {}
     };
 
+    struct NonStdException
+    {};
+
+    class NonStdThrowingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& ) override { throw NonStdException(); }
+
+        void flush_() override {}
+    };
+
+    class NonStdThrowingFlushSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        bool flushAttempted() const { return m_FlushAttempted; }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& ) override {}
+
+        void flush_() override
+        {
+            m_FlushAttempted = true;
+            throw NonStdException();
+        }
+
+    private:
+        bool m_FlushAttempted = false;
+    };
+
     class StderrGuard
     {
     public:
         StderrGuard()
-            : saved ( dup ( STDERR_FILENO ) )
+            : m_Saved ( dup ( STDERR_FILENO ) )
         {}
 
         ~StderrGuard()
         {
             std::fflush ( stderr );
-            if ( saved != -1 ) {
-                dup2 ( saved, STDERR_FILENO );
-                close ( saved );
+            if ( m_Saved != -1 ) {
+                dup2 ( m_Saved, STDERR_FILENO );
+                close ( m_Saved );
             }
         }
 
-        int saved;
+        int m_Saved;
     };
 }
 
@@ -138,7 +167,7 @@ TEST ( LoggerTest, stderrFallback )
     ASSERT_NE ( captured, nullptr );
     std::fflush ( stderr );
     StderrGuard guard;
-    ASSERT_NE ( guard.saved, -1 );
+    ASSERT_NE ( guard.m_Saved, -1 );
     ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
 
     auto sink = std::make_shared<ThrowingSink>();
@@ -154,4 +183,37 @@ TEST ( LoggerTest, stderrFallback )
     std::fclose ( captured );
 
     EXPECT_NE ( std::string ( buffer, size ).find ( "] fallback" ), std::string::npos );
+}
+
+TEST ( LoggerTest, stderrFallbackOnNonStdException )
+{
+    FILE* captured = std::tmpfile();
+    ASSERT_NE ( captured, nullptr );
+    std::fflush ( stderr );
+    StderrGuard guard;
+    ASSERT_NE ( guard.m_Saved, -1 );
+    ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
+
+    auto sink = std::make_shared<NonStdThrowingSink>();
+    hemiola::Logger logger ( sink );
+    LOG ( ERROR, "nonstd" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    std::fflush ( stderr );
+
+    std::rewind ( captured );
+    char buffer [256] = {};
+    const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, captured );
+    std::fclose ( captured );
+
+    EXPECT_NE ( std::string ( buffer, size ).find ( "] nonstd" ), std::string::npos );
+}
+
+TEST ( LoggerTest, flushFailureDoesNotEscape )
+{
+    auto sink = std::make_shared<NonStdThrowingFlushSink>();
+    hemiola::Logger logger ( sink );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    EXPECT_TRUE ( sink->flushAttempted() );
 }
