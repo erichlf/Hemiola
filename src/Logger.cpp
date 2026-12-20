@@ -32,8 +32,6 @@ hemiola::Logger::Logger ( const std::string& logFile,
                           const std::size_t maxSize,
                           const std::size_t maxFiles )
     : m_LogFile ( logFile )
-    , m_MaxSize ( maxSize )
-    , m_MaxFiles ( maxFiles )
 {
     // TODO: read in these settings from a config
     spdlog::init_thread_pool ( 8192, 1 );

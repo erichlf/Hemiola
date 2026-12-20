@@ -92,4 +92,52 @@ jobs:
     - name: Memcheck
       working-directory: ${{github.workspace}}/build/
       run: ctest -T memcheck --output-on-failure
+
+  cross:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        persist-credentials: false
+
+    - name: Install aarch64 cross compiler
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+
+    - name: Install armhf ARMv6 toolchain
+      run: |
+        mkdir -p "$HOME/opt"
+        tmpdir="$(mktemp -d)"
+        curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
+          https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
+        echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
+        tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
+        rm -rf "$tmpdir"
+
+    - name: Build aarch64
+      run: |
+        cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" -DBUILD_TESTING=OFF .
+        cmake --build build-aarch64
+
+    - name: Build armhf
+      run: |
+        cmake -B build-armhf -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" -DBUILD_TESTING=OFF .
+        cmake --build build-armhf
+
+    - name: Check architectures
+      run: |
+        check() {
+          dir="$1"; file_match="$2"; machine="$3"
+          for bin in hemiola libhemiolalib.so; do
+            file "$dir/$bin"
+            file "$dir/$bin" | grep -q "$file_match" || { echo "::error::$dir/$bin is not $file_match"; exit 1; }
+            readelf -h "$dir/$bin" | grep -qE "Machine:[[:space:]]+$machine$" || { echo "::error::$dir/$bin Machine is not $machine"; exit 1; }
+          done
+        }
+        check build-aarch64 "ARM aarch64" "AArch64"
+        check build-armhf "ARM," "ARM"
       
