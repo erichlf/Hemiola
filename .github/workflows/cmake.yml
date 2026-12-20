@@ -39,7 +39,7 @@ jobs:
       run: ctest -C ${{env.BUILD_TYPE}}
 
   sanitizers:
-    # TODO: remove continue-on-error and make this job required after <follow-up-issue-url>
+    # TODO: remove continue-on-error and make this job required after https://github.com/erichlf/Hemiola/issues/49
     continue-on-error: true
     runs-on: ubuntu-latest
     strategy:
@@ -67,7 +67,7 @@ jobs:
       run: ctest --output-on-failure
 
   valgrind:
-    # TODO: remove continue-on-error and make this job required after <follow-up-issue-url>
+    # TODO: remove continue-on-error and make this job required after https://github.com/erichlf/Hemiola/issues/49
     continue-on-error: true
     runs-on: ubuntu-latest
     env:
