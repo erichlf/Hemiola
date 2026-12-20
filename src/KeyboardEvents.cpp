@@ -48,7 +48,7 @@ void hemiola::KeyboardEvents::capture ( std::function<void ( KeyReport, unsigned
 {
     try {
         input_event event {};
-        while ( getEvent ( event ) ) {
+        while ( !hemiola::stopRequested && getEvent ( event ) ) {
             updateKeyState ( event );           // process the captured event
             onEvent ( m_KeyReport, m_KeyRep );  // send the scan code directly to the output
         }
@@ -61,11 +61,15 @@ void hemiola::KeyboardEvents::capture ( std::function<void ( KeyReport, unsigned
 
 bool hemiola::KeyboardEvents::getEvent ( input_event& event ) const
 {
+    bool read;
     try {
-        m_InputHID->read ( event );
+        read = m_InputHID->read ( event );
     } catch ( ... ) {
         LOG ( ERROR, "Connection to keyboard seems to have been lost while updating key state" );
         throw;
+    }
+    if ( !read ) {
+        return false;
     }
     LOG ( DEBUG,
           "(event.type, event.value, event.code) = ({}, {}, {})",

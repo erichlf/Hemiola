@@ -33,15 +33,23 @@ To get the source code clone the repository
 git clone --recurse-submodules https://github.com/erichlf/Hemiola.git
 ```
 
-To build Hemiola
+To build and install Hemiola
 
 ```bash
 cd Hemiola
-mkdir build
-cmake -B ./build .
-cmake --build ./build
-cmake --install ./build
+cmake -B build -DCMAKE_INSTALL_PREFIX=/usr/local .
+cmake --build build
+sudo cmake --install build
 ```
+
+The configure-time prefix is baked into the systemd units and the compiled-in
+config path, so pass the same prefix to `cmake --install --prefix` if you
+override it there.
+
+This installs the `hemiola` binary, `hemiola_usb`, the shared library,
+`settings.yml` to `${prefix}/etc/hemiola/settings.yml`, the systemd units to
+`${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
+and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
 
 #### Sanitizer builds
 
@@ -154,12 +162,11 @@ ssh pi@<ip-address-of-rpi>
 sudo apt install git
 
 git clone https://github.com/erichlf/hemiola
-cd hemiola/hid
+cd hemiola
 
-chmod +x install.sh
-chmod +x enableModules.sh
+chmod +x hid/enableModules.sh
 
-sudo ./install.sh
+sudo ./hid/enableModules.sh
 
 sudo shutdown
 ```
@@ -178,8 +185,32 @@ sudo python3 testHID.py
 > works
 in the editor that you left open.
 
-## Running Hemiola
-To run hemiola one simply can execute the following command on your rpi:
+## Running Hemiola as a Service
+After installing with `cmake --install` (see above), set up the service once:
+
+```bash
+# creates the hemiola system user and group (or just reboot)
+sudo systemd-sysusers
+
+# applies the /dev/hidg0 ownership rule (or just reboot)
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+
+# picks up the installed units
+sudo systemctl daemon-reload
+
+sudo systemctl enable --now hemiola-gadget.service hemiola.service
+```
+
+- `hemiola-gadget.service` runs the installed `hemiola_usb` as root first to
+  create the USB HID gadget (`/dev/hidg0`).
+- `hemiola.service` starts after the gadget service and runs the binary as
+  user `hemiola` in group `hemiola` with supplementary group `input`, so it can
+  read the keyboard event device and write `/dev/hidg0` without root.
+- `sudo systemctl stop hemiola` stops the service gracefully.
+- A failed run is restarted after 5 seconds by `Restart=on-failure`.
+
+To run hemiola in the foreground instead, execute:
 ```bash
 sudo ./hemiola/build/hemiola
 ```

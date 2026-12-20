@@ -91,7 +91,7 @@ jobs:
 
     - name: Memcheck
       working-directory: ${{github.workspace}}/build/
-      run: ctest -T memcheck --output-on-failure
+      run: ctest -T memcheck -LE install --output-on-failure
 
   cross:
     runs-on: ubuntu-22.04

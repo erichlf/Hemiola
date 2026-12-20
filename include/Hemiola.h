@@ -22,6 +22,7 @@
 #include "KeyTable.h"
 #include "OutputHID.h"
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -106,6 +107,9 @@ namespace hemiola
 
         // Thread that runs the timer loop
         std::thread m_TimerThread;
+
+        // Flag that stops the timer loop on destruction
+        std::atomic<bool> m_Stop { false };
 
         // Mutex to protect access to the shared data structures
         std::mutex m_Mutex;

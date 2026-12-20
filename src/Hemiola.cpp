@@ -41,6 +41,7 @@ hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
 
 hemiola::Hemiola::~Hemiola()
 {
+    m_Stop = true;
     if ( m_TimerThread.joinable() ) {
         m_TimerThread.join();
     }
@@ -100,7 +101,7 @@ void hemiola::Hemiola::run()
 {
     // Create a thread that runs the timer loop
     m_TimerThread = std::thread ( [&] {
-        while ( true ) {
+        while ( !m_Stop ) {
             // Lock the mutex to access the shared data structures
             std::lock_guard<std::mutex> lock ( m_Mutex );
             // Iterate over the key codes in the combination

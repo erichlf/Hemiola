@@ -26,6 +26,7 @@
 #include <fmt/ranges.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -64,6 +65,10 @@ protected:
 
 public:
     void addKey ( unsigned int key ) { m_Hemiola->addKey ( key ); }
+
+    void run() { m_Hemiola->run(); }
+
+    void destroy() { m_Hemiola.reset(); }
 
     const std::unordered_map<unsigned int, hemiola::Hemiola::TimePoint>& captured()
     {
@@ -143,6 +148,15 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
 
     this->addKey ( KEY_BACKSPACE );
     EXPECT_EQ ( this->captured().empty(), true );
+}
+
+TEST_F ( HemiolaTest, runStopsOnDestruction )
+{
+    this->run();
+    const auto start = std::chrono::steady_clock::now();
+    this->destroy();
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    EXPECT_LT ( elapsed, std::chrono::seconds ( 1 ) );
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to

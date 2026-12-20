@@ -24,6 +24,7 @@
 #include "Exceptions.h"
 #include "KeyboardEvents.h"
 
+#include <csignal>
 #include <stdio.h>
 
 // these event.value-s aren't defined in <linux/input.h> ?
@@ -59,6 +60,11 @@
 
 namespace hemiola
 {
+    /*!
+     * @brief set by the SIGTERM/SIGINT handler to request a graceful stop
+     */
+    extern volatile std::sig_atomic_t stopRequested;
+
     /*!
      * @brief executes a given command
      * @param cmd the command to execute

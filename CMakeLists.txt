@@ -4,6 +4,8 @@ project(hemiola VERSION 0.0.1)
 
 set(PROJECT_HOMEPAGE_URL "https://github.com/erichlf/Hemiola")
 
+include(GNUInstallDirs)
+
 option(BUILD_SHARED_LIBS "Build as shared library" ON)
 option(HEMIOLA_ENABLE_SANITIZERS "Build first-party targets with ASan and UBSan" OFF)
 
@@ -54,6 +56,10 @@ add_library(hemiolalib
 
 add_dependencies(hemiolalib ${EXTERNAL_DEPENDENCIES})
 
+target_compile_definitions(hemiolalib PRIVATE
+    HEMIOLA_CONFIG_PATH="${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola/settings.yml"
+    )
+
 target_link_libraries(hemiolalib PRIVATE hemiola_sanitizers ${EXTERNAL_LIBS} ${SYSTEMD_TARGET})
 
 target_include_directories(hemiolalib
@@ -102,4 +108,22 @@ if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-include(GNUInstallDirs)
+set(HEMIOLA_INSTALL_FULL_BINDIR "${CMAKE_INSTALL_FULL_BINDIR}")
+configure_file(systemd/hemiola.service.in
+               "${CMAKE_CURRENT_BINARY_DIR}/hemiola.service" @ONLY)
+configure_file(systemd/hemiola-gadget.service.in
+               "${CMAKE_CURRENT_BINARY_DIR}/hemiola-gadget.service" @ONLY)
+
+install(TARGETS hemiola hemiolalib
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+set_target_properties(hemiola PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+install(PROGRAMS hid/hemiola_usb DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hemiola.service"
+              "${CMAKE_CURRENT_BINARY_DIR}/hemiola-gadget.service"
+              DESTINATION "lib/systemd/system")
+install(FILES config/settings.yml
+        DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola")
+install(FILES sysusers.d/hemiola.conf DESTINATION "lib/sysusers.d")
+install(FILES udev/99-hemiola.rules DESTINATION "lib/udev/rules.d")

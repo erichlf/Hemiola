@@ -39,14 +39,14 @@ void hemiola::FakeInputHID::close()
     m_Opened = false;
 }
 
-void hemiola::FakeInputHID::read ( input_event& event )
+bool hemiola::FakeInputHID::read ( input_event& event )
 {
     if ( m_Data.size() > 0 ) {
         event = m_Data.front();
         m_Data.pop();
-    } else {
-        throw IoException ( "No more data to read.", 42 );
+        return true;
     }
+    throw IoException ( "No more data to read.", 42 );
 }
 
 void hemiola::FakeInputHID::setData ( const std::queue<input_event>& events )

@@ -25,7 +25,10 @@
 #include "KeyboardEvents.h"
 #include "Logger.h"
 #include "USBHID.h"
+#include "Utils.h"
 
+#include <atomic>
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <exception>
@@ -40,6 +43,11 @@ std::mutex mutex;
 
 // setup logging here so that the logger works in try catch block
 auto logger = hemiola::Logger();
+
+static void shutdownHandler ( int /*sig*/ )
+{
+    hemiola::stopRequested = 1;
+}
 
 static void signalHandler ( int sig )
 {
@@ -63,6 +71,12 @@ try {
     signal ( SIGABRT, signalHandler );
     signal ( SIGFPE, signalHandler );
 
+    struct sigaction stopAction {};
+    stopAction.sa_handler = shutdownHandler;
+    sigemptyset ( &stopAction.sa_mask );
+    sigaction ( SIGTERM, &stopAction, nullptr );
+    sigaction ( SIGINT, &stopAction, nullptr );
+
     using namespace hemiola;
     std::unique_lock lock ( mutex );
 
@@ -70,6 +84,7 @@ try {
     auto output = std::make_shared<USBHID>();
     auto keys = std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
+    chords->buildMap();
 
     // open devices so they can be used
     input->open();
@@ -82,8 +97,10 @@ try {
 
     // the exception that will be thrown by keys
     std::exception_ptr e;
-    auto onError = [&e] ( std::exception_ptr exc ) {
+    std::atomic<bool> captureDone { false };
+    auto onError = [&e, &captureDone] ( std::exception_ptr exc ) {
         e = exc;
+        captureDone = true;
         cv.notify_all();
     };
 
@@ -97,13 +114,16 @@ try {
         }
     };
 
-    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError] {
+    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &captureDone] {
         eventHandler.capture ( std::ref ( onEvent ), std::ref ( onError ) );
+        captureDone = true;
         cv.notify_all();
     } );
 
-    // run until a signal is caught
-    cv.wait ( lock );
+    // run until a stop signal is caught or the capture thread exits
+    while ( !hemiola::stopRequested && !captureDone.load() ) {
+        cv.wait_for ( lock, std::chrono::milliseconds ( 100 ) );
+    }
     captureThread.join();
 
     if ( e != nullptr ) {
