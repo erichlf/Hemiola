@@ -100,6 +100,7 @@ try {
     std::atomic<bool> captureDone { false };
     auto onError = [&e, &captureDone] ( std::exception_ptr exc ) {
         e = exc;
+        hemiola::stopRequested = 1;  // unblock the capture thread's read loop
         captureDone = true;
         cv.notify_all();
     };

@@ -123,6 +123,8 @@ install(PROGRAMS hid/hemiola_usb DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hemiola.service"
               "${CMAKE_CURRENT_BINARY_DIR}/hemiola-gadget.service"
               DESTINATION "lib/systemd/system")
+# Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
+# (/etc, not /usr/etc, when the prefix is /usr).
 install(FILES config/settings.yml
         DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola")
 install(FILES sysusers.d/hemiola.conf DESTINATION "lib/sysusers.d")

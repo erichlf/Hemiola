@@ -47,7 +47,8 @@ config path, so pass the same prefix to `cmake --install --prefix` if you
 override it there.
 
 This installs the `hemiola` binary, `hemiola_usb`, the shared library,
-`settings.yml` to `${prefix}/etc/hemiola/settings.yml`, the systemd units to
+`settings.yml` to `${prefix}/etc/hemiola/settings.yml` (`/etc/hemiola` when the
+prefix is `/usr`), the systemd units to
 `${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
 and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
 
@@ -75,7 +76,7 @@ sudo apt install valgrind
 cmake -B ./build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build ./build-valgrind
 cd ./build-valgrind
-ctest -T memcheck --output-on-failure
+ctest -T memcheck -LE install --output-on-failure
 ```
 
 `ctest -T memcheck` runs each test under
