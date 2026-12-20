@@ -26,6 +26,7 @@
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 using namespace hemiola;
@@ -78,13 +79,16 @@ Logger::Logger()
 
 Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink )
 {
+    if ( ! sink ) {
+        throw std::invalid_argument ( "Logger requires a sink" );
+    }
     auto wrapped = std::make_shared<FallbackSink> ( std::move ( sink ) );
     wrapped->set_pattern ( "[%t] %v" );
     spdlog::init_thread_pool ( 8192, 1 );
     m_Log = std::make_shared<spdlog::async_logger> ( "hemiola",
                                                      wrapped,
                                                      spdlog::thread_pool(),
-                                                     spdlog::async_overflow_policy::block );
+                                                     spdlog::async_overflow_policy::overrun_oldest );
     spdlog::flush_every ( std::chrono::seconds ( 3 ) );
     spdlog::register_logger ( m_Log );
     spdlog::enable_backtrace ( 32 );

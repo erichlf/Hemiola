@@ -59,6 +59,7 @@ namespace hemiola
          * @brief Logger CTOR
          * @param sink sink that receives the pattern-formatted log line rather than the raw
          * message; a throw from its sink_it_ triggers the stderr fallback
+         * @throws std::invalid_argument if sink is empty
          */
         explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
         Logger ( const Logger& ) = delete;

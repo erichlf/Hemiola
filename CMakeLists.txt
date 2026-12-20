@@ -16,10 +16,12 @@ if(TARGET PkgConfig::SYSTEMD)
     set(SYSTEMD_TARGET PkgConfig::SYSTEMD)
 else()
     find_library(SYSTEMD_LIBRARY systemd)
-    if(NOT SYSTEMD_LIBRARY)
+    find_path(SYSTEMD_INCLUDE_DIR systemd/sd-journal.h)
+    if(NOT SYSTEMD_LIBRARY OR NOT SYSTEMD_INCLUDE_DIR)
         message(FATAL_ERROR "libsystemd not found. Install libsystemd-dev (Debian/Ubuntu).")
     endif()
     set(SYSTEMD_TARGET ${SYSTEMD_LIBRARY})
+    set(SYSTEMD_INCLUDE_DIRS ${SYSTEMD_INCLUDE_DIR})
 endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
@@ -47,6 +49,7 @@ target_include_directories(hemiolalib
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
     ${EXTERNAL_INCLUDE_DIRS}
+    ${SYSTEMD_INCLUDE_DIRS}
     )
 
 set_target_properties(hemiolalib

@@ -117,6 +117,12 @@ TEST ( LoggerTest, defaultLoggerName )
     EXPECT_EQ ( spdlog::default_logger()->name(), "hemiola" );
 }
 
+TEST ( LoggerTest, nullSinkThrows )
+{
+    std::shared_ptr<spdlog::sinks::sink> sink;
+    EXPECT_THROW ( hemiola::Logger logger ( sink ), std::invalid_argument );
+}
+
 TEST ( LoggerTest, messageFormat )
 {
     auto sink = std::make_shared<RecordingSink>();
