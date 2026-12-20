@@ -10,10 +10,10 @@ option(HEMIOLA_ENABLE_SANITIZERS "Build first-party targets with ASan and UBSan"
 add_library(hemiola_sanitizers INTERFACE)
 if(HEMIOLA_ENABLE_SANITIZERS)
     target_compile_options(hemiola_sanitizers INTERFACE
-        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fsanitize=address,undefined>
+        -fsanitize=address,undefined
         )
     target_link_libraries(hemiola_sanitizers INTERFACE
-        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fsanitize=address,undefined>
+        -fsanitize=address,undefined
         )
 endif()
 
@@ -76,7 +76,7 @@ target_compile_options(hemiola PRIVATE
 find_package(GTest 1.8)
 
 if((TARGET GTest::GTest) AND (TARGET GTest::Main))
-    set(MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --error-exitcode=1" CACHE STRING "Options passed to valgrind by ctest -T memcheck")
+    set(MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --errors-for-leak-kinds=all --error-exitcode=1" CACHE STRING "Options passed to valgrind by ctest -T memcheck")
     include(CTest)
 endif()
 

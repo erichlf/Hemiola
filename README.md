@@ -71,8 +71,8 @@ ctest -T memcheck
 ```
 
 `ctest -T memcheck` runs each test under
-`valgrind --leak-check=full --error-exitcode=1`, so any error or leak fails
-the run.
+`valgrind --leak-check=full --errors-for-leak-kinds=all --error-exitcode=1`,
+so any error or leak fails the run.
 
 Valgrind has a high memory overhead, so it may need testing on a Raspberry
 Pi 3 or 4.
