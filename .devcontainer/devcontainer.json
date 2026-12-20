@@ -13,7 +13,9 @@
         "type=bind,source=${localEnv:HOME}/.bash_history,target=/home/vscode/.bash_history"
     ],
     "runArgs": [
-        "--cap-add=SYS_PTRACE"
+        "--cap-add=SYS_PTRACE",
+        "--ulimit",
+        "nofile=1024:4096"
     ],
     "customizations": {
         "vscode": {
