@@ -90,12 +90,24 @@ namespace
         bool m_FlushAttempted = false;
     };
 
+    // Redirects stderr into a temporary file for the lifetime of the guard and
+    // restores the original descriptor on destruction.
     class StderrGuard
     {
     public:
         StderrGuard()
-            : m_Saved ( dup ( STDERR_FILENO ) )
-        {}
+            : m_Captured ( std::tmpfile() )
+        {
+            if ( m_Captured == nullptr ) {
+                return;
+            }
+            std::fflush ( stderr );
+            m_Saved = dup ( STDERR_FILENO );
+            if ( m_Saved == -1 ) {
+                return;
+            }
+            m_Redirected = dup2 ( fileno ( m_Captured ), STDERR_FILENO ) != -1;
+        }
 
         ~StderrGuard()
         {
@@ -104,9 +116,26 @@ namespace
                 dup2 ( m_Saved, STDERR_FILENO );
                 close ( m_Saved );
             }
+            if ( m_Captured != nullptr ) {
+                std::fclose ( m_Captured );
+            }
         }
 
-        int m_Saved;
+        bool capturing() const { return m_Redirected; }
+
+        std::string read() const
+        {
+            std::fflush ( stderr );
+            std::rewind ( m_Captured );
+            char buffer [256] = {};
+            const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, m_Captured );
+            return std::string ( buffer, size );
+        }
+
+    private:
+        FILE* m_Captured = nullptr;
+        int m_Saved = -1;
+        bool m_Redirected = false;
     };
 }
 
@@ -169,50 +198,30 @@ TEST ( LoggerTest, backtrace )
 
 TEST ( LoggerTest, stderrFallback )
 {
-    FILE* captured = std::tmpfile();
-    ASSERT_NE ( captured, nullptr );
-    std::fflush ( stderr );
     StderrGuard guard;
-    ASSERT_NE ( guard.m_Saved, -1 );
-    ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
+    ASSERT_TRUE ( guard.capturing() );
 
     auto sink = std::make_shared<ThrowingSink>();
     hemiola::Logger logger ( sink );
     LOG ( ERROR, "fallback" );
     spdlog::default_logger()->flush();
     spdlog::shutdown();
-    std::fflush ( stderr );
 
-    std::rewind ( captured );
-    char buffer [256] = {};
-    const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, captured );
-    std::fclose ( captured );
-
-    EXPECT_NE ( std::string ( buffer, size ).find ( "] fallback" ), std::string::npos );
+    EXPECT_NE ( guard.read().find ( "] fallback" ), std::string::npos );
 }
 
 TEST ( LoggerTest, stderrFallbackOnNonStdException )
 {
-    FILE* captured = std::tmpfile();
-    ASSERT_NE ( captured, nullptr );
-    std::fflush ( stderr );
     StderrGuard guard;
-    ASSERT_NE ( guard.m_Saved, -1 );
-    ASSERT_NE ( dup2 ( fileno ( captured ), STDERR_FILENO ), -1 );
+    ASSERT_TRUE ( guard.capturing() );
 
     auto sink = std::make_shared<NonStdThrowingSink>();
     hemiola::Logger logger ( sink );
     LOG ( ERROR, "nonstd" );
     spdlog::default_logger()->flush();
     spdlog::shutdown();
-    std::fflush ( stderr );
 
-    std::rewind ( captured );
-    char buffer [256] = {};
-    const auto size = std::fread ( buffer, 1, sizeof ( buffer ) - 1, captured );
-    std::fclose ( captured );
-
-    EXPECT_NE ( std::string ( buffer, size ).find ( "] nonstd" ), std::string::npos );
+    EXPECT_NE ( guard.read().find ( "] nonstd" ), std::string::npos );
 }
 
 TEST ( LoggerTest, flushFailureDoesNotEscape )
