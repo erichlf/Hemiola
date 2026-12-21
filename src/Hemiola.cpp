@@ -60,7 +60,8 @@ void hemiola::Hemiola::addKey ( const unsigned int key )
 
     // check if key is a modifier, if it is then check if it is a release or a press. If it is a
     // press add it to the list of modifiers in use, otherwise remove it from the modifier list.
-    if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key ) ) {
+    if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key )
+         && m_KeyChords->specialName ( key ).empty() ) {
         bool existed = false;
         for ( auto it = m_ModSequence.begin(); it != m_ModSequence.end(); ++it ) {
             if ( key == *it ) {
@@ -104,16 +105,22 @@ void hemiola::Hemiola::run()
             // Lock the mutex to access the shared data structures
             std::lock_guard<std::mutex> lock ( m_Mutex );
             // Iterate over the key codes in the combination
-            std::string chord;
+            std::string base;
+            std::string specials;
             for ( const auto& [keyCode, timestamp] : m_Captured ) {
                 // Check if the time threshold has passed since the key code was added
                 if ( std::chrono::steady_clock::now() - timestamp >= m_TimeThreshold ) {
-                    // add the key code to the chord if the time threshold has passed
-                    chord += m_KeyTable->charKeys ( keyCode );
+                    const auto name = m_KeyChords->specialName ( keyCode );
+                    if ( name.empty() ) {
+                        base += m_KeyTable->charKeys ( keyCode );
+                    } else {
+                        specials += "+" + name;
+                    }
                     // Remove the key code from the combination
                     m_Captured.erase ( keyCode );
                 }
             }
+            const std::string chord = base + specials;
             // TODO: delete chord before sending word to output
 
             // loop over word and send it to output

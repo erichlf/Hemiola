@@ -23,7 +23,9 @@
 
 #include <yaml-cpp/yaml.h>
 
-#include <queue>
+#include <algorithm>
+#include <cctype>
+#include <vector>
 
 using namespace hemiola;
 
@@ -100,43 +102,53 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
     // remove all white space
     chord.erase ( std::remove_if ( chord.begin(), chord.end(), ::isspace ), chord.end() );
 
-    std::queue<std::size_t> seps;
-    // search through string until no separator is found
-    for ( std::size_t indx = chord.find ( SEPARATOR, 0 ); indx != std::string::npos;
-          indx = chord.find ( SEPARATOR, indx + 1 ) ) {
-        seps.push ( indx );
+    std::vector<std::string> segments;
+    std::size_t start = 0;
+    for ( auto sep = chord.find ( SEPARATOR ); sep != std::string::npos;
+          sep = chord.find ( SEPARATOR, start ) ) {
+        segments.push_back ( chord.substr ( start, sep - start ) );
+        start = sep + 1;
     }
-
-    // we assume chords are written with letters first and then special characters
-    std::size_t end = seps.empty() ? chord.size() : seps.front() + 1;
-    seps.pop();
+    segments.push_back ( chord.substr ( start ) );
 
     std::set<unsigned int> chordSet;
     // empty spaces have been removed so don't worry about them
-    for ( size_t i = 0; i < end; ++i ) {
-        std::string token { chord.at ( i ) };
-        chordSet.insert ( m_KeyTable->getKeyCode ( token ) );
+    for ( auto c : segments.front() ) {
+        chordSet.insert ( m_KeyTable->getKeyCode ( std::string { c } ) );
     }
 
-    while ( !seps.empty() ) {
-        auto begin = end;
-        end = seps.front() != std::string::npos ? seps.front() + 1 : chord.size();
-        seps.pop();
+    for ( std::size_t i = 1; i < segments.size(); ++i ) {
+        auto special = segments [i];
+        std::transform ( special.begin(), special.end(), special.begin(), [] ( unsigned char c ) {
+            return std::tolower ( c );
+        } );
 
-        auto special = std::string { chord.begin() + begin, chord.begin() + end };
-
-        if ( special == m_KeyTable->charKeys ( m_Dup ) ) {
+        if ( special == "dup" ) {
             chordSet.insert ( m_Dup );
-        } else if ( special == m_KeyTable->charKeys ( m_Plural ) ) {
+        } else if ( special == "plural" ) {
             chordSet.insert ( m_Plural );
-        } else if ( special == m_KeyTable->charKeys ( m_Past ) ) {
+        } else if ( special == "past" ) {
             chordSet.insert ( m_Past );
         } else {
-            LOG ( WARN, "Unknown special in chord: {}", special );
+            LOG ( WARN, "Unknown special in chord: {}", segments [i] );
         }
     }
 
     return chordSet;
+}
+
+std::string hemiola::KeyChords::specialName ( unsigned int key ) const
+{
+    if ( key == m_Dup ) {
+        return "dup";
+    }
+    if ( key == m_Plural ) {
+        return "plural";
+    }
+    if ( key == m_Past ) {
+        return "past";
+    }
+    return "";
 }
 
 std::string hemiola::KeyChords::getWord ( const std::string& chord )

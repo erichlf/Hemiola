@@ -67,6 +67,13 @@ namespace hemiola
         void buildMap();
 
         /*!
+         * @brief Map a key code to the configured special entry name
+         * @param key the key code to look up
+         * @return "dup", "plural" or "past" when key is that configured special, empty otherwise
+         */
+        std::string specialName ( unsigned int key ) const;
+
+        /*!
          * @brief Translate the given chord to a word
          * @param chord The chord to translate
          * @return The word corresponding to the chord
