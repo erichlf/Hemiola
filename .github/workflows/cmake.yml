@@ -89,22 +89,34 @@ jobs:
       working-directory: ${{github.workspace}}/build/
       run: ctest -T memcheck -LE install --output-on-failure
 
-  cross:
-    runs-on: ubuntu-22.04
+  package:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ amd64, arm64, armhf ]
+    container: debian:bullseye
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+    - uses: actions/checkout@v4
       with:
         persist-credentials: false
 
-    - name: Install aarch64 cross compiler
+    - name: Install packaging tools
       run: |
-        sudo apt-get update
-        sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+        apt-get update
+        apt-get install -y build-essential cmake git curl ca-certificates xz-utils dpkg-dev libsystemd-dev lintian
+
+    - name: Install arm64 cross compiler
+      if: matrix.arch == 'arm64'
+      run: |
+        apt-get install -y crossbuild-essential-arm64
+        ./scripts/provision-cross-libsystemd.sh aarch64
 
     - name: Install armhf ARMv6 toolchain
+      if: matrix.arch == 'armhf'
       run: |
         mkdir -p "$HOME/opt"
         tmpdir="$(mktemp -d)"
@@ -113,33 +125,94 @@ jobs:
         echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
         tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
         rm -rf "$tmpdir"
+        ./scripts/provision-cross-libsystemd.sh armhf
 
-    - name: Provision aarch64 libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh aarch64
-
-    - name: Provision armhf libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh armhf
-
-    - name: Build aarch64
+    - name: Configure, build, and package
       run: |
-        cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-aarch64
+        umask 022
+        args="-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DHEMIOLA_INSTALL_STRIP=ON -DBUILD_TESTING=OFF"
+        case "${{ matrix.arch }}" in
+          amd64) ;;
+          arm64) args="$args -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" ;;
+          armhf) args="$args -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/armhf-raspberrypi.cmake" ;;
+        esac
+        cmake -B "build-${{ matrix.arch }}" $args .
+        cmake --build "build-${{ matrix.arch }}"
+        (cd "build-${{ matrix.arch }}" && cpack -G DEB)
 
-    - name: Build armhf
+    - name: Check package and lintian
       run: |
-        cmake -B build-armhf -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-armhf
+        deb="build-${{ matrix.arch }}/hemiola_0.0.1-1_${{ matrix.arch }}.deb"
+        ./scripts/check-deb.sh "$deb" "${{ matrix.arch }}"
+        if lintian --help 2>&1 | grep -q -- '--fail-on'; then
+          lintian --fail-on warning "$deb"
+        else
+          output="$(lintian "$deb")"
+          printf '%s\n' "$output"
+          if printf '%s\n' "$output" | grep -Eq '^[WE]:'; then
+            exit 1
+          fi
+        fi
 
-    - name: Check architectures
+    - uses: actions/upload-artifact@v4
+      with:
+        name: hemiola-${{ matrix.arch }}-deb
+        path: build-${{ matrix.arch }}/hemiola_0.0.1-1_${{ matrix.arch }}.deb
+
+  install-amd64:
+    needs: package
+    runs-on: ubuntu-latest
+    container: debian:bullseye
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: hemiola-amd64-deb
+        path: dist
+
+    - name: Install package and check lifecycle
       run: |
-        check() {
-          dir="$1"; file_match="$2"; machine="$3"
-          for bin in hemiola libhemiolalib.so; do
-            file "$dir/$bin"
-            file "$dir/$bin" | grep -q "$file_match" || { echo "::error::$dir/$bin is not $file_match"; exit 1; }
-            readelf -h "$dir/$bin" | grep -qE "Machine:[[:space:]]+$machine$" || { echo "::error::$dir/$bin Machine is not $machine"; exit 1; }
-          done
-        }
-        check build-aarch64 "ARM aarch64" "AArch64"
-        check build-armhf "ARM," "ARM"
-      
+        apt-get update
+        mkdir -p /boot
+        printf 'existing boot setting\n' > /boot/config.txt
+        printf 'existing module\n' > /etc/modules
+
+        apt-get install -y ./dist/hemiola_0.0.1-1_amd64.deb
+        status="$(dpkg-query -W -f='${Status}' hemiola)"
+        [ "$status" = "install ok installed" ] || { echo "unexpected status: $status"; exit 1; }
+
+        for path in \
+          usr/bin/hemiola \
+          usr/bin/hemiola_usb \
+          usr/lib/systemd/system/hemiola.service \
+          usr/lib/systemd/system/hemiola-gadget.service \
+          usr/lib/sysusers.d/hemiola.conf \
+          usr/lib/udev/rules.d/99-hemiola.rules \
+          etc/hemiola/settings.yml \
+          usr/share/man/man1/hemiola.1.gz \
+          usr/share/man/man1/hemiola_usb.1.gz \
+          usr/share/doc/hemiola/copyright \
+          usr/share/doc/hemiola/changelog.Debian.gz; do
+          [ -e "/$path" ] || { echo "missing installed file: /$path"; exit 1; }
+        done
+        find /usr/lib -name libhemiolalib.so -print -quit | grep -q . || { echo "missing installed libhemiolalib.so"; exit 1; }
+        grep -qxF 'dtoverlay=dwc2' /boot/config.txt || { echo "postinst did not update /boot/config.txt"; exit 1; }
+        grep -qxF 'dwc2' /etc/modules || { echo "postinst did not add dwc2"; exit 1; }
+        grep -qxF 'libcomposite' /etc/modules || { echo "postinst did not add libcomposite"; exit 1; }
+
+        printf '\n# local edit before reinstall\n' >> /etc/hemiola/settings.yml
+        dpkg -i ./dist/hemiola_0.0.1-1_amd64.deb
+        grep -qF '# local edit before reinstall' /etc/hemiola/settings.yml || { echo "reinstall lost settings edit"; exit 1; }
+
+        apt-get remove -y hemiola
+        [ -e /etc/hemiola/settings.yml ] || { echo "remove deleted settings.yml"; exit 1; }
+        grep -qF '# local edit before reinstall' /etc/hemiola/settings.yml || { echo "remove renamed settings.yml"; exit 1; }
+
+        apt-get purge -y hemiola
+        [ ! -e /etc/hemiola/settings.yml ] || { echo "purge kept settings.yml"; exit 1; }
+
+        tests/maintainer-scripts.sh

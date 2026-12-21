@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+remove)
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        command systemctl stop hemiola.service || true
+        command systemctl stop hemiola-gadget.service || true
+    fi
+    ;;
+esac
+
+exit 0

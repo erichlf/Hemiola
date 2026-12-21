@@ -5,7 +5,7 @@ Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.
 Instead of typing one letter at a time one would press multiple letters at
 the same time and the letters would show as if one had typed the letters
 in order. The only physical requirements are a usb keyboard and a
-Rapberry Pi Zero.
+Raspberry Pi Zero.
 
 ## Building Hemiola
 ### Build Dependencies
@@ -13,6 +13,7 @@ Rapberry Pi Zero.
 - CMake >= v3.12
 - ICU4C
 - libsystemd-dev
+- dpkg-dev and gzip (for building Debian packages)
 
 We also provide a `Dockerfile` and `devcontainer` for convenience.
 
@@ -59,6 +60,59 @@ sysconfdir path above, the systemd units to
 `${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
 and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
 
+### Debian package
+
+The Debian package targets Debian Bullseye or newer. Build it on Debian
+Bullseye (or in a Debian Bullseye container) so the recorded library
+dependencies and symbol versions are satisfied by Bullseye; local native builds
+on a newer distribution generate dependencies from that distribution's
+libraries.
+
+Packaging needs `build-essential`, `cmake`, `libsystemd-dev`, `dpkg-dev`
+(which provides `dpkg-shlibdeps`), and `gzip`. To build and install the native
+package:
+
+```bash
+sudo apt install build-essential cmake libsystemd-dev dpkg-dev gzip
+cmake -B build-deb \
+  -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DHEMIOLA_INSTALL_STRIP=ON
+cmake --build build-deb
+(cd build-deb && cpack -G DEB)
+sudo apt install ./build-deb/hemiola_0.0.1-1_amd64.deb
+```
+
+The package is named `hemiola` and installs the programs to `/usr/bin`, the
+shared library under `/usr/lib`, public headers to `/usr/include`, the systemd
+units to `/usr/lib/systemd/system`, `sysusers.d/hemiola.conf` to
+`/usr/lib/sysusers.d`, the udev rule to `/usr/lib/udev/rules.d`, manual pages
+and documentation, and `/etc/hemiola/settings.yml` as a conffile. Installing
+enables and attempts to start `hemiola-gadget.service` and `hemiola.service`.
+On a host without a running systemd the package still configures and skips the
+systemd calls.
+
+On a Raspberry Pi, installing appends `dtoverlay=dwc2` to `/boot/config.txt`
+when that file exists and appends `dwc2` and `libcomposite` to `/etc/modules`
+when those lines are absent, saving a `.bak` copy before each first edit.
+Reboot after installing so the `dwc2` and `libcomposite` boot settings take
+effect and the enabled services start at boot.
+
+`apt remove hemiola` keeps `/etc/hemiola/settings.yml`, including local edits;
+`apt purge hemiola` deletes the conffile. Purging leaves the `hemiola` user and
+group, the `/boot/config.txt` line, and the `/etc/modules` lines in place.
+
+After rebooting the Pi, check the package:
+
+```bash
+systemctl status hemiola.service hemiola-gadget.service
+ls -l /dev/hidg0    # root:hemiola, mode 0660
+journalctl -t hemiola
+```
+
+Then open a text editor on the connected host and type one chord, for example
+press `h`, `e`, and `m` together to type `hemiola`.
+
 #### Sanitizer builds
 
 Configure with `-DHEMIOLA_ENABLE_SANITIZERS=ON` to compile and link the
@@ -95,19 +149,20 @@ Pi 3 or 4.
 
 ### Cross-compiling for Raspberry Pi
 
-Cross builds start from an Ubuntu 22.04 x86_64 host. Tests are turned off with
-`-DBUILD_TESTING=OFF` because `tests/CMakeLists.txt` needs GTest and no cross
-GTest is present in either sysroot.
+Cross builds start from a Debian Bullseye x86_64 host (or a Debian Bullseye
+container). Tests are turned off with `-DBUILD_TESTING=OFF` because
+`tests/CMakeLists.txt` needs GTest and no cross GTest is present in either
+sysroot.
 
-For 64-bit Raspberry Pi OS (Bookworm or newer):
+For 64-bit Raspberry Pi OS (Bullseye or newer):
 
 ```bash
 sudo apt update
-sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake git curl
+sudo apt install -y build-essential crossbuild-essential-arm64 cmake git curl
 
 # Provision target libsystemd, so pkg-config does not pick up the host x86_64
-# library. The script uses Ubuntu ports jammy arm64, matching this Ubuntu cross
-# toolchain, and extracts into /usr/aarch64-linux-gnu.
+# library. The script uses Debian bullseye arm64 packages, matching the
+# crossbuild-essential-arm64 toolchain, and extracts into /usr/aarch64-linux-gnu.
 ./scripts/provision-cross-libsystemd.sh aarch64
 
 cmake -B build-aarch64 \
@@ -117,9 +172,8 @@ cmake --build build-aarch64
 ```
 
 `build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so` are dynamically
-linked aarch64 binaries. The Ubuntu 22.04 toolchain uses glibc 2.35, so they
-run on 64-bit Raspberry Pi OS Bookworm (glibc 2.36) and newer, and not on
-Bullseye.
+linked aarch64 binaries built against Debian Bullseye's GCC 10 and glibc 2.31,
+so they run on 64-bit Raspberry Pi OS Bullseye and newer.
 
 For the original Pi Zero the target is ARMv6 hard-float. Ubuntu's
 `arm-linux-gnueabihf` GCC targets ARMv7, so it cannot build a Pi Zero binary.
@@ -155,7 +209,7 @@ The toolchain is expected under
 `$HOME/opt/x-tools/armv6-rpi-linux-gnueabihf`; pass
 `-DARMHF_TOOLCHAIN_DIR=...` to use another location. `build-armhf/hemiola` and
 `build-armhf/libhemiolalib.so` are dynamically linked ARMv6 hard-float binaries
-and need 32-bit Raspberry Pi OS Bookworm or newer.
+and run on 32-bit Raspberry Pi OS Bullseye and newer.
 
 ## Setting Up HID
 ### Dependencies
@@ -194,7 +248,9 @@ sudo python3 testHID.py
 in the editor that you left open.
 
 ## Running Hemiola as a Service
-After installing with `cmake --install` (see above), set up the service once:
+After installing the Debian package (see Debian package above), reboot once so
+the boot settings take effect and the enabled services start. The manual steps
+below are only for source installs with `cmake --install`:
 
 ```bash
 # creates the hemiola system user and group (or just reboot)

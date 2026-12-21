@@ -6,8 +6,20 @@ set(PROJECT_HOMEPAGE_URL "https://github.com/erichlf/Hemiola")
 
 include(GNUInstallDirs)
 
+set(CMAKE_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE
+    GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE)
+
 option(BUILD_SHARED_LIBS "Build as shared library" ON)
 option(HEMIOLA_ENABLE_SANITIZERS "Build first-party targets with ASan and UBSan" OFF)
+option(HEMIOLA_INSTALL_STRIP "Strip installed hemiola executables and library" OFF)
+
+set(HEMIOLA_HARDENING_COMPILE_OPTIONS
+    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-fstack-protector-strong>
+    $<$<AND:$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>,$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>,$<CONFIG:MinSizeRel>>>:-D_FORTIFY_SOURCE=2>
+    )
+set(HEMIOLA_HARDENING_LINK_FLAGS "-Wl,-z,relro,-z,now")
 
 # First-party targets must link this explicitly; PRIVATE on hemiolalib so nothing propagates to consumers.
 add_library(hemiola_sanitizers INTERFACE)
@@ -73,9 +85,11 @@ target_include_directories(hemiolalib
 set_target_properties(hemiolalib
     PROPERTIES
     CXX_STANDARD 17
+    LINK_FLAGS "${HEMIOLA_HARDENING_LINK_FLAGS}"
     )
 target_compile_options(hemiolalib PRIVATE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Werror -Wno-psabi>
+    ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
     )
 
 ##################   create the executable for hemiola ##################
@@ -92,9 +106,12 @@ target_include_directories(hemiolalib
 set_target_properties(hemiola
     PROPERTIES
     CXX_STANDARD 17
+    POSITION_INDEPENDENT_CODE ON
+    LINK_FLAGS "${HEMIOLA_HARDENING_LINK_FLAGS}"
     )
 target_compile_options(hemiola PRIVATE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Werror -Wconversion -Wno-psabi>
+    ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
     )
 
 find_package(GTest 1.8)
@@ -124,13 +141,21 @@ install(CODE "
     else()
         set(hemiola_bindir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
     endif()
-    set(unit_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/systemd/system\")
+    set(systemd_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/systemd\")
+    set(unit_dir \"\${systemd_root}/system\")
     file(MAKE_DIRECTORY \"\${unit_dir}\")
     foreach(unit hemiola hemiola-gadget)
         file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/systemd/\${unit}.service.in\" content)
         string(REPLACE \"@HEMIOLA_INSTALL_FULL_BINDIR@\" \"\${hemiola_bindir}\" content \"\${content}\")
         file(WRITE \"\${unit_dir}/\${unit}.service\" \"\${content}\")
+        execute_process(
+            COMMAND chmod 0644 \"\${unit_dir}/\${unit}.service\"
+            RESULT_VARIABLE chmod_result)
+        if(NOT chmod_result EQUAL 0)
+            message(FATAL_ERROR \"chmod failed for \${unit_dir}/\${unit}.service (status \${chmod_result})\")
+        endif()
     endforeach()
+    execute_process(COMMAND chmod 0755 \"\${systemd_root}\" \"\${unit_dir}\")
 ")
 # Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
 # (/etc, not /usr/etc, when the prefix is /usr). Keep local edits on reinstall.
@@ -143,3 +168,114 @@ install(CODE "
 ")
 install(FILES sysusers.d/hemiola.conf DESTINATION "lib/sysusers.d")
 install(FILES udev/99-hemiola.rules DESTINATION "lib/udev/rules.d")
+
+install(FILES packaging/debian/copyright
+    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/doc/hemiola")
+
+# Compress the changelog and man pages at install time so they follow --prefix.
+install(CODE "
+    set(doc_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATAROOTDIR}/doc/hemiola\")
+    set(man_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_MANDIR}\")
+    set(man_dir \"\${man_root}/man1\")
+    file(MAKE_DIRECTORY \"\${doc_dir}\" \"\${man_dir}\")
+    foreach(pair
+            \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/changelog|\${doc_dir}/changelog.Debian.gz\"
+            \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/man/hemiola.1|\${man_dir}/hemiola.1.gz\"
+            \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/man/hemiola_usb.1|\${man_dir}/hemiola_usb.1.gz\")
+        string(REPLACE \"|\" \";\" parts \"\${pair}\")
+        list(GET parts 0 input)
+        list(GET parts 1 output)
+        execute_process(
+            COMMAND gzip -9nc
+            INPUT_FILE \"\${input}\"
+            OUTPUT_FILE \"\${output}\"
+            RESULT_VARIABLE result)
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR \"gzip failed for \${input} (status \${result})\")
+        endif()
+        execute_process(
+            COMMAND chmod 0644 \"\${output}\"
+            RESULT_VARIABLE chmod_result)
+        if(NOT chmod_result EQUAL 0)
+            message(FATAL_ERROR \"chmod failed for \${output} (status \${chmod_result})\")
+        endif()
+    endforeach()
+    execute_process(COMMAND chmod 0755 \"\${doc_dir}\" \"\${man_root}\" \"\${man_dir}\")
+")
+
+if(HEMIOLA_INSTALL_STRIP)
+    install(CODE "
+        if(IS_ABSOLUTE \"${CMAKE_INSTALL_BINDIR}\")
+            set(bin_dir \"${CMAKE_INSTALL_BINDIR}\")
+        else()
+            set(bin_dir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
+        endif()
+        if(IS_ABSOLUTE \"${CMAKE_INSTALL_LIBDIR}\")
+            set(lib_dir \"${CMAKE_INSTALL_LIBDIR}\")
+        else()
+            set(lib_dir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}\")
+        endif()
+        foreach(target_file
+                \"\$ENV{DESTDIR}\${bin_dir}/hemiola\"
+                \"\$ENV{DESTDIR}\${lib_dir}/libhemiolalib.so\")
+            execute_process(
+                COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\${target_file}\"
+                RESULT_VARIABLE result)
+            if(NOT result EQUAL 0)
+                message(FATAL_ERROR \"strip failed for \${target_file} (status \${result})\")
+            endif()
+        endforeach()
+    ")
+endif()
+
+set(CPACK_GENERATOR "DEB")
+set(CPACK_PACKAGE_NAME "hemiola")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_DEBIAN_PACKAGE_RELEASE "1")
+set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+set(CPACK_PACKAGE_CONTACT "Erich L Foster <erichlf@gmail.com>")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Erich L Foster <erichlf@gmail.com>")
+set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+set(CPACK_DEBIAN_PACKAGE_PRIORITY "extra")
+set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "${PROJECT_HOMEPAGE_URL}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
+    "Turn any n-key rollover keyboard into a chordable keyboard")
+set(CPACK_PACKAGE_DESCRIPTION
+    "Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.")
+string(APPEND CPACK_PACKAGE_DESCRIPTION
+    "\nInstead of typing one letter at a time one would press multiple letters")
+string(APPEND CPACK_PACKAGE_DESCRIPTION
+    "\nat the same time and the letters would show as if one had typed the")
+string(APPEND CPACK_PACKAGE_DESCRIPTION
+    "\nletters in order. The only physical requirements are a usb keyboard and")
+string(APPEND CPACK_PACKAGE_DESCRIPTION
+    "\na Raspberry Pi Zero.")
+
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "amd64")
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "arm64")
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "armv6l" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "armv7l")
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "armhf")
+else()
+    message(FATAL_ERROR "Unsupported architecture for Debian package: ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/conffiles"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/triggers"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postinst"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/prerm"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postrm"
+    )
+set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION TRUE)
+
+if(CMAKE_CROSSCOMPILING)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS
+        "libc6 (>= 2.31), libstdc++6 (>= 10), libgcc-s1 (>= 10), libsystemd0 (>= 247)")
+else()
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+endif()
+
+include(CPack)

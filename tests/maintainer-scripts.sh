@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+# Exercise the Debian maintainer scripts as root in a disposable container.
+# Covers boot config edits, backups, idempotence, systemd skipping/ordering,
+# failed-start warning and exit status, and service teardown on remove/purge.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "error: run as root in a disposable Debian Bullseye container" >&2
+    exit 1
+fi
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pkg_dir="$repo_root/packaging/debian"
+postinst="$pkg_dir/postinst"
+prerm="$pkg_dir/prerm"
+postrm="$pkg_dir/postrm"
+for script in "$postinst" "$prerm" "$postrm"; do
+    [ -x "$script" ] || {
+        echo "error: maintainer script not executable: $script" >&2
+        exit 1
+    }
+done
+
+if [ -d /run/systemd/system ]; then
+    echo "error: /run/systemd/system exists; run in a container without a running systemd" >&2
+    exit 1
+fi
+
+tmp="$(mktemp -d)"
+backup="$tmp/backup"
+fakebin="$tmp/bin"
+mkdir -p "$backup" "$fakebin"
+log="$tmp/calls.log"
+: > "$log"
+
+backup_file() {
+    local path="$1" name="$2"
+    if [ -e "$path" ]; then
+        cp -p "$path" "$backup/$name"
+        : > "$backup/$name.exists"
+    fi
+}
+
+restore_file() {
+    local path="$1" name="$2"
+    if [ -e "$backup/$name.exists" ]; then
+        cp -p "$backup/$name" "$path"
+    else
+        rm -f "$path"
+    fi
+}
+
+backup_file /boot/config.txt config.txt
+backup_file /boot/config.txt.bak config.txt.bak
+backup_file /etc/modules modules
+backup_file /etc/modules.bak modules.bak
+created_hemiola_user=no
+
+cleanup() {
+    rm -rf /run/systemd/system
+    restore_file /boot/config.txt config.txt
+    restore_file /boot/config.txt.bak config.txt.bak
+    restore_file /etc/modules modules
+    restore_file /etc/modules.bak modules.bak
+    if [ "$created_hemiola_user" = yes ]; then
+        userdel hemiola >/dev/null 2>&1 || true
+        groupdel hemiola >/dev/null 2>&1 || true
+    fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+cat > "$fakebin/systemctl" <<'EOF'
+#!/bin/sh
+printf 'systemctl %s\n' "$*" >> "$FAKE_LOG"
+if [ "$1" = start ] && [ "${FAIL_START:-0}" = 1 ]; then
+    echo "fake systemctl: start failed" >&2
+    exit 1
+fi
+if [ "$1" = stop ] && [ "${FAIL_STOP:-0}" = 1 ]; then
+    echo "fake systemctl: stop failed" >&2
+    exit 1
+fi
+exit 0
+EOF
+cat > "$fakebin/udevadm" <<'EOF'
+#!/bin/sh
+printf 'udevadm %s\n' "$*" >> "$FAKE_LOG"
+exit 0
+EOF
+cat > "$fakebin/systemd-sysusers" <<'EOF'
+#!/bin/sh
+printf 'systemd-sysusers %s\n' "$*" >> "$FAKE_LOG"
+exit 0
+EOF
+chmod +x "$fakebin/systemctl" "$fakebin/udevadm" "$fakebin/systemd-sysusers"
+
+export FAKE_LOG="$log"
+export PATH="$fakebin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+pass_count=0
+pass() {
+    pass_count=$((pass_count + 1))
+}
+
+assert_eq() {
+    local actual="$1" expected="$2" message="$3"
+    if [ "$actual" != "$expected" ]; then
+        fail "$message: expected '$expected', got '$actual'"
+    fi
+    pass
+}
+
+assert_contains() {
+    local file="$1" needle="$2" message="$3"
+    grep -qF -- "$needle" "$file" || fail "$message: missing '$needle' in $file"
+    pass
+}
+
+assert_not_contains() {
+    local file="$1" needle="$2" message="$3"
+    if grep -qF -- "$needle" "$file"; then
+        fail "$message: unexpected '$needle' in $file"
+    fi
+    pass
+}
+
+assert_line_count() {
+    local file="$1" expected="$2" message="$3"
+    local actual
+    actual="$(grep -c . "$file" || true)"
+    assert_eq "$actual" "$expected" "$message"
+}
+
+reset_fixtures() {
+    mkdir -p /boot /etc
+    printf 'existing boot setting\n' > /boot/config.txt
+    rm -f /boot/config.txt.bak
+    printf 'existing module\n' > /etc/modules
+    rm -f /etc/modules.bak
+}
+
+reset_log() {
+    : > "$log"
+}
+
+# Fixtures and fake commands are in place.
+# 1. Non-systemd postinst edits boot config and /etc/modules, makes .bak once,
+# and skips every systemd call.
+reset_fixtures
+reset_log
+"$postinst" configure
+assert_line_count /boot/config.txt 2 "boot config line count after install"
+assert_contains /boot/config.txt 'dtoverlay=dwc2' "boot config gets dtoverlay=dwc2"
+assert_contains /boot/config.txt.bak 'existing boot setting' "boot config backup holds original"
+assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "boot config backup excludes appended line"
+assert_line_count /etc/modules 3 "modules line count after install"
+assert_contains /etc/modules 'dwc2' "modules gets dwc2"
+assert_contains /etc/modules 'libcomposite' "modules gets libcomposite"
+assert_contains /etc/modules.bak 'existing module' "modules backup holds original"
+assert_not_contains /etc/modules.bak 'dwc2' "modules backup excludes appended dwc2"
+assert_not_contains /etc/modules.bak 'libcomposite' "modules backup excludes appended libcomposite"
+assert_line_count "$log" 0 "no systemd calls without running systemd"
+
+# Rerun is idempotent and leaves the first-run backup untouched.
+"$postinst" configure
+assert_line_count /boot/config.txt 2 "boot config idempotent"
+assert_line_count /etc/modules 3 "modules idempotent"
+assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "backup kept across rerun"
+assert_not_contains /etc/modules.bak 'dwc2' "modules backup kept across rerun"
+
+# 2. A partial fixture gets only the missing line and still backs up once.
+reset_fixtures
+printf 'dwc2\n' >> /etc/modules
+reset_log
+"$postinst" configure
+assert_eq "$(grep -c '^dwc2$' /etc/modules)" 1 "existing dwc2 not duplicated"
+assert_eq "$(grep -c '^libcomposite$' /etc/modules)" 1 "missing libcomposite appended"
+assert_line_count /etc/modules.bak 2 "modules backup taken before partial edit"
+
+# 3. Missing boot files are never created.
+rm -f /boot/config.txt /boot/config.txt.bak /etc/modules /etc/modules.bak
+reset_log
+"$postinst" configure
+[ ! -e /boot/config.txt ] || fail "postinst created missing /boot/config.txt"
+[ ! -e /boot/config.txt.bak ] || fail "postinst created missing /boot/config.txt.bak"
+[ ! -e /etc/modules ] || fail "postinst created missing /etc/modules"
+[ ! -e /etc/modules.bak ] || fail "postinst created missing /etc/modules.bak"
+pass
+assert_line_count "$log" 0 "non-systemd run still skipped systemd"
+
+# 4. Running systemd: sysusers before start, udev reload, enable and start.
+reset_fixtures
+reset_log
+mkdir -p /run/systemd/system
+"$postinst" configure > "$tmp/out" 2>&1
+assert_contains "$log" 'systemd-sysusers' "postinst runs systemd-sysusers"
+assert_contains "$log" 'udevadm control --reload-rules' "postinst reloads udev rules"
+assert_contains "$log" 'udevadm trigger' "postinst triggers udev"
+assert_contains "$log" 'systemctl daemon-reload' "postinst reloads systemd"
+assert_contains "$log" 'systemctl enable hemiola-gadget.service hemiola.service' "postinst enables services"
+assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service' "postinst starts services"
+sysusers_line="$(grep -nF 'systemd-sysusers' "$log" | head -1 | cut -d: -f1)"
+start_line="$(grep -nF 'systemctl start' "$log" | head -1 | cut -d: -f1)"
+daemon_line="$(grep -nF 'systemctl daemon-reload' "$log" | head -1 | cut -d: -f1)"
+enable_line="$(grep -nF 'systemctl enable' "$log" | head -1 | cut -d: -f1)"
+if [ "$sysusers_line" -ge "$start_line" ]; then
+    fail "systemd-sysusers must run before service start"
+fi
+if [ "$daemon_line" -ge "$enable_line" ] || [ "$enable_line" -ge "$start_line" ]; then
+    fail "systemctl daemon-reload, enable, start out of order"
+fi
+pass
+
+# 5. Failed start warns with remediation commands and still exits zero.
+reset_log
+if ! FAIL_START=1 "$postinst" configure > "$tmp/out" 2>&1; then
+    fail "postinst failed when service start failed"
+fi
+pass
+assert_contains "$tmp/out" 'systemctl status' "start failure warns about systemctl status"
+assert_contains "$tmp/out" 'journalctl -t hemiola' "start failure warns about journalctl"
+
+# 6. prerm stops services on remove only, tolerates stop failure, skips
+# when systemd is not running.
+reset_log
+if ! FAIL_STOP=1 "$prerm" remove > "$tmp/out" 2>&1; then
+    fail "prerm failed when stop failed"
+fi
+pass
+assert_contains "$log" 'systemctl stop hemiola.service' "prerm stops hemiola.service"
+assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm stops hemiola-gadget.service"
+reset_log
+"$prerm" upgrade 0.0.0
+assert_line_count "$log" 0 "prerm upgrade does not stop services"
+reset_log
+rm -rf /run/systemd/system
+"$prerm" remove
+assert_line_count "$log" 0 "prerm skips systemd when not running"
+
+# 7. postrm disables both services and reloads systemd on remove and purge,
+# skips when systemd is not running, and leaves user, boot config, modules.
+if ! getent passwd hemiola >/dev/null 2>&1; then
+    groupadd -r hemiola 2>/dev/null || true
+    useradd -r -g hemiola -d /nonexistent -s /usr/sbin/nologin hemiola
+    created_hemiola_user=yes
+fi
+getent passwd hemiola >/dev/null || fail "hemiola user fixture missing"
+getent group hemiola >/dev/null || fail "hemiola group fixture missing"
+
+reset_log
+mkdir -p /run/systemd/system
+"$postrm" remove
+assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "postrm remove disables services"
+assert_contains "$log" 'systemctl daemon-reload' "postrm remove reloads systemd"
+reset_log
+"$postrm" purge
+assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "postrm purge disables services"
+assert_contains "$log" 'systemctl daemon-reload' "postrm purge reloads systemd"
+reset_log
+rm -rf /run/systemd/system
+"$postrm" remove
+"$postrm" purge
+assert_line_count "$log" 0 "postrm skips systemd when not running"
+
+getent passwd hemiola >/dev/null || fail "postrm removed hemiola user"
+getent group hemiola >/dev/null || fail "postrm removed hemiola group"
+assert_contains /boot/config.txt 'dtoverlay=dwc2' "purge leaves boot config line"
+assert_contains /etc/modules 'dwc2' "purge leaves dwc2 line"
+assert_contains /etc/modules 'libcomposite' "purge leaves libcomposite line"
+
+echo "ok: maintainer scripts ($pass_count checks)"

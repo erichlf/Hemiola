@@ -22,8 +22,8 @@
 # Provision target libsystemd (headers and runtime library) for the cross builds.
 #
 # Deb sources, matching each toolchain's sysroot:
-# - aarch64: the cross compiler is Ubuntu's aarch64-linux-gnu GCC, so use the
-#   Ubuntu ports jammy arm64 packages.
+# - aarch64: the Debian bullseye crossbuild-essential-arm64 toolchain, so use
+#   the Debian bullseye arm64 packages.
 # - armhf: the ARMv6 sysroot comes from the tttapa toolchain, which targets
 #   glibc 2.31, so use the Debian bullseye armhf packages.
 #
@@ -32,11 +32,11 @@ set -euo pipefail
 
 case "${1:-}" in
 aarch64)
-    base=https://ports.ubuntu.com/ubuntu-ports/pool/main/s/systemd
-    version=249.11-0ubuntu3
+    base=https://deb.debian.org/debian/pool/main/s/systemd
+    version=247.3-7+deb11u5
     arch=arm64
-    dev_sha256=c7de327243ddae76387dba3dc93ea0d5319c969ce51d48d00f952f1ca34f40c1
-    lib_sha256=6149423a06971f126cb24fdd9196f70f75fbe0808f894f8009e1a51d2e08b340
+    dev_sha256=4b42e52698995ccffa6b9aa2749f4709a421a6063043b237993e0b4e93b43935
+    lib_sha256=95dacbd898c265895a87f4d838753d1d12bf78c0683c529c0c010bd037509929
     # Matches HEMIOLA_AARCH64_SYSROOT in cmake/toolchains/aarch64-linux-gnu.cmake.
     dest="${HEMIOLA_AARCH64_SYSROOT:-/usr/aarch64-linux-gnu}"
     ;;

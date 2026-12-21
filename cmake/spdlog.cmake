@@ -18,6 +18,8 @@ ExternalProject_Add(spdlog
     -DARMHF_TOOLCHAIN_DIR=${ARMHF_TOOLCHAIN_DIR}
     -DCMAKE_CXX_FLAGS=${SPDLOG_EXTRA_CXX_FLAGS}
     -DCMAKE_INSTALL_PREFIX:PATH=${SPDLOG_INSTALL_DIR}
+    # CPack exports DESTDIR to preinstall; keep dependencies out of package staging.
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E env DESTDIR= ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
     )
 set(SPDLOG_FOUND TRUE)
 set(SPDLOG_INCLUDE_DIRS ${SPDLOG_INCLUDE_DIR})

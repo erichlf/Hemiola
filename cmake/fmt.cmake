@@ -18,6 +18,8 @@ ExternalProject_Add(fmt
   -DCMAKE_SYSROOT=${CMAKE_SYSROOT}
   -DARMHF_TOOLCHAIN_DIR=${ARMHF_TOOLCHAIN_DIR}
   -DCMAKE_CXX_FLAGS=${FMT_EXTRA_CXX_FLAGS}
+  # CPack exports DESTDIR to preinstall; keep dependencies out of package staging.
+  INSTALL_COMMAND ${CMAKE_COMMAND} -E env DESTDIR= ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
   )
 
 set(FMT_FOUND TRUE)
