@@ -223,7 +223,7 @@ if(HEMIOLA_INSTALL_STRIP)
         endif()
         foreach(target_file
                 \"\$ENV{DESTDIR}\${bin_dir}/hemiola\"
-                \"\$ENV{DESTDIR}\${lib_dir}/hemiola/libhemiolalib.so.0.0.1\")
+                \"\$ENV{DESTDIR}\${lib_dir}/hemiola/libhemiolalib.so.${PROJECT_VERSION}\")
             execute_process(
                 COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\${target_file}\"
                 RESULT_VARIABLE result)

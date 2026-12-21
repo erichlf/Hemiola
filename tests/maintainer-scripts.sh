@@ -156,10 +156,12 @@ reset_fixtures
 reset_log
 "$postinst" configure
 assert_line_count /boot/config.txt 2 "boot config line count after install"
+assert_contains /boot/config.txt 'existing boot setting' "boot config keeps existing setting"
 assert_contains /boot/config.txt 'dtoverlay=dwc2' "boot config gets dtoverlay=dwc2"
 assert_contains /boot/config.txt.bak 'existing boot setting' "boot config backup holds original"
 assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "boot config backup excludes appended line"
 assert_line_count /etc/modules 3 "modules line count after install"
+assert_contains /etc/modules 'existing module' "modules keeps existing entry"
 assert_contains /etc/modules 'dwc2' "modules gets dwc2"
 assert_contains /etc/modules 'libcomposite' "modules gets libcomposite"
 assert_contains /etc/modules.bak 'existing module' "modules backup holds original"
@@ -171,7 +173,9 @@ assert_line_count "$log" 0 "no systemd calls without running systemd"
 "$postinst" configure
 assert_line_count /boot/config.txt 2 "boot config idempotent"
 assert_line_count /etc/modules 3 "modules idempotent"
+assert_contains /boot/config.txt.bak 'existing boot setting' "boot config backup kept across rerun"
 assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "backup kept across rerun"
+assert_contains /etc/modules.bak 'existing module' "modules backup kept across rerun"
 assert_not_contains /etc/modules.bak 'dwc2' "modules backup kept across rerun"
 
 # 2. A partial fixture gets only the missing line and still backs up once.
@@ -182,6 +186,17 @@ reset_log
 assert_eq "$(grep -c '^dwc2$' /etc/modules)" 1 "existing dwc2 not duplicated"
 assert_eq "$(grep -c '^libcomposite$' /etc/modules)" 1 "missing libcomposite appended"
 assert_line_count /etc/modules.bak 2 "modules backup taken before partial edit"
+
+# 2b. Retry from a partial /etc/modules state keeps an existing backup.
+reset_fixtures
+printf 'dwc2\n' >> /etc/modules
+printf 'original backup\n' > /etc/modules.bak
+reset_log
+"$postinst" configure
+assert_eq "$(grep -c '^dwc2$' /etc/modules)" 1 "retry does not duplicate existing dwc2"
+assert_eq "$(grep -c '^libcomposite$' /etc/modules)" 1 "retry appends missing libcomposite"
+assert_eq "$(cat /etc/modules.bak)" "original backup" "retry keeps existing modules backup"
+assert_not_contains /etc/modules.bak 'libcomposite' "retry does not replace modules backup with edited file"
 
 # 3. Files without a trailing newline get one before appended lines, keep
 # their original last line and backup, and stay idempotent.
@@ -206,7 +221,9 @@ assert_not_contains /etc/modules.bak 'libcomposite' "no-newline modules backup e
 "$postinst" configure
 assert_line_count /boot/config.txt 2 "no-newline boot config idempotent"
 assert_line_count /etc/modules 3 "no-newline modules idempotent"
+assert_contains /boot/config.txt.bak 'dtoverlay=vc4-kms-v3d' "no-newline boot config backup kept across rerun"
 assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "no-newline boot config backup kept across rerun"
+assert_contains /etc/modules.bak 'existing-module' "no-newline modules backup kept across rerun"
 assert_not_contains /etc/modules.bak 'dwc2' "no-newline modules backup kept across rerun"
 
 # 4. Missing boot files are never created.
@@ -252,8 +269,9 @@ pass
 assert_contains "$tmp/out" 'systemctl status' "start failure warns about systemctl status"
 assert_contains "$tmp/out" 'journalctl -t hemiola' "start failure warns about journalctl"
 
-# 7. prerm stops services on remove only, tolerates stop failure, skips
-# when systemd is not running.
+# 7. prerm stops services on remove and upgrade, tolerating stop failures,
+# and skips when systemd is not running. postinst starts them again after
+# upgrade configure.
 reset_log
 if ! FAIL_STOP=1 "$prerm" remove > "$tmp/out" 2>&1; then
     fail "prerm failed when stop failed"
@@ -263,11 +281,18 @@ assert_contains "$log" 'systemctl stop hemiola.service' "prerm stops hemiola.ser
 assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm stops hemiola-gadget.service"
 reset_log
 "$prerm" upgrade 0.0.0
-assert_line_count "$log" 0 "prerm upgrade does not stop services"
+assert_contains "$log" 'systemctl stop hemiola.service' "prerm upgrade stops hemiola.service"
+assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm upgrade stops hemiola-gadget.service"
+reset_log
+"$postinst" configure
+assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service' "postinst configure starts services after upgrade"
 reset_log
 rm -rf /run/systemd/system
 "$prerm" remove
 assert_line_count "$log" 0 "prerm skips systemd when not running"
+reset_log
+"$prerm" upgrade 0.0.0
+assert_line_count "$log" 0 "prerm upgrade skips systemd when not running"
 
 # 8. postrm disables both services and reloads systemd on remove and purge,
 # skips when systemd is not running, and leaves user, boot config, modules.

@@ -37,8 +37,13 @@ field() {
     dpkg-deb --field "$deb" "$1"
 }
 
+project_version="$(sed -n 's/^[[:space:]]*project(hemiola VERSION \([^ )]*\).*/\1/p' "$repo_root/CMakeLists.txt" | head -n 1)"
+[ -n "$project_version" ] || fail "could not read project version from CMakeLists.txt"
+version_re="${project_version//./\\.}"
+lib_name="libhemiolalib.so.${project_version}"
+
 [ "$(field Package)" = "hemiola" ] || fail "Package is not hemiola"
-[ "$(field Version)" = "0.0.1-1" ] || fail "Version is not 0.0.1-1"
+[ "$(field Version)" = "${project_version}-1" ] || fail "Version is not ${project_version}-1"
 [ "$(field Architecture)" = "$expected_arch" ] || fail "Architecture is not $expected_arch"
 [ "$(field Maintainer)" = "Erich L Foster <erichlf@gmail.com>" ] || fail "Maintainer mismatch"
 [ "$(field Section)" = "utils" ] || fail "Section is not utils"
@@ -121,8 +126,8 @@ require_content_regex() {
 
 require_content "usr/bin/hemiola"
 require_content "usr/bin/hemiola_usb"
-require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.0\.0\.1$' \
-    "libhemiolalib.so.0.0.1 under /usr/lib/**/hemiola"
+require_content_regex "^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.${version_re}\$" \
+    "$lib_name under /usr/lib/**/hemiola"
 require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.0$' \
     "libhemiolalib.so.0 under /usr/lib/**/hemiola"
 require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so$' \
@@ -154,24 +159,25 @@ dpkg-deb --extract "$deb" "$root_dir"
 hemiola_bin="$root_dir/usr/bin/hemiola"
 [ -f "$hemiola_bin" ] || fail "missing extracted /usr/bin/hemiola"
 
-lib_rel="$(printf '%s\n' "$contents" | awk '
-    $NF ~ /^\.\/usr\/lib\/(.*\/)?hemiola\/libhemiolalib\.so\.0\.0\.1$/ {
-        sub(/^\.\/usr\//, "", $NF)
-        sub(/\/hemiola\/libhemiolalib\.so\.0\.0\.1$/, "", $NF)
-        print $NF
+lib_rel="$(printf '%s\n' "$contents" | awk -v suffix="/hemiola/$lib_name" '
+    index($NF, "./usr/lib/") == 1 && substr($NF, length($NF) - length(suffix) + 1) == suffix {
+        path = $NF
+        sub(/^\.\/usr\//, "", path)
+        sub(/\/hemiola\/.*$/, "", path)
+        print path
         exit
     }')"
 [ -n "$lib_rel" ] || fail "missing libhemiola private library directory in contents"
 lib_dir="$root_dir/usr/$lib_rel/hemiola"
-lib_path="$lib_dir/libhemiolalib.so.0.0.1"
+lib_path="$lib_dir/$lib_name"
 if ! test -f "$lib_path" || test -L "$lib_path"; then
-    fail "libhemiolalib.so.0.0.1 is not a regular file"
+    fail "$lib_name is not a regular file"
 fi
 for link in libhemiolalib.so.0 libhemiolalib.so; do
     test -L "$lib_dir/$link" || fail "$link is not a symlink"
 done
-[ "$(readlink "$lib_dir/libhemiolalib.so.0")" = "libhemiolalib.so.0.0.1" ] ||
-    fail "libhemiolalib.so.0 does not point to libhemiolalib.so.0.0.1"
+[ "$(readlink "$lib_dir/libhemiolalib.so.0")" = "$lib_name" ] ||
+    fail "libhemiolalib.so.0 does not point to $lib_name"
 [ "$(readlink "$lib_dir/libhemiolalib.so")" = "libhemiolalib.so.0" ] ||
     fail "libhemiolalib.so does not point to libhemiolalib.so.0"
 

@@ -13,7 +13,9 @@ case "$1" in
 configure)
     # Prepare the Pi Zero HID boot settings, matching hid/enableModules.sh.
     if [ -f /boot/config.txt ] && ! grep -qxF 'dtoverlay=dwc2' /boot/config.txt; then
-        cp -p /boot/config.txt /boot/config.txt.bak
+        if [ ! -e /boot/config.txt.bak ]; then
+            cp -p /boot/config.txt /boot/config.txt.bak
+        fi
         append_line /boot/config.txt 'dtoverlay=dwc2'
     fi
 
@@ -23,7 +25,9 @@ configure)
         grep -qxF 'dwc2' /etc/modules || need_dwc2=yes
         grep -qxF 'libcomposite' /etc/modules || need_libcomposite=yes
         if [ "$need_dwc2" = yes ] || [ "$need_libcomposite" = yes ]; then
-            cp -p /etc/modules /etc/modules.bak
+            if [ ! -e /etc/modules.bak ]; then
+                cp -p /etc/modules /etc/modules.bak
+            fi
             if [ "$need_dwc2" = yes ]; then
                 append_line /etc/modules 'dwc2'
             fi

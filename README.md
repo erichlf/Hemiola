@@ -73,12 +73,12 @@ dependencies and symbol versions are satisfied by Bullseye; local native builds
 on a newer distribution generate dependencies from that distribution's
 libraries.
 
-Packaging needs `build-essential`, `cmake`, `libsystemd-dev`, `dpkg-dev`
+Packaging needs `build-essential`, `cmake`, `git`, `libsystemd-dev`, `dpkg-dev`
 (which provides `dpkg-shlibdeps`), `gzip`, and `file`. To build and install
 the native package:
 
 ```bash
-sudo apt install build-essential cmake libsystemd-dev dpkg-dev gzip file
+sudo apt install build-essential cmake git libsystemd-dev dpkg-dev gzip file
 cmake -B build-deb \
   -DCMAKE_INSTALL_PREFIX=/usr \
   -DCMAKE_BUILD_TYPE=Release \
@@ -95,6 +95,8 @@ versioned shared library under `/usr/lib/<triplet>/hemiola`, public headers to
 `/usr/lib/udev/rules.d`, manual pages and documentation, and
 `/etc/hemiola/settings.yml` as a conffile. Installing enables and attempts to
 start `hemiola-gadget.service` and `hemiola.service`.
+On upgrade, the package stops both services before replacing files and starts
+them again during configure so the new binaries run.
 On a host without a running systemd the package still configures and skips the
 systemd calls.
 
