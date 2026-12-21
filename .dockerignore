@@ -1,0 +1,7 @@
+.git
+.worktrees
+build
+build-*
+.env
+*.pem
+*.key

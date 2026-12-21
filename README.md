@@ -103,6 +103,15 @@ from the repository root:
 docker build -f docker/Dockerfile -t hemiola .
 ```
 
+On ARM64 hosts, the image's ARMv6 cross toolchain is an x86_64 toolchain, so
+build the image and add `--platform linux/amd64` to the `docker run` commands
+in the recipes below. The default commands target x86_64 hosts; on ARM64 hosts
+the build becomes:
+
+```bash
+docker build --platform linux/amd64 -f docker/Dockerfile -t hemiola .
+```
+
 Run commands with the host uid and gid so files in the mounted repository
 belong to you:
 
@@ -111,13 +120,13 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
   -v "$PWD:/work" -w /work hemiola <command>
 ```
 
-The base image is floating `ubuntu:latest`, so rebuilding picks up a new
-Ubuntu release and its compiler versions. Build directories such as
-`build-clang` are created in the mounted repository and belong to the host
-uid that ran the container. The first CMake configure downloads the
-ExternalProject dependencies `fmt`, `spdlog`, and `yaml-cpp`, so it needs
-network access; reusing a build directory on the host mount reuses those
-downloads.
+The base image is pinned `ubuntu:22.04`, so the toolchain stays reproducible
+and cross-built binaries remain compatible with Raspberry Pi OS Bookworm.
+Build directories such as `build-clang` are created in the mounted repository
+and belong to the host uid that ran the container. The first build
+(`cmake --build`) downloads the ExternalProject dependencies `fmt`, `spdlog`,
+and `yaml-cpp`, so it needs network access; reusing a build directory on the
+host mount reuses those downloads.
 
 Plain Clang, `Release`, no sanitizers:
 
