@@ -1,0 +1,1 @@
+KERNEL=="hidg0", GROUP="hemiola", MODE="0660"

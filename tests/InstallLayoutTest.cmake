@@ -1,0 +1,109 @@
+# Verifies cmake --install installs the binary, library, headers, config,
+# systemd units, sysusers and udev files, preserves local settings on
+# reinstall, and rewrites unit paths for a relocated --prefix install.
+
+function(require_file path)
+    if(NOT EXISTS "${path}")
+        message(FATAL_ERROR "Expected installed file missing: ${path}")
+    endif()
+endfunction()
+
+function(require_executable path)
+    require_file("${path}")
+    execute_process(COMMAND test -x "${path}" RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Expected installed executable: ${path}")
+    endif()
+endfunction()
+
+function(require_text file needle)
+    file(READ "${file}" content)
+    string(FIND "${content}" "${needle}" index)
+    if(index EQUAL -1)
+        message(FATAL_ERROR "Expected '${needle}' in ${file}")
+    endif()
+endfunction()
+
+function(run_install destdir)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -E env "DESTDIR=${destdir}" ${CMAKE_COMMAND} --install "${BUILD_DIR}" ${ARGN}
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error
+    )
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "cmake --install failed (${result}):\n${output}\n${error}")
+    endif()
+endfunction()
+
+file(REMOVE_RECURSE "${DESTDIR}")
+run_install("${DESTDIR}")
+
+set(hemiola_bin "${DESTDIR}${BINDIR}/hemiola")
+set(usb_bin "${DESTDIR}${BINDIR}/hemiola_usb")
+set(settings "${DESTDIR}${SYSCONFDIR}/hemiola/settings.yml")
+set(hemiola_unit "${DESTDIR}${PREFIX}/lib/systemd/system/hemiola.service")
+set(gadget_unit "${DESTDIR}${PREFIX}/lib/systemd/system/hemiola-gadget.service")
+set(sysusers_file "${DESTDIR}${PREFIX}/lib/sysusers.d/hemiola.conf")
+set(udev_file "${DESTDIR}${PREFIX}/lib/udev/rules.d/99-hemiola.rules")
+set(hemiola_lib "${DESTDIR}${FULL_LIBDIR}/libhemiolalib.so")
+
+require_executable("${hemiola_bin}")
+require_executable("${usb_bin}")
+require_file("${settings}")
+require_file("${hemiola_unit}")
+require_file("${gadget_unit}")
+require_file("${sysusers_file}")
+require_file("${udev_file}")
+require_file("${hemiola_lib}")
+
+file(GLOB public_headers "${SOURCE_DIR}/include/*.h")
+if(NOT public_headers)
+    message(FATAL_ERROR "No public headers found in ${SOURCE_DIR}/include")
+endif()
+foreach(header ${public_headers})
+    get_filename_component(name "${header}" NAME)
+    require_file("${DESTDIR}${INCLUDEDIR}/${name}")
+endforeach()
+
+require_text("${hemiola_unit}" "ExecStart=${BINDIR}/hemiola")
+require_text("${hemiola_unit}" "User=hemiola")
+require_text("${hemiola_unit}" "Group=hemiola")
+require_text("${hemiola_unit}" "SupplementaryGroups=input")
+require_text("${hemiola_unit}" "After=hemiola-gadget.service")
+require_text("${hemiola_unit}" "Requires=hemiola-gadget.service")
+require_text("${hemiola_unit}" "Type=simple")
+require_text("${hemiola_unit}" "Restart=on-failure")
+require_text("${hemiola_unit}" "RestartSec=5")
+
+require_text("${gadget_unit}" "ExecStart=${BINDIR}/hemiola_usb")
+require_text("${gadget_unit}" "Type=oneshot")
+require_text("${gadget_unit}" "RemainAfterExit=yes")
+
+require_text("${sysusers_file}" "u hemiola")
+require_text("${udev_file}" "KERNEL==\"hidg0\", GROUP=\"hemiola\", MODE=\"0660\"")
+
+# Reinstalling must keep local settings edits.
+file(APPEND "${settings}" "\n# local edit preserved across reinstall\n")
+run_install("${DESTDIR}")
+require_text("${settings}" "# local edit preserved across reinstall")
+
+# A relocated --prefix install moves binary, library, headers and units,
+# but settings stay at the configured sysconfdir matching HEMIOLA_CONFIG_PATH.
+set(alt_destdir "${DESTDIR}-alt")
+file(REMOVE_RECURSE "${alt_destdir}")
+run_install("${alt_destdir}" --prefix "${ALT_PREFIX}")
+
+set(alt_hemiola_bin "${alt_destdir}${ALT_BINDIR}/hemiola")
+set(alt_usb_bin "${alt_destdir}${ALT_BINDIR}/hemiola_usb")
+set(alt_unit "${alt_destdir}${ALT_PREFIX}/lib/systemd/system/hemiola.service")
+set(alt_gadget_unit "${alt_destdir}${ALT_PREFIX}/lib/systemd/system/hemiola-gadget.service")
+set(alt_settings "${alt_destdir}${SYSCONFDIR}/hemiola/settings.yml")
+
+require_executable("${alt_hemiola_bin}")
+require_executable("${alt_usb_bin}")
+require_file("${alt_destdir}${ALT_LIBDIR}/libhemiolalib.so")
+require_file("${alt_settings}")
+require_file("${alt_destdir}${ALT_INCLUDEDIR}/Hemiola.h")
+require_text("${alt_unit}" "ExecStart=${ALT_BINDIR}/hemiola")
+require_text("${alt_gadget_unit}" "ExecStart=${ALT_BINDIR}/hemiola_usb")

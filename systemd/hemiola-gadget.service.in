@@ -1,0 +1,10 @@
+[Unit]
+Description=Hemiola USB HID gadget
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=@HEMIOLA_INSTALL_FULL_BINDIR@/hemiola_usb
+
+[Install]
+WantedBy=multi-user.target

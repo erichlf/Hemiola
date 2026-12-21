@@ -26,7 +26,9 @@
 #include <fmt/ranges.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -45,9 +47,12 @@ public:
     { /* no opt */
     }
 
-    void write ( const hemiola::KeyReport& /*report*/ ) const override
-    { /* no opt */
-    }
+    void write ( const hemiola::KeyReport& /*report*/ ) const override { ++m_Writes; }
+
+    unsigned int writes() const { return m_Writes; }
+
+private:
+    mutable unsigned int m_Writes { 0 };
 };
 
 class HemiolaTest : public ::testing::Test
@@ -64,6 +69,14 @@ protected:
 
 public:
     void addKey ( unsigned int key ) { m_Hemiola->addKey ( key ); }
+
+    void run() { m_Hemiola->run(); }
+
+    void stop() { m_Hemiola->stop(); }
+
+    void destroy() { m_Hemiola.reset(); }
+
+    unsigned int writes() const { return m_Output->writes(); }
 
     const std::unordered_map<unsigned int, hemiola::Hemiola::TimePoint>& captured()
     {
@@ -143,6 +156,26 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
 
     this->addKey ( KEY_BACKSPACE );
     EXPECT_EQ ( this->captured().empty(), true );
+}
+
+TEST_F ( HemiolaTest, stopStopsTimer )
+{
+    this->run();
+    this->addKey ( KEY_H );
+    this->stop();
+
+    const auto writes = this->writes();
+    std::this_thread::sleep_for ( std::chrono::milliseconds ( 400 ) );
+    EXPECT_EQ ( this->writes(), writes );
+}
+
+TEST_F ( HemiolaTest, runStopsOnDestruction )
+{
+    this->run();
+    const auto start = std::chrono::steady_clock::now();
+    this->destroy();
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    EXPECT_LT ( elapsed, std::chrono::seconds ( 1 ) );
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to

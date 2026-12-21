@@ -25,11 +25,19 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <vector>
 
 using namespace hemiola;
 
-const static std::string CONFIG { "config/settings.yml" };
+static std::string configPath()
+{
+    std::ifstream installed { HEMIOLA_CONFIG_PATH };
+    if ( installed.good() ) {
+        return HEMIOLA_CONFIG_PATH;
+    }
+    return "config/settings.yml";
+}
 
 const static char DEFAULT_DUP { '=' };
 const static char DEFAULT_PLURAL { ';' };
@@ -46,7 +54,7 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 
 void hemiola::KeyChords::buildMap()
 {
-    auto config = YAML::LoadFile ( CONFIG );
+    auto config = YAML::LoadFile ( configPath() );
 
     if ( config ["dup"] ) {
         m_Dup = m_KeyTable->getKeyCode ( config ["dup"].as<std::string>() );
