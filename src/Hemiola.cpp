@@ -370,8 +370,8 @@ void hemiola::Hemiola::run()
                         // host saw. Replay those plus suppressed control specials; other <...>
                         // tokens are neither counted nor replayed.
                         const bool printable = !keyText.empty() && keyText.front() != '<';
-                        const bool rawControl = keyText == "<SPACE/>" || keyText == "<ENTER/>"
-                                                || keyText == "<TAB/>";
+                        const bool rawControl
+                            = keyText == "<SPACE/>" || keyText == "<ENTER/>" || keyText == "<TAB/>";
                         const bool suppressedControlSpecial
                             = !name.empty() && !keyText.empty() && keyText.front() == '<';
                         if ( printable || ( rawControl && name.empty() ) ) {
