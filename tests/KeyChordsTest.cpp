@@ -19,6 +19,7 @@
 */
 #include "KeyChords.h"
 #include "KeyTable.h"
+#include "TempConfig.h"
 
 #include <gtest/gtest.h>
 
@@ -70,6 +71,21 @@ TEST_F ( KeyChordsTest, specialNameMapsConfiguredKeys )
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_SEMICOLON ), "plural" );
     EXPECT_TRUE ( m_KeyChords->specialName ( KEY_A ).empty() );
+}
+
+TEST ( KeyChordsFallbackTest, defaultSpecialsUseKeyCodes )
+{
+    TempConfig config { "chords:\n  ab: \"ab+past\"\n" };
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    hemiola::KeyChords chords { keyTable };
+    chords.buildMap();
+
+    EXPECT_EQ ( chords.specialName ( KEY_EQUAL ), "dup" );
+    EXPECT_EQ ( chords.specialName ( KEY_SEMICOLON ), "plural" );
+    EXPECT_EQ ( chords.specialName ( KEY_COMMA ), "past" );
+    EXPECT_TRUE ( chords.specialName ( KEY_A ).empty() );
+    EXPECT_EQ ( chords.getWord ( "ab," ), "ab" );
+    EXPECT_EQ ( chords.getWord ( "ab+past" ), "ab" );
 }
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )

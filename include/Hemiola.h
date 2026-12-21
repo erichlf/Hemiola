@@ -80,6 +80,7 @@ namespace hemiola
         /*!
          * @brief remove the most recent key in m_Captured, including any surrounding modifiers
          * @post the most recent key and any surrounding modifiers are removed from m_Captured
+         *       unless they are configured specials
          */
         void deleteKey();
 

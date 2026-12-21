@@ -24,7 +24,10 @@
 
 #include <fmt/ranges.h>
 
+#include <algorithm>
 #include <functional>
+#include <utility>
+#include <vector>
 
 using namespace hemiola;
 
@@ -90,13 +93,17 @@ void hemiola::Hemiola::addKey ( const unsigned int key )
     }
 
     if ( key == KEY_SPACE || key == KEY_ENTER ) {
-        m_Captured.clear();
-        return;
-    }
-
-    if ( key == KEY_BACKSPACE ) {
-        deleteKey();
-        return;
+        if ( m_KeyChords->specialName ( key ).empty() ) {
+            m_Captured.clear();
+            return;
+        }
+        // If it's a special, fall through to capture
+    } else if ( key == KEY_BACKSPACE ) {
+        if ( m_KeyChords->specialName ( key ).empty() ) {
+            deleteKey();
+            return;
+        }
+        // If it's a special, fall through to capture
     }
 
     std::lock_guard<std::mutex> lock ( m_Mutex );
@@ -107,39 +114,79 @@ void hemiola::Hemiola::run()
 {
     // Create a thread that runs the timer loop
     m_TimerThread = std::thread ( [&] {
-        while ( !m_Stop ) {
-            // Lock the mutex to access the shared data structures
-            std::lock_guard<std::mutex> lock ( m_Mutex );
-            if ( m_Stop ) {
-                break;
+        auto emitKey = [&] ( const unsigned int keyCode ) {
+            const auto keyHex = m_KeyTable->scanToHex ( keyCode );
+            if ( keyHex == 0 ) {
+                return;
             }
-            // Iterate over the key codes in the combination
-            std::string base;
-            std::string specials;
-            for ( const auto& [keyCode, timestamp] : m_Captured ) {
-                // Check if the time threshold has passed since the key code was added
-                if ( std::chrono::steady_clock::now() - timestamp >= m_TimeThreshold ) {
-                    const auto name = m_KeyChords->specialName ( keyCode );
-                    if ( name.empty() ) {
-                        base += m_KeyTable->charKeys ( keyCode );
-                    } else {
-                        specials += "+" + name;
+            KeyReport report;
+            report.setKey ( keyHex );
+            m_Output->write ( report );
+            report.unsetKey ( keyHex );
+        };
+
+        while ( !m_Stop ) {
+            std::vector<std::pair<TimePoint, unsigned int>> expired;
+            {
+                // Lock the mutex to access the shared data structures
+                std::lock_guard<std::mutex> lock ( m_Mutex );
+                if ( m_Stop ) {
+                    break;
+                }
+                for ( const auto& [keyCode, timestamp] : m_Captured ) {
+                    // Check if the time threshold has passed since the key code was added
+                    if ( std::chrono::steady_clock::now() - timestamp >= m_TimeThreshold ) {
+                        expired.emplace_back ( timestamp, keyCode );
                     }
-                    // Remove the key code from the combination
+                }
+                std::sort ( expired.begin(), expired.end() );
+                for ( const auto& [timestamp, keyCode] : expired ) {
                     m_Captured.erase ( keyCode );
                 }
             }
-            const std::string chord = base + specials;
-            // TODO: delete chord before sending word to output
 
-            // loop over word and send it to output
-            for ( const auto& charKey : m_KeyChords->getWord ( chord ) ) {
-                KeyReport report;
-                auto keyCode = m_KeyTable->getKeyCode ( std::string ( 1, charKey ) );
-                auto keyHex = m_KeyTable->scanToHex ( keyCode );
-                report.setKey ( keyHex );
-                m_Output->write ( report );
-                report.unsetKey ( keyHex );
+            if ( !expired.empty() ) {
+                std::string base;
+                std::string specials;
+                unsigned int rawLength = 0;
+                std::vector<unsigned int> rawKeys;
+                for ( const auto& [timestamp, keyCode] : expired ) {
+                    const auto name = m_KeyChords->specialName ( keyCode );
+                    const auto keyText = m_KeyTable->charKeys ( keyCode );
+                    if ( name.empty() ) {
+                        base += keyText;
+                    } else {
+                        specials += "+" + name;
+                    }
+
+                    if ( !keyText.empty() && keyText.front() != '<' ) {
+                        rawLength += keyText.size();
+                        rawKeys.push_back ( keyCode );
+                    } else if ( keyText == "<SPACE/>" || keyText == "<ENTER/>"
+                                || keyText == "<TAB/>" ) {
+                        ++rawLength;
+                        rawKeys.push_back ( keyCode );
+                    }
+                }
+                const std::string chord = base + specials;
+                const std::string word = m_KeyChords->getWord ( chord );
+
+                // remove the raw chord that main already sent to the output
+                for ( unsigned int i = 0; i < rawLength; ++i ) {
+                    emitKey ( KEY_BACKSPACE );
+                }
+
+                if ( word == chord ) {
+                    // unmatched: replay the pressed characters instead of the +name chord
+                    for ( const auto keyCode : rawKeys ) {
+                        emitKey ( keyCode );
+                    }
+                } else {
+                    // loop over word and send it to output
+                    for ( const auto& charKey : word ) {
+                        emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ) );
+                    }
+                }
             }
 
             // Sleep for a short time before checking the timestamps again
@@ -154,8 +201,8 @@ void hemiola::Hemiola::deleteKey()
     unsigned int deleteKey = KEY_RESERVED;
     TimePoint maxTime {};
     for ( const auto& [key, value] : m_Captured ) {
-        // skip over modifers
-        if ( m_KeyTable->isModifier ( key ) ) {
+        // skip ordinary modifiers, but keep configured specials in the chord
+        if ( m_KeyTable->isModifier ( key ) && m_KeyChords->specialName ( key ).empty() ) {
             continue;
         }
         if ( maxTime < value ) {
@@ -170,16 +217,16 @@ void hemiola::Hemiola::deleteKey()
 
     m_Captured.erase ( deleteKey );
 
-    // check to see if all keys are modifiers and then clear if they are
-    bool allModifiers = true;
+    // Clear if only modifiers and specials remain (no regular keys)
+    bool onlyModifiersAndSpecials = true;
     for ( const auto& [key, value] : m_Captured ) {
-        if ( !m_KeyTable->isModifier ( key ) ) {
-            allModifiers = false;
+        if ( !m_KeyTable->isModifier ( key ) && m_KeyChords->specialName ( key ).empty() ) {
+            onlyModifiersAndSpecials = false;
             break;
         }
     }
 
-    if ( allModifiers ) {
+    if ( onlyModifiersAndSpecials ) {
         m_Captured.clear();
     }
 }

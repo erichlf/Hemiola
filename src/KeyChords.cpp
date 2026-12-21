@@ -39,9 +39,9 @@ static std::string configPath()
     return "config/settings.yml";
 }
 
-const static char DEFAULT_DUP { '=' };
-const static char DEFAULT_PLURAL { ';' };
-const static char DEFAULT_PAST { ',' };
+const static unsigned int DEFAULT_DUP { KEY_EQUAL };
+const static unsigned int DEFAULT_PLURAL { KEY_SEMICOLON };
+const static unsigned int DEFAULT_PAST { KEY_COMMA };
 const static char SEPARATOR { '+' };
 
 hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
