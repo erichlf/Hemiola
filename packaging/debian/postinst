@@ -1,12 +1,20 @@
 #!/bin/sh
 set -e
 
+# Append a line, adding a missing trailing newline to the file first.
+append_line() {
+    if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then
+        printf '\n' >> "$1"
+    fi
+    printf '%s\n' "$2" >> "$1"
+}
+
 case "$1" in
 configure)
     # Prepare the Pi Zero HID boot settings, matching hid/enableModules.sh.
     if [ -f /boot/config.txt ] && ! grep -qxF 'dtoverlay=dwc2' /boot/config.txt; then
         cp -p /boot/config.txt /boot/config.txt.bak
-        printf '%s\n' 'dtoverlay=dwc2' >> /boot/config.txt
+        append_line /boot/config.txt 'dtoverlay=dwc2'
     fi
 
     if [ -f /etc/modules ]; then
@@ -17,10 +25,10 @@ configure)
         if [ "$need_dwc2" = yes ] || [ "$need_libcomposite" = yes ]; then
             cp -p /etc/modules /etc/modules.bak
             if [ "$need_dwc2" = yes ]; then
-                printf '%s\n' 'dwc2' >> /etc/modules
+                append_line /etc/modules 'dwc2'
             fi
             if [ "$need_libcomposite" = yes ]; then
-                printf '%s\n' 'libcomposite' >> /etc/modules
+                append_line /etc/modules 'libcomposite'
             fi
         fi
     fi

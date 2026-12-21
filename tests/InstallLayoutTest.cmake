@@ -1,6 +1,7 @@
-# Verifies cmake --install installs the binary, library, headers, config,
-# systemd units, sysusers and udev files, preserves local settings on
-# reinstall, and rewrites unit paths for a relocated --prefix install.
+# Verifies cmake --install installs the binary, versioned private library
+# with symlinks, headers, config, systemd units, sysusers and udev files,
+# preserves local settings on reinstall, rewrites unit paths for a relocated
+# --prefix install, and maps a /usr prefix's units to /lib/systemd/system.
 
 function(require_file path)
     if(NOT EXISTS "${path}")
@@ -59,8 +60,13 @@ run_install("${DESTDIR}")
 set(hemiola_bin "${DESTDIR}${BINDIR}/hemiola")
 set(usb_bin "${DESTDIR}${BINDIR}/hemiola_usb")
 set(settings "${DESTDIR}${SYSCONFDIR}/hemiola/settings.yml")
-set(hemiola_unit "${DESTDIR}${PREFIX}/lib/systemd/system/hemiola.service")
-set(gadget_unit "${DESTDIR}${PREFIX}/lib/systemd/system/hemiola-gadget.service")
+if(PREFIX STREQUAL "/usr" OR PREFIX STREQUAL "/usr/")
+    set(systemd_dir "/lib/systemd/system")
+else()
+    set(systemd_dir "${PREFIX}/lib/systemd/system")
+endif()
+set(hemiola_unit "${DESTDIR}${systemd_dir}/hemiola.service")
+set(gadget_unit "${DESTDIR}${systemd_dir}/hemiola-gadget.service")
 set(sysusers_file "${DESTDIR}${PREFIX}/lib/sysusers.d/hemiola.conf")
 set(udev_file "${DESTDIR}${PREFIX}/lib/udev/rules.d/99-hemiola.rules")
 require_executable("${hemiola_bin}")

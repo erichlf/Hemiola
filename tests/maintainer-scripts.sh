@@ -183,7 +183,33 @@ assert_eq "$(grep -c '^dwc2$' /etc/modules)" 1 "existing dwc2 not duplicated"
 assert_eq "$(grep -c '^libcomposite$' /etc/modules)" 1 "missing libcomposite appended"
 assert_line_count /etc/modules.bak 2 "modules backup taken before partial edit"
 
-# 3. Missing boot files are never created.
+# 3. Files without a trailing newline get one before appended lines, keep
+# their original last line and backup, and stay idempotent.
+reset_fixtures
+printf 'dtoverlay=vc4-kms-v3d' > /boot/config.txt
+printf 'existing-module' > /etc/modules
+rm -f /boot/config.txt.bak /etc/modules.bak
+reset_log
+"$postinst" configure
+assert_line_count /boot/config.txt 2 "boot config without trailing newline keeps original line"
+assert_eq "$(grep -c '^dtoverlay=vc4-kms-v3d$' /boot/config.txt)" 1 "boot config no-newline last line intact"
+assert_eq "$(grep -c '^dtoverlay=dwc2$' /boot/config.txt)" 1 "boot config appended dtoverlay on its own line"
+assert_line_count /etc/modules 3 "modules without trailing newline gain separate lines"
+assert_eq "$(grep -c '^existing-module$' /etc/modules)" 1 "modules no-newline last line intact"
+assert_eq "$(grep -c '^dwc2$' /etc/modules)" 1 "modules appended dwc2 on its own line"
+assert_eq "$(grep -c '^libcomposite$' /etc/modules)" 1 "modules appended libcomposite on its own line"
+assert_contains /boot/config.txt.bak 'dtoverlay=vc4-kms-v3d' "no-newline boot config backup holds original"
+assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "no-newline boot config backup excludes appended line"
+assert_contains /etc/modules.bak 'existing-module' "no-newline modules backup holds original"
+assert_not_contains /etc/modules.bak 'dwc2' "no-newline modules backup excludes appended dwc2"
+assert_not_contains /etc/modules.bak 'libcomposite' "no-newline modules backup excludes appended libcomposite"
+"$postinst" configure
+assert_line_count /boot/config.txt 2 "no-newline boot config idempotent"
+assert_line_count /etc/modules 3 "no-newline modules idempotent"
+assert_not_contains /boot/config.txt.bak 'dtoverlay=dwc2' "no-newline boot config backup kept across rerun"
+assert_not_contains /etc/modules.bak 'dwc2' "no-newline modules backup kept across rerun"
+
+# 4. Missing boot files are never created.
 rm -f /boot/config.txt /boot/config.txt.bak /etc/modules /etc/modules.bak
 reset_log
 "$postinst" configure
@@ -194,7 +220,7 @@ reset_log
 pass
 assert_line_count "$log" 0 "non-systemd run still skipped systemd"
 
-# 4. Running systemd: sysusers before start, udev reload, enable and start.
+# 5. Running systemd: sysusers before start, udev reload, enable and start.
 reset_fixtures
 reset_log
 mkdir -p /run/systemd/system
@@ -217,7 +243,7 @@ if [ "$daemon_line" -ge "$enable_line" ] || [ "$enable_line" -ge "$start_line" ]
 fi
 pass
 
-# 5. Failed start warns with remediation commands and still exits zero.
+# 6. Failed start warns with remediation commands and still exits zero.
 reset_log
 if ! FAIL_START=1 "$postinst" configure > "$tmp/out" 2>&1; then
     fail "postinst failed when service start failed"
@@ -226,7 +252,7 @@ pass
 assert_contains "$tmp/out" 'systemctl status' "start failure warns about systemctl status"
 assert_contains "$tmp/out" 'journalctl -t hemiola' "start failure warns about journalctl"
 
-# 6. prerm stops services on remove only, tolerates stop failure, skips
+# 7. prerm stops services on remove only, tolerates stop failure, skips
 # when systemd is not running.
 reset_log
 if ! FAIL_STOP=1 "$prerm" remove > "$tmp/out" 2>&1; then
@@ -243,7 +269,7 @@ rm -rf /run/systemd/system
 "$prerm" remove
 assert_line_count "$log" 0 "prerm skips systemd when not running"
 
-# 7. postrm disables both services and reloads systemd on remove and purge,
+# 8. postrm disables both services and reloads systemd on remove and purge,
 # skips when systemd is not running, and leaves user, boot config, modules.
 if ! getent passwd hemiola >/dev/null 2>&1; then
     groupadd -r hemiola 2>/dev/null || true

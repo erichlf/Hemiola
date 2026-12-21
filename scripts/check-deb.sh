@@ -245,6 +245,8 @@ check_armhf_evidence() {
     gcc_lines="$(printf '%s\n' "$comment" | grep -o 'GCC: .*' || true)"
     [ -n "$gcc_lines" ] || fail "$file .comment has no GCC compiler string"
     local has_debian_gcc10=0
+    # Sysroot libc/libstdc++ objects carry Raspbian GCC 10 tags, while the
+    # final link must still include a Debian GCC 10 tag from the toolchain.
     while IFS= read -r line; do
         case "$line" in
         'GCC: (Debian 10.'*) has_debian_gcc10=1 ;;

@@ -140,26 +140,20 @@ jobs:
 
     - name: Check package and lintian
       run: |
-        deb="build-${{ matrix.arch }}/hemiola_0.0.1-1_${{ matrix.arch }}.deb"
+        deb="$(ls build-${{ matrix.arch }}/hemiola_*.deb)"
         ./scripts/check-deb.sh "$deb" "${{ matrix.arch }}"
-        if lintian --help 2>&1 | grep -q -- '--fail-on'; then
-          lintian --fail-on warning "$deb"
-        else
-          output="$(lintian "$deb")"
-          printf '%s\n' "$output"
-          if printf '%s\n' "$output" | grep -Eq '^[WE]:'; then
-            exit 1
-          fi
-        fi
+        lintian --fail-on warning "$deb"
 
     - uses: actions/upload-artifact@v4
       with:
         name: hemiola-${{ matrix.arch }}-deb
-        path: build-${{ matrix.arch }}/hemiola_0.0.1-1_${{ matrix.arch }}.deb
+        path: build-${{ matrix.arch }}/hemiola_*.deb
 
   install-amd64:
     needs: package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container: debian:bullseye
 
     steps:
@@ -183,7 +177,7 @@ jobs:
         printf 'existing boot setting\n' > /boot/config.txt
         printf 'existing module\n' > /etc/modules
 
-        apt-get -o Acquire::Check-Valid-Until=false install -y ./dist/hemiola_0.0.1-1_amd64.deb
+        apt-get -o Acquire::Check-Valid-Until=false install -y ./dist/hemiola_*.deb
         status="$(dpkg-query -W -f='${Status}' hemiola)"
         [ "$status" = "install ok installed" ] || { echo "unexpected status: $status"; exit 1; }
 
@@ -224,7 +218,7 @@ jobs:
         [ -f /etc/modules.bak ] || { echo "postinst did not back up /etc/modules"; exit 1; }
 
         printf '\n# local edit before reinstall\n' >> /etc/hemiola/settings.yml
-        dpkg -i ./dist/hemiola_0.0.1-1_amd64.deb
+        dpkg -i ./dist/hemiola_*.deb
         grep -qF '# local edit before reinstall' /etc/hemiola/settings.yml || { echo "reinstall lost settings edit"; exit 1; }
 
         apt-get remove -y hemiola

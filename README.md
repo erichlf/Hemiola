@@ -13,7 +13,7 @@ Raspberry Pi Zero.
 - CMake >= v3.12
 - ICU4C
 - libsystemd-dev
-- dpkg-dev and gzip (for building Debian packages)
+- dpkg-dev, gzip, and file (for building Debian packages)
 
 We also provide a `Dockerfile` and `devcontainer` for convenience.
 
@@ -74,18 +74,18 @@ on a newer distribution generate dependencies from that distribution's
 libraries.
 
 Packaging needs `build-essential`, `cmake`, `libsystemd-dev`, `dpkg-dev`
-(which provides `dpkg-shlibdeps`), and `gzip`. To build and install the native
-package:
+(which provides `dpkg-shlibdeps`), `gzip`, and `file`. To build and install
+the native package:
 
 ```bash
-sudo apt install build-essential cmake libsystemd-dev dpkg-dev gzip
+sudo apt install build-essential cmake libsystemd-dev dpkg-dev gzip file
 cmake -B build-deb \
   -DCMAKE_INSTALL_PREFIX=/usr \
   -DCMAKE_BUILD_TYPE=Release \
   -DHEMIOLA_INSTALL_STRIP=ON
 cmake --build build-deb
 (cd build-deb && cpack -G DEB)
-sudo apt install ./build-deb/hemiola_0.0.1-1_amd64.deb
+sudo apt install ./build-deb/hemiola_*.deb
 ```
 
 The package is named `hemiola` and installs the programs to `/usr/bin`, the
