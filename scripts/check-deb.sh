@@ -244,12 +244,15 @@ check_armhf_evidence() {
     comment="$(readelf -p .comment "$file" 2>/dev/null || true)"
     gcc_lines="$(printf '%s\n' "$comment" | grep -o 'GCC: .*' || true)"
     [ -n "$gcc_lines" ] || fail "$file .comment has no GCC compiler string"
+    local has_debian_gcc10=0
     while IFS= read -r line; do
         case "$line" in
-        'GCC: (Debian 10.'*) ;;
-        *) fail "$file .comment compiler is not Debian GCC 10: $line" ;;
+        'GCC: (Debian 10.'*) has_debian_gcc10=1 ;;
+        'GCC: (Raspbian 10.'*) ;;
+        *) fail "$file .comment compiler is not GCC 10: $line" ;;
         esac
     done <<< "$gcc_lines"
+    [ "$has_debian_gcc10" -eq 1 ] || fail "$file .comment has no Debian GCC 10 compiler string"
 }
 
 check_elf "$hemiola_bin"

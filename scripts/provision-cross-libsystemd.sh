@@ -94,3 +94,17 @@ else
         fi
     done
 fi
+
+# dpkg-deb -x preserves absolute symlinks, which dangle when the sysroot is
+# used from a host with a different libc. Rewrite them relative to the sysroot.
+while IFS= read -r -d '' link; do
+    target="$(readlink "$link")"
+    case "$target" in
+    /*)
+        if [ -e "$dest$target" ]; then
+            rel="$(realpath -m --relative-to="$(dirname "$link")" "$dest$target")"
+            ln -sfn "$rel" "$link"
+        fi
+        ;;
+    esac
+done < <(find "$dest" -type l -print0)

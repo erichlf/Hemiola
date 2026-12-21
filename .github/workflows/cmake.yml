@@ -214,7 +214,9 @@ jobs:
           echo "unresolved shared library"
           exit 1
         fi
-        printf '%s\n' "$ldd_output" | grep -Fq "libhemiolalib.so.0 => $libdir/hemiola/libhemiolalib.so.0" || { echo "ldd did not resolve private libhemiolalib.so.0"; exit 1; }
+        ldd_lib="$(printf '%s\n' "$ldd_output" | awk '$1 == "libhemiolalib.so.0" && $2 == "=>" { print $3; exit }')"
+        [ -n "$ldd_lib" ] || { echo "ldd did not resolve private libhemiolalib.so.0"; exit 1; }
+        [ "$(readlink -f "$ldd_lib")" = "$(readlink -f "$libdir/hemiola/libhemiolalib.so.0")" ] || { echo "ldd resolved libhemiolalib.so.0 to unexpected path: $ldd_lib"; exit 1; }
         grep -qxF 'dtoverlay=dwc2' /boot/config.txt || { echo "postinst did not update /boot/config.txt"; exit 1; }
         [ -f /boot/config.txt.bak ] || { echo "postinst did not back up /boot/config.txt"; exit 1; }
         grep -qxF 'dwc2' /etc/modules || { echo "postinst did not add dwc2"; exit 1; }
