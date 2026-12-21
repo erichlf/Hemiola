@@ -151,6 +151,10 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
     EXPECT_EQ ( this->captured().size(), 2u );
     EXPECT_EQ ( this->captured().count ( KEY_A ), 1u );
 
+    // A was pressed again in this group (repeat count), so one more backspace removes it.
+    this->addKey ( KEY_BACKSPACE );
+    EXPECT_TRUE ( this->captured().empty() );
+
     this->addKey ( KEY_RIGHTSHIFT );
     this->addKey ( KEY_RIGHTALT );
     this->addKey ( KEY_A );
@@ -160,7 +164,7 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
     EXPECT_EQ ( this->captured().count ( KEY_A ), 1u );
 
     this->addKey ( KEY_BACKSPACE );
-    EXPECT_EQ ( this->captured().empty(), true );
+    EXPECT_TRUE ( this->captured().empty() );
 }
 
 TEST_F ( HemiolaTest, configuredControlKeySpecialsAreCaptured )
@@ -185,7 +189,7 @@ TEST_F ( HemiolaTest, configuredControlKeySpecialsAreCaptured )
     EXPECT_EQ ( hemiola.captured().count ( KEY_BACKSPACE ), 1u );
 }
 
-TEST_F ( HemiolaTest, handleEventSuppressesConfiguredSpecialOutput )
+TEST_F ( HemiolaTest, handleEventForwardsPrintableConfiguredSpecialOutput )
 {
     TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
@@ -202,9 +206,9 @@ TEST_F ( HemiolaTest, handleEventSuppressesConfiguredSpecialOutput )
     comma.setKey ( keyTable->scanToHex ( KEY_COMMA ) );
     hemiola.handleEvent ( comma, KEY_COMMA );
 
-    // only the normal key was forwarded; special comma was suppressed
-    ASSERT_EQ ( output->reports().size(), 1u );
+    ASSERT_EQ ( output->reports().size(), 2u );
     EXPECT_EQ ( output->reports() [0].keys [0], keyTable->scanToHex ( KEY_B ) );
+    EXPECT_EQ ( output->reports() [1].keys [0], keyTable->scanToHex ( KEY_COMMA ) );
     EXPECT_EQ ( hemiola.captured().count ( KEY_COMMA ), 1u );
 }
 
