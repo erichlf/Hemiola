@@ -191,8 +191,7 @@ namespace hemiola
         // Mutex to protect access to the shared data structures
         std::mutex m_Mutex;
         // Lock order is m_OutputMutex then m_Mutex wherever both are held.
-        // Mutable so the const emitKey helpers can serialize output writes.
-        mutable std::mutex m_OutputMutex;
+        std::mutex m_OutputMutex;
 
         std::function<void ( std::exception_ptr )> m_OnError;
     };

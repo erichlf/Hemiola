@@ -31,6 +31,21 @@
 
 using namespace hemiola;
 
+static bool isShiftOrAltGr ( unsigned int key )
+{
+    return key == KEY_RIGHTALT || key == KEY_RIGHTSHIFT || key == KEY_LEFTSHIFT;
+}
+
+static bool eraseModSequence ( std::vector<unsigned int>& modSequence, unsigned int key )
+{
+    const auto it = std::find ( modSequence.begin(), modSequence.end(), key );
+    if ( it == modSequence.end() ) {
+        return false;
+    }
+    modSequence.erase ( it );
+    return true;
+}
+
 hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
                             std::shared_ptr<KeyChords> keyChords,
                             std::shared_ptr<OutputHID> output )
@@ -62,9 +77,6 @@ void hemiola::Hemiola::stop()
 
 bool hemiola::Hemiola::isRelease ( const KeyReport& report, unsigned int key ) const
 {
-    if ( key == m_KeyTable->keyRelease() ) {
-        return true;
-    }
     if ( m_KeyTable->isModifier ( key ) ) {
         const auto mod = m_KeyTable->modToHex ( key );
         return mod != 0 && ( report.modifiers & mod ) == 0;
@@ -117,22 +129,9 @@ void hemiola::Hemiola::handleError ( std::exception_ptr exc ) const
 
 void hemiola::Hemiola::addRelease ( unsigned int key )
 {
-    if ( key == m_KeyTable->keyRelease() ) {
-        return;
-    }
-
-    auto notShiftOrAltGr = [] ( const auto k ) -> bool {
-        return k != KEY_RIGHTALT && k != KEY_RIGHTSHIFT && k != KEY_LEFTSHIFT;
-    };
-
-    if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key )
+    if ( m_KeyTable->isModifier ( key ) && !isShiftOrAltGr ( key )
          && !m_KeyChords->isSpecial ( key ) ) {
-        for ( auto it = m_ModSequence.begin(); it != m_ModSequence.end(); ++it ) {
-            if ( key == *it ) {
-                m_ModSequence.erase ( it );
-                break;
-            }
-        }
+        eraseModSequence ( m_ModSequence, key );
     }
 }
 
@@ -185,21 +184,9 @@ void hemiola::Hemiola::deleteMostRecent()
 
 void hemiola::Hemiola::captureKey ( unsigned int key, uint8_t modifiers )
 {
-    auto notShiftOrAltGr = [] ( const auto k ) -> bool {
-        return k != KEY_RIGHTALT && k != KEY_RIGHTSHIFT && k != KEY_LEFTSHIFT;
-    };
-
-    if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key )
+    if ( m_KeyTable->isModifier ( key ) && !isShiftOrAltGr ( key )
          && !m_KeyChords->isSpecial ( key ) ) {
-        bool existed = false;
-        for ( auto it = m_ModSequence.begin(); it != m_ModSequence.end(); ++it ) {
-            if ( key == *it ) {
-                existed = true;
-                m_ModSequence.erase ( it );
-                break;
-            }
-        }
-        if ( !existed ) {
+        if ( !eraseModSequence ( m_ModSequence, key ) ) {
             m_ModSequence.push_back ( key );
         }
         return;
@@ -235,6 +222,11 @@ void hemiola::Hemiola::captureKey ( unsigned int key, uint8_t modifiers )
 
 void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
 {
+    // EV_SYN, EV_MSC and repeats carry the already-written cumulative report.
+    if ( key == m_KeyTable->keyRelease() ) {
+        return;
+    }
+
     const bool release = isRelease ( report, key );
 
     // Lock order: m_OutputMutex then m_Mutex when both are needed.

@@ -18,20 +18,26 @@
   SOFTWARE.
 */
 #include "Hemiola.h"
+#include "FakeInputHID.h"
 #include "KeyChords.h"
 #include "KeyReport.h"
 #include "KeyTable.h"
+#include "KeyboardEvents.h"
 #include "OutputHID.h"
 #include "TempConfig.h"
+#include "Utils.h"
 
 #include <fmt/core.h>
 #include <fmt/ranges.h>
 #include <gtest/gtest.h>
+#include <linux/input-event-codes.h>
+#include <linux/input.h>
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <queue>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -92,6 +98,20 @@ static std::vector<uint8_t> pressedKeys ( const TestOutputHID& output )
         }
     }
     return keys;
+}
+
+static void feedEvents ( const std::shared_ptr<hemiola::KeyTable>& keyTable,
+                         hemiola::Hemiola& hemiola,
+                         const std::queue<input_event>& events )
+{
+    auto device = std::make_shared<hemiola::FakeInputHID>();
+    device->setData ( events );
+    hemiola::KeyboardEvents keyboardEvents ( keyTable, device );
+    keyboardEvents.capture (
+        [&hemiola] ( hemiola::KeyReport report, unsigned int key ) {
+            hemiola.handleEvent ( report, key );
+        },
+        [] ( std::exception_ptr ) {} );
 }
 
 class HemiolaTest : public ::testing::Test
@@ -258,6 +278,37 @@ TEST_F ( HemiolaTest, handleEventSuppressesConfiguredControlKeySpecialOutput )
     EXPECT_EQ ( h.hemiola->captured().count ( KEY_ENTER ), 1u );
 }
 
+TEST_F ( HemiolaTest, suppressedControlSpecialIsNotForwardedOnTrailingEvents )
+{
+    HemiolaHarness h { "past: \"<ENTER/>\"\nchords:\n  a+past: A\n" };
+
+    std::queue<input_event> events;
+    events.push ( input_event { .type = EV_KEY, .code = KEY_ENTER, .value = EV_MAKE } );
+    events.push ( input_event { .type = EV_SYN, .code = SYN_REPORT, .value = 0 } );
+    events.push ( input_event { .type = EV_MSC, .code = MSC_SCAN, .value = KEY_ENTER } );
+    events.push ( input_event { .type = EV_KEY, .code = KEY_ENTER, .value = EV_REPEAT } );
+    events.push ( input_event { .type = EV_KEY, .code = KEY_ENTER, .value = EV_BREAK } );
+    feedEvents ( h.keyTable, *h.hemiola, events );
+
+    EXPECT_TRUE ( pressedKeys ( *h.output ).empty() );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_ENTER ), 1u );
+}
+
+TEST_F ( HemiolaTest, nonKeyEventsDoNotDuplicateOrdinaryKeyForwarding )
+{
+    HemiolaHarness h { "past: \"<ENTER/>\"\nchords:\n  a+past: A\n" };
+
+    std::queue<input_event> events;
+    events.push ( input_event { .type = EV_KEY, .code = KEY_A, .value = EV_MAKE } );
+    events.push ( input_event { .type = EV_SYN, .code = SYN_REPORT, .value = 0 } );
+    events.push ( input_event { .type = EV_KEY, .code = KEY_A, .value = EV_BREAK } );
+    events.push ( input_event { .type = EV_SYN, .code = SYN_REPORT, .value = 0 } );
+    feedEvents ( h.keyTable, *h.hemiola, events );
+
+    const std::vector<uint8_t> expected { h.keyTable->scanToHex ( KEY_A ) };
+    EXPECT_EQ ( pressedKeys ( *h.output ), expected );
+}
+
 TEST_F ( HemiolaTest, backspaceRemovesCapturedSpecialModifier )
 {
     HemiolaHarness h { "past: RSHIFT\nchords:\n  bg+past: began\n" };
@@ -405,10 +456,10 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
     keyChords->buildMap();
     auto output = std::make_shared<ThrowingOutput>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
 
     auto calls = std::make_shared<std::atomic<int>> ( 0 );
     std::weak_ptr<std::atomic<int>> weak = calls;
+    // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
         hemiola::Hemiola hemiola ( keyTable, keyChords, output );
         hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
