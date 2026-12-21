@@ -42,7 +42,7 @@ field() {
 [ "$(field Architecture)" = "$expected_arch" ] || fail "Architecture is not $expected_arch"
 [ "$(field Maintainer)" = "Erich L Foster <erichlf@gmail.com>" ] || fail "Maintainer mismatch"
 [ "$(field Section)" = "utils" ] || fail "Section is not utils"
-[ "$(field Priority)" = "extra" ] || fail "Priority is not extra"
+[ "$(field Priority)" = "optional" ] || fail "Priority is not optional"
 [ "$(field Homepage)" = "https://github.com/erichlf/Hemiola" ] || fail "Homepage mismatch"
 
 description="$(field Description)"
@@ -111,19 +111,28 @@ require_content() {
 }
 require_content_regex() {
     local pattern="$1" label="$2"
-    printf '%s\n' "$contents" | awk -v re="$pattern" '$NF ~ re { found = 1 } END { exit !found }' ||
+    printf '%s\n' "$contents" | awk -v re="$pattern" '{
+        for (i = 1; i <= NF; i++) {
+            if ($i ~ re) { found = 1 }
+        }
+    } END { exit !found }' ||
         fail "missing file matching $label"
 }
 
 require_content "usr/bin/hemiola"
 require_content "usr/bin/hemiola_usb"
-require_content_regex '^\./usr/lib/(.*/)?libhemiolalib\.so$' "libhemiolalib.so under /usr/lib"
+require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.0\.0\.1$' \
+    "libhemiolalib.so.0.0.1 under /usr/lib/**/hemiola"
+require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.0$' \
+    "libhemiolalib.so.0 under /usr/lib/**/hemiola"
+require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so$' \
+    "libhemiolalib.so under /usr/lib/**/hemiola"
 for header in "$repo_root"/include/*.h; do
     [ -e "$header" ] || fail "no public headers in $repo_root/include"
     require_content "usr/include/$(basename "$header")"
 done
-require_content "usr/lib/systemd/system/hemiola.service"
-require_content "usr/lib/systemd/system/hemiola-gadget.service"
+require_content "lib/systemd/system/hemiola.service"
+require_content "lib/systemd/system/hemiola-gadget.service"
 require_content "usr/lib/sysusers.d/hemiola.conf"
 require_content "usr/lib/udev/rules.d/99-hemiola.rules"
 require_content "etc/hemiola/settings.yml"
@@ -134,20 +143,42 @@ require_content "usr/share/doc/hemiola/changelog.Debian.gz"
 
 control_dir="$tmp/control"
 dpkg-deb --control "$deb" "$control_dir"
-for script in postinst prerm postrm conffiles triggers; do
+for script in postinst prerm postrm conffiles; do
     [ -f "$control_dir/$script" ] || fail "control archive missing $script"
 done
 grep -qxF '/etc/hemiola/settings.yml' "$control_dir/conffiles" ||
     fail "conffiles does not list /etc/hemiola/settings.yml"
-grep -qxF 'activate-noawait ldconfig' "$control_dir/triggers" ||
-    fail "triggers does not activate the ldconfig trigger"
 
 root_dir="$tmp/root"
 dpkg-deb --extract "$deb" "$root_dir"
 hemiola_bin="$root_dir/usr/bin/hemiola"
 [ -f "$hemiola_bin" ] || fail "missing extracted /usr/bin/hemiola"
-lib_path="$(find "$root_dir/usr/lib" -name libhemiolalib.so -print -quit)"
-[ -n "$lib_path" ] || fail "missing extracted libhemiolalib.so under /usr/lib"
+
+lib_rel="$(printf '%s\n' "$contents" | awk '
+    $NF ~ /^\.\/usr\/lib\/(.*\/)?hemiola\/libhemiolalib\.so\.0\.0\.1$/ {
+        sub(/^\.\/usr\//, "", $NF)
+        sub(/\/hemiola\/libhemiolalib\.so\.0\.0\.1$/, "", $NF)
+        print $NF
+        exit
+    }')"
+[ -n "$lib_rel" ] || fail "missing libhemiola private library directory in contents"
+lib_dir="$root_dir/usr/$lib_rel/hemiola"
+lib_path="$lib_dir/libhemiolalib.so.0.0.1"
+test -f "$lib_path" && ! test -L "$lib_path" || fail "libhemiolalib.so.0.0.1 is not a regular file"
+for link in libhemiolalib.so.0 libhemiolalib.so; do
+    test -L "$lib_dir/$link" || fail "$link is not a symlink"
+done
+[ "$(readlink "$lib_dir/libhemiolalib.so.0")" = "libhemiolalib.so.0.0.1" ] ||
+    fail "libhemiolalib.so.0 does not point to libhemiolalib.so.0.0.1"
+[ "$(readlink "$lib_dir/libhemiolalib.so")" = "libhemiolalib.so.0" ] ||
+    fail "libhemiolalib.so does not point to libhemiolalib.so.0"
+
+soname="$(readelf -d "$lib_path" | sed -n 's/.*(SONAME).*Library soname: \[\(.*\)\]/\1/p')"
+[ "$soname" = "libhemiolalib.so.0" ] || fail "SONAME is not libhemiolalib.so.0: $soname"
+
+rpath="$(readelf -d "$hemiola_bin" | sed -n 's/.*(R\(UN\)\?PATH).*Library r\(un\)\?path: \[\(.*\)\]/\3/p')"
+expected_rpath="\$ORIGIN/../${lib_rel}/hemiola"
+[ "$rpath" = "$expected_rpath" ] || fail "hemiola RPATH/RUNPATH is '$rpath', expected '$expected_rpath'"
 
 case "$expected_arch" in
 amd64) machine_regex='^(Advanced Micro Devices X86-64|X86-64)$' ;;
@@ -198,7 +229,32 @@ check_elf() {
     done
 }
 
+check_armhf_evidence() {
+    local file="$1"
+    local attrs line
+    attrs="$(readelf -A "$file" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    for expected in 'Tag_CPU_arch: v6' 'Tag_FP_arch: VFPv2'; do
+        printf '%s\n' "$attrs" | grep -qxF "$expected" ||
+            fail "$file missing exact attribute line '$expected'"
+    done
+
+    local comment gcc_lines
+    comment="$(readelf -p .comment "$file" 2>/dev/null || true)"
+    gcc_lines="$(printf '%s\n' "$comment" | grep -o 'GCC: .*' || true)"
+    [ -n "$gcc_lines" ] || fail "$file .comment has no GCC compiler string"
+    while IFS= read -r line; do
+        case "$line" in
+        'GCC: (Debian 10.'*) ;;
+        *) fail "$file .comment compiler is not Debian GCC 10: $line" ;;
+        esac
+    done <<< "$gcc_lines"
+}
+
 check_elf "$hemiola_bin"
 check_elf "$lib_path"
+if [ "$expected_arch" = "armhf" ]; then
+    check_armhf_evidence "$hemiola_bin"
+    check_armhf_evidence "$lib_path"
+fi
 
 echo "ok: $deb ($expected_arch)"

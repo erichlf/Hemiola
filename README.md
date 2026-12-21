@@ -45,20 +45,25 @@ sudo cmake --install build
 
 The systemd units are generated at install time and follow the effective
 prefix, so `cmake --install build --prefix /usr` relocates the binary,
-library, headers, and units together with matching `ExecStart` paths. A
-non-standard prefix (e.g. `/opt/hemiola`) is not scanned by systemd,
-`sysusers.d`, or udev, so those files must be linked or copied into `/etc` or
-`/usr/lib` for the service setup below. The
-compiled-in config path and installed settings stay at the sysconfdir chosen
-when configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
+library, headers, and units together with matching `ExecStart` paths. Units
+install to `/lib/systemd/system` when the effective prefix is `/usr`, and to
+`${prefix}/lib/systemd/system` for other prefixes such as the default
+`/usr/local` or a relocated `/opt/hemiola`. A non-standard prefix is not
+scanned by systemd, `sysusers.d`, or udev, so those files must be linked or
+copied into `/etc` or `/usr/lib` for the service setup below. The compiled-in
+config path and installed settings stay at the sysconfdir chosen when
+configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
 `/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
 existing `settings.yml`, so local edits are preserved.
 
-This installs the `hemiola` binary, `hemiola_usb`, the shared library, the
-public headers to `${prefix}/include`, `settings.yml` to the configured
-sysconfdir path above, the systemd units to
-`${prefix}/lib/systemd/system`, `hemiola.conf` to `${prefix}/lib/sysusers.d`,
-and `99-hemiola.rules` to `${prefix}/lib/udev/rules.d`.
+This installs the `hemiola` binary, `hemiola_usb`, the shared library to
+`${libdir}/hemiola` as `libhemiolalib.so.0.0.1` with `libhemiolalib.so.0` and
+`libhemiolalib.so` symlinks, the public headers to `${prefix}/include`,
+`settings.yml` to the configured sysconfdir path above, the systemd units to
+`/lib/systemd/system` for a `/usr` prefix (or `${prefix}/lib/systemd/system`
+otherwise), `hemiola.conf` to `${prefix}/lib/sysusers.d`, and
+`99-hemiola.rules` to `${prefix}/lib/udev/rules.d`. The `hemiola` executable
+finds the library through RPATH `$ORIGIN/../<libdir>/hemiola`.
 
 ### Debian package
 
@@ -84,11 +89,12 @@ sudo apt install ./build-deb/hemiola_0.0.1-1_amd64.deb
 ```
 
 The package is named `hemiola` and installs the programs to `/usr/bin`, the
-shared library under `/usr/lib`, public headers to `/usr/include`, the systemd
-units to `/usr/lib/systemd/system`, `sysusers.d/hemiola.conf` to
-`/usr/lib/sysusers.d`, the udev rule to `/usr/lib/udev/rules.d`, manual pages
-and documentation, and `/etc/hemiola/settings.yml` as a conffile. Installing
-enables and attempts to start `hemiola-gadget.service` and `hemiola.service`.
+versioned shared library under `/usr/lib/<triplet>/hemiola`, public headers to
+`/usr/include`, the systemd units to `/lib/systemd/system`,
+`sysusers.d/hemiola.conf` to `/usr/lib/sysusers.d`, the udev rule to
+`/usr/lib/udev/rules.d`, manual pages and documentation, and
+`/etc/hemiola/settings.yml` as a conffile. Installing enables and attempts to
+start `hemiola-gadget.service` and `hemiola.service`.
 On a host without a running systemd the package still configures and skips the
 systemd calls.
 
@@ -171,32 +177,23 @@ cmake -B build-aarch64 \
 cmake --build build-aarch64
 ```
 
-`build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so` are dynamically
-linked aarch64 binaries built against Debian Bullseye's GCC 10 and glibc 2.31,
-so they run on 64-bit Raspberry Pi OS Bullseye and newer.
+`build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so.0.0.1` (with
+`libhemiolalib.so.0` and `libhemiolalib.so` symlinks) are dynamically linked
+aarch64 binaries built against Debian Bullseye's GCC 10 and glibc 2.31, so they
+run on 64-bit Raspberry Pi OS Bullseye and newer.
 
-For the original Pi Zero the target is ARMv6 hard-float. Ubuntu's
-`arm-linux-gnueabihf` GCC targets ARMv7, so it cannot build a Pi Zero binary.
-The `raspberrypi/rpi-distro` sysroot named in the original design is no longer
-published, so the pinned ARMv6 toolchain and sysroot from
-[tttapa/docker-arm-cross-toolchain 1.3.0](https://github.com/tttapa/docker-arm-cross-toolchain/releases/tag/1.3.0)
-is used instead:
+For the original Pi Zero the target is ARMv6 hard-float. Debian Bullseye's
+armhf cross compiler targets ARMv7, so the build uses
+`crossbuild-essential-armhf` (Debian Bullseye GCC 10) with the Raspbian
+Bullseye ARMv6 sysroot downloaded by the provisioning script:
 
 ```bash
 sudo apt update
-sudo apt install -y cmake git curl xz-utils
+sudo apt install -y build-essential crossbuild-essential-armhf cmake git curl
 
-mkdir -p "$HOME/opt"
-tmpdir="$(mktemp -d)"
-curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
-  https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c - &&
-  tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
-rm -rf "$tmpdir"
-
-# Provision target libsystemd, so pkg-config does not pick up the host x86_64
-# library. The script uses Debian bullseye armhf, matching the tttapa sysroot's
-# glibc 2.31, and extracts into the ARMv6 sysroot.
+# Download and sha256-verify the pinned Raspbian Bullseye armhf packages
+# (libc6, libgcc, libstdc++, libsystemd) into
+# $HOME/opt/raspbian-bullseye-armhf without root.
 ./scripts/provision-cross-libsystemd.sh armhf
 
 cmake -B build-armhf \
@@ -205,11 +202,14 @@ cmake -B build-armhf \
 cmake --build build-armhf
 ```
 
-The toolchain is expected under
-`$HOME/opt/x-tools/armv6-rpi-linux-gnueabihf`; pass
-`-DARMHF_TOOLCHAIN_DIR=...` to use another location. `build-armhf/hemiola` and
-`build-armhf/libhemiolalib.so` are dynamically linked ARMv6 hard-float binaries
-and run on 32-bit Raspberry Pi OS Bullseye and newer.
+The toolchain compiles with
+`-marm -march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard`. The
+sysroot is expected under `$HOME/opt/raspbian-bullseye-armhf`; pass
+`-DHEMIOLA_ARMHF_SYSROOT=...` to use another location.
+`build-armhf/hemiola` and `build-armhf/libhemiolalib.so.0.0.1` (with
+`libhemiolalib.so.0` and `libhemiolalib.so` symlinks) are dynamically linked
+ARMv6 hard-float binaries built with Debian Bullseye GCC 10, and run on 32-bit
+Raspberry Pi OS Bullseye and newer.
 
 ## Setting Up HID
 ### Dependencies

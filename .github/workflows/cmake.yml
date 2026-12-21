@@ -106,25 +106,23 @@ jobs:
 
     - name: Install packaging tools
       run: |
-        apt-get update
-        apt-get install -y build-essential cmake git curl ca-certificates xz-utils dpkg-dev libsystemd-dev lintian
+        cat > /etc/apt/sources.list <<'EOF'
+        deb http://snapshot.debian.org/archive/debian/20260824T000000Z bullseye main
+        deb http://snapshot.debian.org/archive/debian-security/20260824T000000Z bullseye-security main
+        EOF
+        apt-get -o Acquire::Check-Valid-Until=false update
+        apt-get -o Acquire::Check-Valid-Until=false install -y build-essential cmake git curl ca-certificates dpkg-dev libsystemd-dev lintian file
 
     - name: Install arm64 cross compiler
       if: matrix.arch == 'arm64'
       run: |
-        apt-get install -y crossbuild-essential-arm64
+        apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-arm64
         ./scripts/provision-cross-libsystemd.sh aarch64
 
-    - name: Install armhf ARMv6 toolchain
+    - name: Install armhf cross compiler and sysroot
       if: matrix.arch == 'armhf'
       run: |
-        mkdir -p "$HOME/opt"
-        tmpdir="$(mktemp -d)"
-        curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
-          https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-        echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
-        tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
-        rm -rf "$tmpdir"
+        apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-armhf
         ./scripts/provision-cross-libsystemd.sh armhf
 
     - name: Configure, build, and package
@@ -176,20 +174,24 @@ jobs:
 
     - name: Install package and check lifecycle
       run: |
-        apt-get update
+        cat > /etc/apt/sources.list <<'EOF'
+        deb http://snapshot.debian.org/archive/debian/20260824T000000Z bullseye main
+        deb http://snapshot.debian.org/archive/debian-security/20260824T000000Z bullseye-security main
+        EOF
+        apt-get -o Acquire::Check-Valid-Until=false update
         mkdir -p /boot
         printf 'existing boot setting\n' > /boot/config.txt
         printf 'existing module\n' > /etc/modules
 
-        apt-get install -y ./dist/hemiola_0.0.1-1_amd64.deb
+        apt-get -o Acquire::Check-Valid-Until=false install -y ./dist/hemiola_0.0.1-1_amd64.deb
         status="$(dpkg-query -W -f='${Status}' hemiola)"
         [ "$status" = "install ok installed" ] || { echo "unexpected status: $status"; exit 1; }
 
         for path in \
           usr/bin/hemiola \
           usr/bin/hemiola_usb \
-          usr/lib/systemd/system/hemiola.service \
-          usr/lib/systemd/system/hemiola-gadget.service \
+          lib/systemd/system/hemiola.service \
+          lib/systemd/system/hemiola-gadget.service \
           usr/lib/sysusers.d/hemiola.conf \
           usr/lib/udev/rules.d/99-hemiola.rules \
           etc/hemiola/settings.yml \
@@ -199,10 +201,25 @@ jobs:
           usr/share/doc/hemiola/changelog.Debian.gz; do
           [ -e "/$path" ] || { echo "missing installed file: /$path"; exit 1; }
         done
-        find /usr/lib -name libhemiolalib.so -print -quit | grep -q . || { echo "missing installed libhemiolalib.so"; exit 1; }
+        libfile="$(find /usr/lib -path '*/hemiola/libhemiolalib.so.0.0.1' -print -quit)"
+        [ -n "$libfile" ] || { echo "missing installed libhemiolalib.so.0.0.1"; exit 1; }
+        libdir="$(dirname "$(dirname "$libfile")")"
+        [ -L "$libdir/hemiola/libhemiolalib.so.0" ] || { echo "missing libhemiolalib.so.0 symlink"; exit 1; }
+        [ "$(readlink "$libdir/hemiola/libhemiolalib.so.0")" = "libhemiolalib.so.0.0.1" ] || { echo "wrong libhemiolalib.so.0 symlink target"; exit 1; }
+        [ -L "$libdir/hemiola/libhemiolalib.so" ] || { echo "missing libhemiolalib.so symlink"; exit 1; }
+        [ "$(readlink "$libdir/hemiola/libhemiolalib.so")" = "libhemiolalib.so.0" ] || { echo "wrong libhemiolalib.so symlink target"; exit 1; }
+        ldd_output="$(ldd /usr/bin/hemiola)"
+        printf '%s\n' "$ldd_output"
+        if printf '%s\n' "$ldd_output" | grep -q 'not found'; then
+          echo "unresolved shared library"
+          exit 1
+        fi
+        printf '%s\n' "$ldd_output" | grep -Fq "libhemiolalib.so.0 => $libdir/hemiola/libhemiolalib.so.0" || { echo "ldd did not resolve private libhemiolalib.so.0"; exit 1; }
         grep -qxF 'dtoverlay=dwc2' /boot/config.txt || { echo "postinst did not update /boot/config.txt"; exit 1; }
+        [ -f /boot/config.txt.bak ] || { echo "postinst did not back up /boot/config.txt"; exit 1; }
         grep -qxF 'dwc2' /etc/modules || { echo "postinst did not add dwc2"; exit 1; }
         grep -qxF 'libcomposite' /etc/modules || { echo "postinst did not add libcomposite"; exit 1; }
+        [ -f /etc/modules.bak ] || { echo "postinst did not back up /etc/modules"; exit 1; }
 
         printf '\n# local edit before reinstall\n' >> /etc/hemiola/settings.yml
         dpkg -i ./dist/hemiola_0.0.1-1_amd64.deb

@@ -1,16 +1,16 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-# Ubuntu's armhf GCC targets ARMv7, so the original Pi Zero needs a real ARMv6
-# toolchain. The default matches the README download location.
-set(ARMHF_TOOLCHAIN_DIR "$ENV{HOME}/opt/x-tools/armv6-rpi-linux-gnueabihf" CACHE PATH "ARMv6 Raspberry Pi cross toolchain")
-list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES ARMHF_TOOLCHAIN_DIR HEMIOLA_ARMHF_SYSROOT)
+# Debian's armhf cross compiler targets ARMv7; the original Pi Zero needs an
+# ARMv6 sysroot from Raspbian Bullseye.
+set(HEMIOLA_ARMHF_SYSROOT "$ENV{HOME}/opt/raspbian-bullseye-armhf" CACHE PATH "Raspbian Bullseye ARMv6 sysroot")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES HEMIOLA_ARMHF_SYSROOT)
 
-set(CMAKE_C_COMPILER ${ARMHF_TOOLCHAIN_DIR}/bin/armv6-rpi-linux-gnueabihf-gcc)
-set(CMAKE_CXX_COMPILER ${ARMHF_TOOLCHAIN_DIR}/bin/armv6-rpi-linux-gnueabihf-g++)
+set(CMAKE_C_COMPILER arm-linux-gnueabihf-gcc)
+set(CMAKE_CXX_COMPILER arm-linux-gnueabihf-g++)
 
-set(CMAKE_SYSROOT ${ARMHF_TOOLCHAIN_DIR}/armv6-rpi-linux-gnueabihf/sysroot)
-set(CMAKE_FIND_ROOT_PATH ${CMAKE_SYSROOT})
+set(CMAKE_SYSROOT ${HEMIOLA_ARMHF_SYSROOT})
+set(CMAKE_FIND_ROOT_PATH ${HEMIOLA_ARMHF_SYSROOT})
 
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
@@ -19,7 +19,6 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 # pkg-config would otherwise read the host x86_64 libsystemd.pc and the cross
 # link would fail with "cannot find -lsystemd". Point it only at the sysroot.
-set(HEMIOLA_ARMHF_SYSROOT "${CMAKE_SYSROOT}" CACHE PATH "ARMv6 sysroot containing target libsystemd")
 set(ENV{PKG_CONFIG_SYSROOT_DIR} "${HEMIOLA_ARMHF_SYSROOT}")
 set(ENV{PKG_CONFIG_LIBDIR} "${HEMIOLA_ARMHF_SYSROOT}/usr/lib/arm-linux-gnueabihf/pkgconfig:${HEMIOLA_ARMHF_SYSROOT}/usr/share/pkgconfig")
 
@@ -27,7 +26,11 @@ set(ENV{PKG_CONFIG_LIBDIR} "${HEMIOLA_ARMHF_SYSROOT}/usr/lib/arm-linux-gnueabihf
 # libcap, ...); the target OS provides them, so do not reject them at link time.
 set(CMAKE_EXE_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT} -Wl,--allow-shlib-undefined")
 
-set(HEMIOLA_ARMHF_FLAGS "-march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard")
+# Debian's armhf GCC defaults to Thumb, and Thumb-1 hard-float VFP fails on
+# ARMv6, so force ARM mode. The -B and -isystem paths make the compiler link
+# the sysroot's ARMv6 Scrt1.o, libgcc_s and libstdc++ instead of Debian's ARMv7
+# cross copies.
+set(HEMIOLA_ARMHF_FLAGS "-marm -march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard -B${HEMIOLA_ARMHF_SYSROOT}/usr/lib/gcc/arm-linux-gnueabihf/10/ -B${HEMIOLA_ARMHF_SYSROOT}/usr/lib/arm-linux-gnueabihf/ -isystem ${HEMIOLA_ARMHF_SYSROOT}/usr/include/arm-linux-gnueabihf -isystem ${HEMIOLA_ARMHF_SYSROOT}/usr/include")
 set(CMAKE_C_FLAGS_INIT "${HEMIOLA_ARMHF_FLAGS}")
 set(CMAKE_CXX_FLAGS_INIT "${HEMIOLA_ARMHF_FLAGS}")
 

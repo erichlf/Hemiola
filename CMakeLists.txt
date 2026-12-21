@@ -85,6 +85,8 @@ target_include_directories(hemiolalib
 set_target_properties(hemiolalib
     PROPERTIES
     CXX_STANDARD 17
+    VERSION ${PROJECT_VERSION}
+    SOVERSION 0
     LINK_FLAGS "${HEMIOLA_HARDENING_LINK_FLAGS}"
     )
 target_compile_options(hemiolalib PRIVATE
@@ -127,9 +129,9 @@ endif()
 
 install(TARGETS hemiola hemiolalib
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/hemiola")
 set_target_properties(hemiola PROPERTIES
-        INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+        INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}/hemiola")
 install(PROGRAMS hid/hemiola_usb DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
         FILES_MATCHING PATTERN "*.h")
@@ -141,7 +143,11 @@ install(CODE "
     else()
         set(hemiola_bindir \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
     endif()
-    set(systemd_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/systemd\")
+    if(\"\${CMAKE_INSTALL_PREFIX}\" STREQUAL \"/usr\" OR \"\${CMAKE_INSTALL_PREFIX}\" STREQUAL \"/usr/\")
+        set(systemd_root \"\$ENV{DESTDIR}/lib/systemd\")
+    else()
+        set(systemd_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/systemd\")
+    endif()
     set(unit_dir \"\${systemd_root}/system\")
     file(MAKE_DIRECTORY \"\${unit_dir}\")
     foreach(unit hemiola hemiola-gadget)
@@ -217,7 +223,7 @@ if(HEMIOLA_INSTALL_STRIP)
         endif()
         foreach(target_file
                 \"\$ENV{DESTDIR}\${bin_dir}/hemiola\"
-                \"\$ENV{DESTDIR}\${lib_dir}/libhemiolalib.so\")
+                \"\$ENV{DESTDIR}\${lib_dir}/hemiola/libhemiolalib.so.0.0.1\")
             execute_process(
                 COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\${target_file}\"
                 RESULT_VARIABLE result)
@@ -236,7 +242,7 @@ set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
 set(CPACK_PACKAGE_CONTACT "Erich L Foster <erichlf@gmail.com>")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Erich L Foster <erichlf@gmail.com>")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-set(CPACK_DEBIAN_PACKAGE_PRIORITY "extra")
+set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "${PROJECT_HOMEPAGE_URL}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
     "Turn any n-key rollover keyboard into a chordable keyboard")
@@ -263,7 +269,6 @@ endif()
 
 set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/conffiles"
-    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/triggers"
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postinst"
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/prerm"
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postrm"
