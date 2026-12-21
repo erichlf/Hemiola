@@ -30,13 +30,19 @@
 class KeyChordsTest : public ::testing::Test
 {
 protected:
-    void SetUp() override
+    void SetUp() override { rebuild(); }
+
+    void rebuild ( const std::string& yaml = "" )
     {
+        if ( !yaml.empty() ) {
+            m_Config = std::make_unique<TempConfig> ( yaml );
+        }
         m_KeyTable = std::make_shared<hemiola::KeyTable>();
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
         m_KeyChords->buildMap();
     }
 
+    std::unique_ptr<TempConfig> m_Config;
     std::shared_ptr<hemiola::KeyTable> m_KeyTable;
     std::shared_ptr<hemiola::KeyChords> m_KeyChords;
 };
@@ -73,33 +79,26 @@ TEST_F ( KeyChordsTest, specialNameMapsConfiguredKeys )
     EXPECT_TRUE ( m_KeyChords->specialName ( KEY_A ).empty() );
 }
 
-TEST ( KeyChordsFallbackTest, defaultSpecialsUseKeyCodes )
+TEST_F ( KeyChordsTest, defaultSpecialsUseKeyCodes )
 {
-    TempConfig config { "chords:\n  ab: \"ab+past\"\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::KeyChords chords { keyTable };
-    chords.buildMap();
+    rebuild ( "chords:\n  ab: \"ab+past\"\n" );
 
-    EXPECT_EQ ( chords.specialName ( KEY_EQUAL ), "dup" );
-    EXPECT_EQ ( chords.specialName ( KEY_SEMICOLON ), "plural" );
-    EXPECT_EQ ( chords.specialName ( KEY_COMMA ), "past" );
-    EXPECT_TRUE ( chords.specialName ( KEY_A ).empty() );
-    EXPECT_EQ ( chords.getWord ( "ab," ), "ab" );
-    EXPECT_EQ ( chords.getWord ( "ab+past" ), "ab" );
+    EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
+    EXPECT_EQ ( m_KeyChords->specialName ( KEY_SEMICOLON ), "plural" );
+    EXPECT_EQ ( m_KeyChords->specialName ( KEY_COMMA ), "past" );
+    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_A ).empty() );
+    EXPECT_EQ ( m_KeyChords->getWord ( "ab," ), "ab" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "ab+past" ), "ab" );
 }
 
-TEST ( KeyChordsSharedSpecialTest, sharedKeyKeepsConfiguredNamesDistinct )
+TEST_F ( KeyChordsTest, sharedKeyKeepsConfiguredNamesDistinct )
 {
-    TempConfig config {
+    rebuild (
         "dup: \",\"\npast: \",\"\nchords:\n  begin: bg\n  began: \"bg+past\"\n  begdup: "
-        "\"bg+dup\"\n"
-    };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::KeyChords chords { keyTable };
-    chords.buildMap();
+        "\"bg+dup\"\n" );
 
-    EXPECT_EQ ( chords.getWord ( "bg+past" ), "began" );
-    EXPECT_EQ ( chords.getWord ( "bg+dup" ), "begdup" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "began" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg+dup" ), "begdup" );
 }
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )

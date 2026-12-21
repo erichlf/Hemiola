@@ -24,6 +24,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <fstream>
 #include <vector>
@@ -39,16 +40,38 @@ static std::string configPath()
     return "config/settings.yml";
 }
 
-const static unsigned int DEFAULT_DUP { KEY_EQUAL };
-const static unsigned int DEFAULT_PLURAL { KEY_SEMICOLON };
-const static unsigned int DEFAULT_PAST { KEY_COMMA };
 const static char SEPARATOR { '+' };
+
+static constexpr unsigned int SPECIAL_DUP { 0x10000u };
+static constexpr unsigned int SPECIAL_PLURAL { 0x10001u };
+static constexpr unsigned int SPECIAL_PAST { 0x10002u };
+
+struct SpecialDef
+{
+    const char* name;
+    unsigned int code;
+    unsigned int defaultKey;
+};
+
+static const std::array<SpecialDef, 3> SPECIALS { {
+    { "dup", SPECIAL_DUP, KEY_EQUAL },
+    { "plural", SPECIAL_PLURAL, KEY_SEMICOLON },
+    { "past", SPECIAL_PAST, KEY_COMMA },
+} };
+
+static unsigned int specialCodeForName ( const std::string& name )
+{
+    for ( const auto& special : SPECIALS ) {
+        if ( name == special.name ) {
+            return special.code;
+        }
+    }
+    return 0;
+}
 
 hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
     : m_ChordMap {}
-    , m_Dup { KEY_RESERVED }
-    , m_Plural { KEY_RESERVED }
-    , m_Past { KEY_RESERVED }
+    , m_SpecialKeys { KEY_RESERVED, KEY_RESERVED, KEY_RESERVED }
     , m_KeyTable ( keyTable )
 {}
 
@@ -56,31 +79,15 @@ void hemiola::KeyChords::buildMap()
 {
     auto config = YAML::LoadFile ( configPath() );
 
-    if ( config ["dup"] ) {
-        m_Dup = m_KeyTable->getKeyCode ( config ["dup"].as<std::string>() );
-    }
-
-    if ( config ["plural"] ) {
-        m_Plural = m_KeyTable->getKeyCode ( config ["plural"].as<std::string>() );
-    }
-
-    if ( config ["past"] ) {
-        m_Past = m_KeyTable->getKeyCode ( config ["past"].as<std::string>() );
-    }
-
-    if ( m_Dup == KEY_RESERVED ) {
-        LOG ( DEBUG, "Using default dup key" );
-        m_Dup = DEFAULT_DUP;
-    }
-
-    if ( m_Plural == KEY_RESERVED ) {
-        LOG ( DEBUG, "Using default plural key" );
-        m_Plural = DEFAULT_PLURAL;
-    }
-
-    if ( m_Past == KEY_RESERVED ) {
-        LOG ( DEBUG, "Using default past key" );
-        m_Past = DEFAULT_PAST;
+    for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+        const auto& special = SPECIALS [i];
+        if ( config [special.name] ) {
+            m_SpecialKeys [i] = m_KeyTable->getKeyCode ( config [special.name].as<std::string>() );
+        }
+        if ( m_SpecialKeys [i] == KEY_RESERVED ) {
+            LOG ( DEBUG, "Using default {} key", special.name );
+            m_SpecialKeys [i] = special.defaultKey;
+        }
     }
 
     if ( config ["chords"] && config ["chords"].IsMap() ) {
@@ -105,24 +112,6 @@ void hemiola::KeyChords::buildMap()
     }
 }
 
-static constexpr unsigned int SPECIAL_DUP = 0x10000u;
-static constexpr unsigned int SPECIAL_PLURAL = 0x10001u;
-static constexpr unsigned int SPECIAL_PAST = 0x10002u;
-
-static unsigned int specialCodeForName ( const std::string& name )
-{
-    if ( name == "dup" ) {
-        return SPECIAL_DUP;
-    }
-    if ( name == "plural" ) {
-        return SPECIAL_PLURAL;
-    }
-    if ( name == "past" ) {
-        return SPECIAL_PAST;
-    }
-    return 0;
-}
-
 std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
 {
     // remove all white space
@@ -141,20 +130,14 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
     // empty spaces have been removed so don't worry about them
     for ( auto c : segments.front() ) {
         const auto key = m_KeyTable->getKeyCode ( std::string { c } );
-        unsigned int code = 0;
+        unsigned int code = key;
         // only convert to special code when this key maps to exactly one configured special
         unsigned int matches = 0;
-        if ( m_Dup != KEY_RESERVED && key == m_Dup ) {
-            code = SPECIAL_DUP;
-            ++matches;
-        }
-        if ( m_Plural != KEY_RESERVED && key == m_Plural ) {
-            code = SPECIAL_PLURAL;
-            ++matches;
-        }
-        if ( m_Past != KEY_RESERVED && key == m_Past ) {
-            code = SPECIAL_PAST;
-            ++matches;
+        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+            if ( m_SpecialKeys [i] != KEY_RESERVED && key == m_SpecialKeys [i] ) {
+                code = SPECIALS [i].code;
+                ++matches;
+            }
         }
         chordSet.insert ( matches == 1 ? code : key );
     }
@@ -180,16 +163,17 @@ std::string hemiola::KeyChords::specialName ( unsigned int key ) const
 {
     // Deterministic first match for pressed-key behavior. Parse/match keeps names
     // distinct via per-name special codes even when specials share a physical key.
-    if ( m_Dup != KEY_RESERVED && key == m_Dup ) {
-        return "dup";
-    }
-    if ( m_Plural != KEY_RESERVED && key == m_Plural ) {
-        return "plural";
-    }
-    if ( m_Past != KEY_RESERVED && key == m_Past ) {
-        return "past";
+    for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+        if ( m_SpecialKeys [i] != KEY_RESERVED && key == m_SpecialKeys [i] ) {
+            return SPECIALS [i].name;
+        }
     }
     return "";
+}
+
+bool hemiola::KeyChords::isSpecial ( unsigned int key ) const
+{
+    return !specialName ( key ).empty();
 }
 
 std::string hemiola::KeyChords::getWord ( const std::string& chord )

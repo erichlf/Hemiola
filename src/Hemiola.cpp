@@ -60,9 +60,30 @@ void hemiola::Hemiola::stop()
     }
 }
 
+bool hemiola::Hemiola::isRelease ( const KeyReport& report, unsigned int key ) const
+{
+    if ( key == m_KeyTable->keyRelease() ) {
+        return true;
+    }
+    if ( m_KeyTable->isModifier ( key ) ) {
+        const auto mod = m_KeyTable->modToHex ( key );
+        return mod != 0 && ( report.modifiers & mod ) == 0;
+    }
+    const auto hex = m_KeyTable->scanToHex ( key );
+    if ( hex == 0 ) {
+        return false;
+    }
+    for ( const auto code : report.keys ) {
+        if ( code == hex ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool hemiola::Hemiola::shouldSuppress ( unsigned int key ) const
 {
-    if ( m_KeyChords->specialName ( key ).empty() ) {
+    if ( !m_KeyChords->isSpecial ( key ) ) {
         return false;
     }
     if ( m_KeyTable->isModifier ( key ) ) {
@@ -72,53 +93,104 @@ bool hemiola::Hemiola::shouldSuppress ( unsigned int key ) const
     return !keyText.empty() && keyText.front() == '<';
 }
 
+uint8_t hemiola::Hemiola::suppressedModifierMask() const
+{
+    uint8_t mask = 0;
+    for ( const auto& [key, capture] : m_Captured ) {
+        ( void )capture;
+        if ( m_KeyTable->isModifier ( key ) && m_KeyChords->isSpecial ( key ) ) {
+            mask |= m_KeyTable->modToHex ( key );
+        }
+    }
+    return mask;
+}
+
 void hemiola::Hemiola::handleError ( std::exception_ptr exc ) const
 {
     if ( m_OnError ) {
-        m_OnError ( exc );
-    }
-}
-
-void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
-{
-    const bool isRelease = key == m_KeyTable->keyRelease();
-    bool suppress = false;
-    if ( !isRelease ) {
-        std::lock_guard<std::mutex> lock ( m_Mutex );
-        suppress = shouldSuppress ( key );
-    }
-
-    if ( !suppress ) {
-        std::lock_guard<std::mutex> outLock ( m_OutputMutex );
         try {
-            m_Output->write ( report );
+            m_OnError ( exc );
         } catch ( ... ) {
-            handleError ( std::current_exception() );
-            return;
         }
     }
-
-    addKey ( key, report.modifiers );
 }
 
-void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
+void hemiola::Hemiola::addRelease ( unsigned int key )
 {
-    LOG ( DEBUG, "KEY: {}", key );
-    // key release
     if ( key == m_KeyTable->keyRelease() ) {
         return;
     }
-
-    std::lock_guard<std::mutex> lock ( m_Mutex );
 
     auto notShiftOrAltGr = [] ( const auto k ) -> bool {
         return k != KEY_RIGHTALT && k != KEY_RIGHTSHIFT && k != KEY_LEFTSHIFT;
     };
 
-    // check if key is a modifier, if it is then check if it is a release or a press. If it is a
-    // press add it to the list of modifiers in use, otherwise remove it from the modifier list.
     if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key )
-         && m_KeyChords->specialName ( key ).empty() ) {
+         && !m_KeyChords->isSpecial ( key ) ) {
+        for ( auto it = m_ModSequence.begin(); it != m_ModSequence.end(); ++it ) {
+            if ( key == *it ) {
+                m_ModSequence.erase ( it );
+                break;
+            }
+        }
+    }
+}
+
+void hemiola::Hemiola::deleteMostRecent()
+{
+    unsigned int deleteKeyCode = KEY_RESERVED;
+    TimePoint maxTime {};
+    for ( const auto& [k, value] : m_Captured ) {
+        if ( m_KeyTable->isModifier ( k ) && !m_KeyChords->isSpecial ( k ) ) {
+            continue;
+        }
+        if ( maxTime < value.time ) {
+            deleteKeyCode = k;
+            maxTime = value.time;
+        }
+    }
+    if ( deleteKeyCode == KEY_RESERVED ) {
+        return;
+    }
+
+    auto it = m_Captured.find ( deleteKeyCode );
+    if ( it == m_Captured.end() ) {
+        return;
+    }
+    if ( it->second.count > 1 ) {
+        --it->second.count;
+        it->second.time = std::chrono::steady_clock::now();
+    } else {
+        m_Captured.erase ( it );
+    }
+
+    bool hasRegularKey = false;
+    for ( const auto& [k, value] : m_Captured ) {
+        ( void )value;
+        if ( !m_KeyTable->isModifier ( k ) && !m_KeyChords->isSpecial ( k ) ) {
+            hasRegularKey = true;
+            break;
+        }
+    }
+    if ( !hasRegularKey ) {
+        for ( auto it = m_Captured.begin(); it != m_Captured.end(); ) {
+            if ( m_KeyTable->isModifier ( it->first ) && !m_KeyChords->isSpecial ( it->first ) ) {
+                it = m_Captured.erase ( it );
+            } else {
+                ++it;
+            }
+        }
+    }
+}
+
+void hemiola::Hemiola::captureKey ( unsigned int key, uint8_t modifiers )
+{
+    auto notShiftOrAltGr = [] ( const auto k ) -> bool {
+        return k != KEY_RIGHTALT && k != KEY_RIGHTSHIFT && k != KEY_LEFTSHIFT;
+    };
+
+    if ( m_KeyTable->isModifier ( key ) && notShiftOrAltGr ( key )
+         && !m_KeyChords->isSpecial ( key ) ) {
         bool existed = false;
         for ( auto it = m_ModSequence.begin(); it != m_ModSequence.end(); ++it ) {
             if ( key == *it ) {
@@ -127,71 +199,30 @@ void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
                 break;
             }
         }
-
         if ( !existed ) {
             m_ModSequence.push_back ( key );
         }
-
         return;
     }
 
-    // A non-special modifier is pressed so don't capture.
-    if ( !m_ModSequence.empty() && m_KeyChords->specialName ( key ).empty() ) {
+    // A non-special modifier is active, so do not capture ordinary keys.
+    if ( !m_ModSequence.empty() && !m_KeyChords->isSpecial ( key ) ) {
         return;
     }
 
     if ( key == KEY_SPACE || key == KEY_ENTER ) {
-        if ( m_KeyChords->specialName ( key ).empty() ) {
+        if ( !m_KeyChords->isSpecial ( key ) ) {
             m_Captured.clear();
             return;
         }
-        // If it's a special, fall through to capture
     } else if ( key == KEY_BACKSPACE ) {
-        if ( m_KeyChords->specialName ( key ).empty() ) {
-            unsigned int deleteKeyCode = KEY_RESERVED;
-            TimePoint maxTime {};
-            for ( const auto& [k, value] : m_Captured ) {
-                if ( m_KeyTable->isModifier ( k ) && m_KeyChords->specialName ( k ).empty() ) {
-                    continue;
-                }
-                if ( maxTime < value.time ) {
-                    deleteKeyCode = k;
-                    maxTime = value.time;
-                }
-            }
-            if ( deleteKeyCode != KEY_RESERVED ) {
-                if ( m_Captured [deleteKeyCode].count > 1 ) {
-                    --m_Captured [deleteKeyCode].count;
-                    m_Captured [deleteKeyCode].time = std::chrono::steady_clock::now();
-                } else {
-                    m_Captured.erase ( deleteKeyCode );
-                }
-                // clear only ordinary modifiers; preserve configured specials
-                bool hasRegularKey = false;
-                for ( const auto& [k, value] : m_Captured ) {
-                    ( void )value;
-                    if ( !m_KeyTable->isModifier ( k ) && m_KeyChords->specialName ( k ).empty() ) {
-                        hasRegularKey = true;
-                        break;
-                    }
-                }
-                if ( !hasRegularKey ) {
-                    for ( auto it = m_Captured.begin(); it != m_Captured.end(); ) {
-                        if ( m_KeyTable->isModifier ( it->first )
-                             && m_KeyChords->specialName ( it->first ).empty() ) {
-                            it = m_Captured.erase ( it );
-                        } else {
-                            ++it;
-                        }
-                    }
-                }
-            }
+        if ( !m_KeyChords->isSpecial ( key ) ) {
+            deleteMostRecent();
             return;
         }
-        // If it's a special, fall through to capture
     }
 
-    auto now = std::chrono::steady_clock::now();
+    const auto now = std::chrono::steady_clock::now();
     auto it = m_Captured.find ( key );
     if ( it == m_Captured.end() ) {
         m_Captured.emplace ( key, Capture { now, modifiers, 1 } );
@@ -200,6 +231,64 @@ void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
         it->second.modifiers = modifiers;
         ++it->second.count;
     }
+}
+
+void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
+{
+    const bool release = isRelease ( report, key );
+
+    // Lock order: m_OutputMutex then m_Mutex when both are needed.
+    std::unique_lock<std::mutex> outLock ( m_OutputMutex );
+    std::unique_lock<std::mutex> lock ( m_Mutex );
+
+    uint8_t mask = suppressedModifierMask();
+    bool suppress = false;
+    if ( !release ) {
+        suppress = shouldSuppress ( key );
+        if ( suppress && m_KeyTable->isModifier ( key ) ) {
+            mask |= m_KeyTable->modToHex ( key );
+        }
+    } else {
+        suppress = m_KeyTable->isModifier ( key ) && m_KeyChords->isSpecial ( key )
+                   && m_Captured.count ( key ) != 0;
+    }
+
+    KeyReport out = report;
+    out.modifiers &= static_cast<uint8_t> ( ~mask );
+
+    std::exception_ptr writeError;
+    if ( !suppress ) {
+        try {
+            m_Output->write ( out );
+        } catch ( ... ) {
+            writeError = std::current_exception();
+        }
+    }
+    if ( writeError ) {
+        // release locks before callback
+        lock.unlock();
+        outLock.unlock();
+        handleError ( writeError );
+        return;
+    }
+
+    if ( release ) {
+        addRelease ( key );
+        return;
+    }
+
+    captureKey ( key, out.modifiers );
+}
+
+void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
+{
+    LOG ( DEBUG, "KEY: {}", key );
+    if ( key == m_KeyTable->keyRelease() ) {
+        return;
+    }
+
+    std::lock_guard<std::mutex> lock ( m_Mutex );
+    captureKey ( key, modifiers );
 }
 
 void hemiola::Hemiola::emitKey ( unsigned int keyCode, uint8_t modifiers ) const
@@ -223,7 +312,6 @@ void hemiola::Hemiola::emitBackspace() const
 
 void hemiola::Hemiola::run()
 {
-    // Create a thread that runs the timer loop
     m_TimerThread = std::thread ( [&] {
         while ( !m_Stop ) {
             struct ExpiredKey
@@ -234,13 +322,16 @@ void hemiola::Hemiola::run()
                 unsigned int count;
             };
             std::vector<ExpiredKey> expired;
-            bool hasNewer = false;
+            std::exception_ptr error;
+
             {
-                // Lock the mutex to access the shared data structures
+                // Lock order: m_OutputMutex then m_Mutex when both are needed.
+                std::lock_guard<std::mutex> outLock ( m_OutputMutex );
                 std::lock_guard<std::mutex> lock ( m_Mutex );
                 if ( m_Stop ) {
                     break;
                 }
+
                 TimePoint newestExpired {};
                 bool foundExpired = false;
                 for ( const auto& [keyCode, cap] : m_Captured ) {
@@ -252,6 +343,8 @@ void hemiola::Hemiola::run()
                         }
                     }
                 }
+
+                bool hasNewer = false;
                 if ( foundExpired ) {
                     for ( const auto& [keyCode, cap] : m_Captured ) {
                         ( void )keyCode;
@@ -261,75 +354,73 @@ void hemiola::Hemiola::run()
                         }
                     }
                 }
-                if ( hasNewer ) {
-                    expired.clear();
-                } else {
+
+                if ( !expired.empty() && !hasNewer ) {
                     std::sort ( expired.begin(),
                                 expired.end(),
                                 [] ( const auto& a, const auto& b ) { return a.time < b.time; } );
+
+                    std::string base;
+                    std::string specials;
+                    unsigned int rawLength = 0;
+                    std::vector<std::pair<unsigned int, uint8_t>> rawKeys;
+                    for ( const auto& e : expired ) {
+                        const auto name = m_KeyChords->specialName ( e.keyCode );
+                        const auto keyText = m_KeyTable->charKeys ( e.keyCode );
+                        if ( name.empty() ) {
+                            base += keyText;
+                        } else {
+                            // Pressed encoding uses the first configured name for shared keys.
+                            specials += "+" + name;
+                        }
+
+                        // KeyTable encodes non-printable keys as <...>; those tokens are
+                        // load-bearing for the backspace count below.
+                        const bool printable = !keyText.empty() && keyText.front() != '<';
+                        const bool rawControl = name.empty()
+                                                && ( keyText == "<SPACE/>" || keyText == "<ENTER/>"
+                                                     || keyText == "<TAB/>" );
+                        if ( printable || rawControl ) {
+                            const unsigned int unit
+                                = printable ? static_cast<unsigned int> ( keyText.size() ) : 1u;
+                            rawLength += unit * e.count;
+                            for ( unsigned int i = 0; i < e.count; ++i ) {
+                                rawKeys.emplace_back ( e.keyCode, e.modifiers );
+                            }
+                        }
+                    }
+
                     for ( const auto& e : expired ) {
                         m_Captured.erase ( e.keyCode );
                     }
+
+                    const std::string chord = base + specials;
+                    const std::string word = m_KeyChords->getWord ( chord );
+                    try {
+                        for ( unsigned int i = 0; i < rawLength; ++i ) {
+                            emitBackspace();
+                        }
+
+                        if ( word == chord ) {
+                            for ( const auto& [keyCode, mods] : rawKeys ) {
+                                emitKey ( keyCode, mods );
+                            }
+                        } else {
+                            for ( const auto& charKey : word ) {
+                                emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ),
+                                          0 );
+                            }
+                        }
+                    } catch ( ... ) {
+                        error = std::current_exception();
+                    }
                 }
             }
 
-            if ( !expired.empty() ) {
-                std::string base;
-                std::string specials;
-                unsigned int rawLength = 0;
-                std::vector<std::pair<unsigned int, uint8_t>> rawKeys;
-                for ( const auto& e : expired ) {
-                    const auto name = m_KeyChords->specialName ( e.keyCode );
-                    const auto keyText = m_KeyTable->charKeys ( e.keyCode );
-                    if ( name.empty() ) {
-                        base += keyText;
-                    } else if ( name != "special" ) {
-                        specials += "+" + name;
-                    }
-                    // ambiguous shared special: configured special, but no stable token; omit from
-                    // chord text
-
-                    if ( !keyText.empty() && keyText.front() != '<' ) {
-                        rawLength += static_cast<unsigned int> ( keyText.size() ) * e.count;
-                        for ( unsigned int i = 0; i < e.count; ++i ) {
-                            rawKeys.emplace_back ( e.keyCode, e.modifiers );
-                        }
-                    } else if ( name.empty()
-                                && ( keyText == "<SPACE/>" || keyText == "<ENTER/>"
-                                     || keyText == "<TAB/>" ) ) {
-                        rawLength += e.count;
-                        for ( unsigned int i = 0; i < e.count; ++i ) {
-                            rawKeys.emplace_back ( e.keyCode, e.modifiers );
-                        }
-                    }
-                }
-                const std::string chord = base + specials;
-                const std::string word = m_KeyChords->getWord ( chord );
-
-                std::lock_guard<std::mutex> outLock ( m_OutputMutex );
-                try {
-                    // remove the raw chord that was already sent to the output
-                    for ( unsigned int i = 0; i < rawLength; ++i ) {
-                        emitBackspace();
-                    }
-
-                    if ( word == chord ) {
-                        // unmatched: replay the pressed characters instead of the +name chord
-                        for ( const auto& [keyCode, mods] : rawKeys ) {
-                            emitKey ( keyCode, mods );
-                        }
-                    } else {
-                        // loop over word and send it to output
-                        for ( const auto& charKey : word ) {
-                            emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ), 0 );
-                        }
-                    }
-                } catch ( ... ) {
-                    handleError ( std::current_exception() );
-                }
+            if ( error ) {
+                handleError ( error );
             }
 
-            // Sleep for a short time before checking the timestamps again
             std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
         }
     } );
@@ -338,48 +429,5 @@ void hemiola::Hemiola::run()
 void hemiola::Hemiola::deleteKey()
 {
     std::lock_guard<std::mutex> lock ( m_Mutex );
-    // we should delete the most recent key that is not an ordinary modifier
-    unsigned int deleteKeyCode = KEY_RESERVED;
-    TimePoint maxTime {};
-    for ( const auto& [key, value] : m_Captured ) {
-        // skip ordinary modifiers, but keep configured specials in the chord
-        if ( m_KeyTable->isModifier ( key ) && m_KeyChords->specialName ( key ).empty() ) {
-            continue;
-        }
-        if ( maxTime < value.time ) {
-            deleteKeyCode = key;
-            maxTime = value.time;
-        }
-    }
-
-    if ( deleteKeyCode == KEY_RESERVED ) {
-        return;
-    }
-
-    if ( m_Captured [deleteKeyCode].count > 1 ) {
-        --m_Captured [deleteKeyCode].count;
-        m_Captured [deleteKeyCode].time = std::chrono::steady_clock::now();
-    } else {
-        m_Captured.erase ( deleteKeyCode );
-    }
-
-    // clear only ordinary modifiers; preserve configured specials
-    bool hasRegularKey = false;
-    for ( const auto& [key, value] : m_Captured ) {
-        ( void )value;
-        if ( !m_KeyTable->isModifier ( key ) && m_KeyChords->specialName ( key ).empty() ) {
-            hasRegularKey = true;
-            break;
-        }
-    }
-    if ( !hasRegularKey ) {
-        for ( auto it = m_Captured.begin(); it != m_Captured.end(); ) {
-            if ( m_KeyTable->isModifier ( it->first )
-                 && m_KeyChords->specialName ( it->first ).empty() ) {
-                it = m_Captured.erase ( it );
-            } else {
-                ++it;
-            }
-        }
-    }
+    deleteMostRecent();
 }

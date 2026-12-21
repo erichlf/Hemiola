@@ -93,15 +93,15 @@ try {
     auto output = std::make_shared<USBHID>();
     output->open();
 
+    // Keep callback-captured state alive until hemiola is destroyed.
+    std::exception_ptr e;
+    std::atomic<bool> captureDone { false };
+    std::mutex errMutex;
     Hemiola hemiola ( keys, chords, output );
 
     KeyboardEvents eventHandler ( keys, input );
 
-    // the exception that will be thrown by keys
-    std::exception_ptr e;
-    std::atomic<bool> captureDone { false };
-    std::mutex errMutex;
-    auto onError = [&] ( std::exception_ptr exc ) {
+    auto onError = [&e, &errMutex, &captureDone] ( std::exception_ptr exc ) {
         {
             std::lock_guard<std::mutex> l ( errMutex );
             if ( !e ) {

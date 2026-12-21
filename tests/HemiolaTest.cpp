@@ -31,11 +31,15 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
 #include <vector>
+
+// 300ms threshold in Hemiola plus margin for the timer thread to wake and emit.
+static constexpr auto kExpiryWait = std::chrono::milliseconds ( 450 );
 
 class TestOutputHID : public hemiola::OutputHID
 {
@@ -63,11 +67,39 @@ private:
     mutable std::vector<hemiola::KeyReport> m_Reports;
 };
 
+struct HemiolaHarness
+{
+    TempConfig config;
+    std::shared_ptr<hemiola::KeyTable> keyTable = std::make_shared<hemiola::KeyTable>();
+    std::shared_ptr<hemiola::KeyChords> chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    std::shared_ptr<TestOutputHID> output = std::make_shared<TestOutputHID>();
+    std::shared_ptr<hemiola::Hemiola> hemiola;
+
+    explicit HemiolaHarness ( const std::string& yaml )
+        : config ( yaml )
+    {
+        chords->buildMap();
+        hemiola = std::make_shared<hemiola::Hemiola> ( keyTable, chords, output );
+    }
+};
+
+static std::vector<uint8_t> pressedKeys ( const TestOutputHID& output )
+{
+    std::vector<uint8_t> keys;
+    for ( const auto& report : output.reports() ) {
+        if ( report.keys [0] != 0 ) {
+            keys.push_back ( report.keys [0] );
+        }
+    }
+    return keys;
+}
+
 class HemiolaTest : public ::testing::Test
 {
 protected:
     void SetUp() override
     {
+        // No config here: tests needing specials use HemiolaHarness, which builds the map.
         m_KeyTable = std::make_shared<hemiola::KeyTable>();
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
         m_Output = std::make_shared<TestOutputHID>();
@@ -151,7 +183,7 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
     EXPECT_EQ ( this->captured().size(), 2u );
     EXPECT_EQ ( this->captured().count ( KEY_A ), 1u );
 
-    // A was pressed again in this group (repeat count), so one more backspace removes it.
+    // One more backspace removes the remaining regular key and clears ordinary modifiers.
     this->addKey ( KEY_BACKSPACE );
     EXPECT_TRUE ( this->captured().empty() );
 
@@ -169,145 +201,110 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
 
 TEST_F ( HemiolaTest, configuredControlKeySpecialsAreCaptured )
 {
-    TempConfig config {
+    HemiolaHarness h {
         "dup: \"<SPACE/>\"\nplural: \"<ENTER/>\"\n"
         "past: \"<BACKSPACE/>\"\nchords:\n  a: a\n"
     };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
 
-    hemiola.addKey ( KEY_SPACE );
-    hemiola.addKey ( KEY_ENTER );
-    hemiola.addKey ( KEY_BACKSPACE );
+    h.hemiola->addKey ( KEY_SPACE );
+    h.hemiola->addKey ( KEY_ENTER );
+    h.hemiola->addKey ( KEY_BACKSPACE );
 
-    EXPECT_EQ ( hemiola.captured().size(), 3u );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_SPACE ), 1u );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_ENTER ), 1u );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_BACKSPACE ), 1u );
+    EXPECT_EQ ( h.hemiola->captured().size(), 3u );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_SPACE ), 1u );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_ENTER ), 1u );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_BACKSPACE ), 1u );
 }
 
 TEST_F ( HemiolaTest, handleEventForwardsPrintableConfiguredSpecialOutput )
 {
-    TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
 
     hemiola::KeyReport press {};
-    press.setKey ( keyTable->scanToHex ( KEY_B ) );
-    hemiola.handleEvent ( press, KEY_B );
+    press.setKey ( h.keyTable->scanToHex ( KEY_B ) );
+    h.hemiola->handleEvent ( press, KEY_B );
 
     hemiola::KeyReport comma {};
-    comma.setKey ( keyTable->scanToHex ( KEY_COMMA ) );
-    hemiola.handleEvent ( comma, KEY_COMMA );
+    comma.setKey ( h.keyTable->scanToHex ( KEY_COMMA ) );
+    h.hemiola->handleEvent ( comma, KEY_COMMA );
 
-    ASSERT_EQ ( output->reports().size(), 2u );
-    EXPECT_EQ ( output->reports() [0].keys [0], keyTable->scanToHex ( KEY_B ) );
-    EXPECT_EQ ( output->reports() [1].keys [0], keyTable->scanToHex ( KEY_COMMA ) );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_COMMA ), 1u );
+    ASSERT_EQ ( h.output->reports().size(), 2u );
+    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_B ) );
+    EXPECT_EQ ( h.output->reports() [1].keys [0], h.keyTable->scanToHex ( KEY_COMMA ) );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_COMMA ), 1u );
 }
 
 TEST_F ( HemiolaTest, handleEventSuppressesConfiguredModifierSpecialOutput )
 {
-    TempConfig config { "past: RALT\nchords:\n  bg+past: began\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: RALT\nchords:\n  bg+past: began\n" };
 
     hemiola::KeyReport mod {};
-    mod.setModifier ( keyTable->modToHex ( KEY_RIGHTALT ) );
-    hemiola.handleEvent ( mod, KEY_RIGHTALT );
+    mod.setModifier ( h.keyTable->modToHex ( KEY_RIGHTALT ) );
+    h.hemiola->handleEvent ( mod, KEY_RIGHTALT );
 
-    EXPECT_TRUE ( output->reports().empty() );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_RIGHTALT ), 1u );
+    EXPECT_TRUE ( h.output->reports().empty() );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_RIGHTALT ), 1u );
 }
 
 TEST_F ( HemiolaTest, handleEventSuppressesConfiguredControlKeySpecialOutput )
 {
-    TempConfig config { "past: \"<ENTER/>\"\nchords:\n  a+past: A\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \"<ENTER/>\"\nchords:\n  a+past: A\n" };
 
     hemiola::KeyReport enter {};
-    enter.setKey ( keyTable->scanToHex ( KEY_ENTER ) );
-    hemiola.handleEvent ( enter, KEY_ENTER );
+    enter.setKey ( h.keyTable->scanToHex ( KEY_ENTER ) );
+    h.hemiola->handleEvent ( enter, KEY_ENTER );
 
-    EXPECT_TRUE ( output->reports().empty() );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_ENTER ), 1u );
+    EXPECT_TRUE ( h.output->reports().empty() );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_ENTER ), 1u );
 }
 
 TEST_F ( HemiolaTest, backspaceRemovesCapturedSpecialModifier )
 {
-    TempConfig config { "past: RSHIFT\nchords:\n  bg+past: began\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: RSHIFT\nchords:\n  bg+past: began\n" };
 
-    hemiola.addKey ( KEY_A );
-    hemiola.addKey ( KEY_RIGHTSHIFT );
-    ASSERT_EQ ( hemiola.captured().size(), 2u );
+    h.hemiola->addKey ( KEY_A );
+    h.hemiola->addKey ( KEY_RIGHTSHIFT );
+    ASSERT_EQ ( h.hemiola->captured().size(), 2u );
 
-    hemiola.addKey ( KEY_BACKSPACE );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_RIGHTSHIFT ), 0u );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_A ), 1u );
+    h.hemiola->addKey ( KEY_BACKSPACE );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_RIGHTSHIFT ), 0u );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_A ), 1u );
 
-    hemiola.addKey ( KEY_BACKSPACE );
-    EXPECT_TRUE ( hemiola.captured().empty() );
+    h.hemiola->addKey ( KEY_BACKSPACE );
+    EXPECT_TRUE ( h.hemiola->captured().empty() );
 }
 
 TEST_F ( HemiolaTest, backspaceCleanupPreservesOnlySpecials )
 {
-    TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
 
-    hemiola.addKey ( KEY_COMMA );
-    hemiola.addKey ( KEY_A );
-    ASSERT_EQ ( hemiola.captured().size(), 2u );
+    h.hemiola->addKey ( KEY_COMMA );
+    h.hemiola->addKey ( KEY_A );
+    ASSERT_EQ ( h.hemiola->captured().size(), 2u );
 
     // remove regular key; special should remain (cleanup must preserve configured specials)
-    hemiola.addKey ( KEY_BACKSPACE );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_A ), 0u );
-    EXPECT_EQ ( hemiola.captured().count ( KEY_COMMA ), 1u );
+    h.hemiola->addKey ( KEY_BACKSPACE );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_A ), 0u );
+    EXPECT_EQ ( h.hemiola->captured().count ( KEY_COMMA ), 1u );
 
     // removing the special leaves nothing
-    hemiola.addKey ( KEY_BACKSPACE );
-    EXPECT_TRUE ( hemiola.captured().empty() );
+    h.hemiola->addKey ( KEY_BACKSPACE );
+    EXPECT_TRUE ( h.hemiola->captured().empty() );
 }
 
 TEST_F ( HemiolaTest, runReplacesRawChordWithWord )
 {
-    TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
 
-    hemiola.addKey ( KEY_B );
-    hemiola.addKey ( KEY_G );
-    hemiola.addKey ( KEY_COMMA );
-    hemiola.run();
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 450 ) );
-    hemiola.stop();
+    h.hemiola->addKey ( KEY_B );
+    h.hemiola->addKey ( KEY_G );
+    h.hemiola->addKey ( KEY_COMMA );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
 
     std::vector<uint8_t> keys;
-    for ( const auto& report : output->reports() ) {
+    for ( const auto& report : h.output->reports() ) {
         if ( report.keys [0] != 0 ) {
             keys.push_back ( report.keys [0] );
         }
@@ -315,95 +312,80 @@ TEST_F ( HemiolaTest, runReplacesRawChordWithWord )
         EXPECT_EQ ( report.modifiers, 0 );
     }
     const std::vector<uint8_t> expected {
-        keyTable->scanToHex ( KEY_BACKSPACE ), keyTable->scanToHex ( KEY_BACKSPACE ),
-        keyTable->scanToHex ( KEY_BACKSPACE ), keyTable->scanToHex ( KEY_B ),
-        keyTable->scanToHex ( KEY_E ),         keyTable->scanToHex ( KEY_G ),
-        keyTable->scanToHex ( KEY_A ),         keyTable->scanToHex ( KEY_N ),
+        h.keyTable->scanToHex ( KEY_BACKSPACE ), h.keyTable->scanToHex ( KEY_BACKSPACE ),
+        h.keyTable->scanToHex ( KEY_BACKSPACE ), h.keyTable->scanToHex ( KEY_B ),
+        h.keyTable->scanToHex ( KEY_E ),         h.keyTable->scanToHex ( KEY_G ),
+        h.keyTable->scanToHex ( KEY_A ),         h.keyTable->scanToHex ( KEY_N ),
     };
     EXPECT_EQ ( keys, expected );
 }
 
 TEST_F ( HemiolaTest, runEmitsSpecialCharacterForUnmatchedChord )
 {
-    TempConfig config { "past: \",\"\nchords:\n  x: x\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
 
-    hemiola.addKey ( KEY_ESC );
-    hemiola.addKey ( KEY_COMMA );
-    hemiola.run();
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 450 ) );
-    hemiola.stop();
+    h.hemiola->addKey ( KEY_ESC );
+    h.hemiola->addKey ( KEY_COMMA );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
 
     std::vector<uint8_t> keys;
-    for ( const auto& report : output->reports() ) {
+    for ( const auto& report : h.output->reports() ) {
         if ( report.keys [0] != 0 ) {
             keys.push_back ( report.keys [0] );
         }
         EXPECT_EQ ( report.modifiers, 0 );
     }
     const std::vector<uint8_t> expected {
-        keyTable->scanToHex ( KEY_BACKSPACE ),
-        keyTable->scanToHex ( KEY_COMMA ),
+        h.keyTable->scanToHex ( KEY_BACKSPACE ),
+        h.keyTable->scanToHex ( KEY_COMMA ),
     };
     EXPECT_EQ ( keys, expected );
 }
 
 TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
 {
-    TempConfig config { "past: \",\"\nchords:\n  x: x\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
 
-    hemiola.addKey ( KEY_B );
-    hemiola.addKey ( KEY_B );
-    hemiola.run();
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 450 ) );
-    hemiola.stop();
+    h.hemiola->addKey ( KEY_B );
+    h.hemiola->addKey ( KEY_B );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
 
     std::vector<uint8_t> keys;
-    for ( const auto& report : output->reports() ) {
+    for ( const auto& report : h.output->reports() ) {
         if ( report.keys [0] != 0 ) {
             keys.push_back ( report.keys [0] );
         }
     }
     const std::vector<uint8_t> expected {
-        keyTable->scanToHex ( KEY_BACKSPACE ),
-        keyTable->scanToHex ( KEY_BACKSPACE ),
-        keyTable->scanToHex ( KEY_B ),
-        keyTable->scanToHex ( KEY_B ),
+        h.keyTable->scanToHex ( KEY_BACKSPACE ),
+        h.keyTable->scanToHex ( KEY_BACKSPACE ),
+        h.keyTable->scanToHex ( KEY_B ),
+        h.keyTable->scanToHex ( KEY_B ),
     };
     EXPECT_EQ ( keys, expected );
 }
 
 TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
 {
-    TempConfig config { "past: \",\"\nchords:\n  x: x\n" };
-    auto keyTable = std::make_shared<hemiola::KeyTable>();
-    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    keyChords->buildMap();
-    auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+    HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
 
-    const uint8_t shift = keyTable->modToHex ( KEY_LEFTSHIFT );
-    hemiola.addKey ( KEY_B, shift );
-    hemiola.run();
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 450 ) );
-    hemiola.stop();
+    const uint8_t shift = h.keyTable->modToHex ( KEY_LEFTSHIFT );
+    h.hemiola->addKey ( KEY_B, shift );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
 
-    ASSERT_GE ( output->reports().size(), 4u );
+    ASSERT_GE ( h.output->reports().size(), 4u );
     // backspace press+release, then replay press+release
-    EXPECT_EQ ( output->reports() [0].keys [0], keyTable->scanToHex ( KEY_BACKSPACE ) );
-    EXPECT_EQ ( output->reports() [0].modifiers, 0 );
-    EXPECT_EQ ( output->reports() [2].keys [0], keyTable->scanToHex ( KEY_B ) );
-    EXPECT_EQ ( output->reports() [2].modifiers, shift );
-    EXPECT_EQ ( output->reports() [3].modifiers, 0 );
+    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_BACKSPACE ) );
+    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
+    EXPECT_EQ ( h.output->reports() [2].keys [0], h.keyTable->scanToHex ( KEY_B ) );
+    EXPECT_EQ ( h.output->reports() [2].modifiers, shift );
+    EXPECT_EQ ( h.output->reports() [3].modifiers, 0 );
 }
 
 TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
@@ -425,16 +407,23 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     auto output = std::make_shared<ThrowingOutput>();
     hemiola::Hemiola hemiola ( keyTable, keyChords, output );
 
-    std::atomic<bool> errored { false };
-    hemiola.setOnError ( [&] ( std::exception_ptr ) { errored = true; } );
+    auto calls = std::make_shared<std::atomic<int>> ( 0 );
+    std::weak_ptr<std::atomic<int>> weak = calls;
+    {
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+        hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
 
-    hemiola.addKey ( KEY_B );
-    hemiola.addKey ( KEY_G );
-    hemiola.run();
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 450 ) );
-    hemiola.stop();
+        hemiola.addKey ( KEY_B );
+        hemiola.addKey ( KEY_G );
+        hemiola.run();
+        std::this_thread::sleep_for ( kExpiryWait );
+        hemiola.stop();
 
-    EXPECT_TRUE ( errored.load() );
+        EXPECT_EQ ( calls->load(), 1 );
+    }
+
+    calls.reset();
+    EXPECT_TRUE ( weak.expired() );  // callback state released with Hemiola
 }
 
 TEST_F ( HemiolaTest, stopStopsTimer )
@@ -455,6 +444,65 @@ TEST_F ( HemiolaTest, runStopsOnDestruction )
     this->destroy();
     const auto elapsed = std::chrono::steady_clock::now() - start;
     EXPECT_LT ( elapsed, std::chrono::seconds ( 1 ) );
+}
+
+TEST_F ( HemiolaTest, pressReleasePairIsCapturedOnce )
+{
+    HemiolaHarness h ( "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" );
+
+    hemiola::KeyReport press {};
+    press.setKey ( h.keyTable->scanToHex ( KEY_B ) );
+    h.hemiola->handleEvent ( press, KEY_B );
+
+    hemiola::KeyReport release {};
+    h.hemiola->handleEvent ( release, KEY_B );
+
+    ASSERT_EQ ( h.hemiola->captured().size(), 1u );
+    EXPECT_EQ ( h.hemiola->captured().at ( KEY_B ).count, 1u );
+
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
+
+    const auto keys = pressedKeys ( *h.output );
+    const std::vector<uint8_t> expected { h.keyTable->scanToHex ( KEY_B ),
+                                          h.keyTable->scanToHex ( KEY_BACKSPACE ),
+                                          h.keyTable->scanToHex ( KEY_B ) };
+    EXPECT_EQ ( keys, expected );
+}
+
+TEST_F ( HemiolaTest, suppressedModifierSpecialIsStrippedFromForwardedReports )
+{
+    HemiolaHarness h { "past: RALT\nchords:\n  bg+past: began\n" };
+
+    hemiola::KeyReport mod {};
+    mod.setModifier ( h.keyTable->modToHex ( KEY_RIGHTALT ) );
+    h.hemiola->handleEvent ( mod, KEY_RIGHTALT );
+
+    hemiola::KeyReport key {};
+    key.setModifier ( h.keyTable->modToHex ( KEY_RIGHTALT ) );
+    key.setKey ( h.keyTable->scanToHex ( KEY_A ) );
+    h.hemiola->handleEvent ( key, KEY_A );
+
+    ASSERT_EQ ( h.output->reports().size(), 1u );
+    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_A ) );
+    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
+}
+
+TEST_F ( HemiolaTest, expiredBatchDefersWhileNewerPendingKeyTrails )
+{
+    HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
+
+    h.hemiola->addKey ( KEY_B );
+    std::this_thread::sleep_for ( std::chrono::milliseconds ( 350 ) );
+    h.hemiola->addKey ( KEY_G );  // newer pending key, not expired yet
+
+    h.hemiola->run();
+    std::this_thread::sleep_for ( std::chrono::milliseconds ( 100 ) );
+    h.hemiola->stop();
+
+    // No rewrite yet: B is expired but G is a newer pending key.
+    EXPECT_TRUE ( h.output->reports().empty() );
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to

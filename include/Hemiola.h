@@ -28,7 +28,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -69,18 +68,26 @@ namespace hemiola
          */
         void handleEvent ( const KeyReport& report, unsigned int key );
 
+        /*!
+         * @brief Set callback for output/timer errors.
+         * @note Invoked from the input or timer thread. The callback and everything it
+         *       references must outlive this Hemiola; exceptions from it are swallowed.
+         */
         void setOnError ( std::function<void ( std::exception_ptr )> onError );
 
+        /*!
+         * @brief State of one captured key code.
+         */
         struct Capture
         {
-            TimePoint time;
-            uint8_t modifiers = 0;
-            unsigned int count = 1;
+            TimePoint time;      //!< time of the most recent press
+            uint8_t modifiers;   //!< modifier bits forwarded with that press
+            unsigned int count;  //!< number of presses still pending
         };
 
         /*!
-         * @brief return a set of the currently captured keys
-         * @return set of captured keys
+         * @brief Return currently captured keys and their capture state.
+         * @note Intended for tests; callers must not race the input/timer threads.
          */
         const std::unordered_map<unsigned int, Capture>& captured() const { return m_Captured; };
 
@@ -97,15 +104,54 @@ namespace hemiola
 
     private:
         /*!
-         * @brief remove the most recent key in m_Captured, including any surrounding modifiers
-         * @post the most recent key and any surrounding modifiers are removed from m_Captured
-         *       unless they are configured specials
+         * @brief Remove the most recent key in m_Captured, including any surrounding modifiers
+         * @post most recent key and ordinary modifiers are removed; configured specials stay
          */
         void deleteKey();
 
+        /*!
+         * @brief True when report/key describes a key release rather than a press
+         */
+        bool isRelease ( const KeyReport& report, unsigned int key ) const;
+
+        /*!
+         * @brief True when a configured special must not be forwarded to the host
+         */
         bool shouldSuppress ( unsigned int key ) const;
+
+        /*!
+         * @brief Modifier bits currently held by captured specials
+         */
+        uint8_t suppressedModifierMask() const;
+
+        /*!
+         * @brief Apply a release to modifier tracking without capturing it as a press
+         */
+        void addRelease ( unsigned int key );
+
+        /*!
+         * @brief Backspace helper; caller must hold m_Mutex
+         */
+        void deleteMostRecent();
+
+        /*!
+         * @brief Capture a press; caller must hold m_Mutex
+         */
+        void captureKey ( unsigned int key, uint8_t modifiers );
+
+        /*!
+         * @brief Write a press and its zero-modifier release to the output
+         */
         void emitKey ( unsigned int keyCode, uint8_t modifiers = 0 ) const;
+
+        /*!
+         * @brief Write a synthetic backspace
+         */
         void emitBackspace() const;
+
+        /*!
+         * @brief Invoke the error callback with exceptions swallowed
+         */
         void handleError ( std::exception_ptr exc ) const;
 
         /*!
@@ -144,7 +190,8 @@ namespace hemiola
 
         // Mutex to protect access to the shared data structures
         std::mutex m_Mutex;
-        // Serializes output writes with timer rewrites
+        // Lock order is m_OutputMutex then m_Mutex wherever both are held.
+        // Mutable so the const emitKey helpers can serialize output writes.
         mutable std::mutex m_OutputMutex;
 
         std::function<void ( std::exception_ptr )> m_OnError;
