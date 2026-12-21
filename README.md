@@ -149,7 +149,9 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
     UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --test-dir build-asan-clang --output-on-failure'
 ```
 
-Valgrind (`SYS_PTRACE` is needed by Valgrind):
+Valgrind (`SYS_PTRACE` is needed by Valgrind; the lowered `nofile` limit is
+needed because Valgrind aborts under a very high container open-file limit
+inherited from the host):
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/home/hemiola \
