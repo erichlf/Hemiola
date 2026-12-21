@@ -17,8 +17,8 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "Hemiola.h"
 #include "FakeInputHID.h"
+#include "Hemiola.h"
 #include "KeyChords.h"
 #include "KeyReport.h"
 #include "KeyTable.h"
