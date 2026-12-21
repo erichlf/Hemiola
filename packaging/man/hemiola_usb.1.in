@@ -1,4 +1,4 @@
-.TH HEMIOLA_USB 1 "20 December 2026" "hemiola 0.0.1" "User Commands"
+.TH HEMIOLA_USB 1 "20 December 2026" "hemiola @PROJECT_VERSION@" "User Commands"
 .SH NAME
 hemiola_usb \- configure the hemiola USB HID gadget
 .SH SYNOPSIS

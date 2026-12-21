@@ -2,6 +2,8 @@
 # Exercise the Debian maintainer scripts as root in a disposable container.
 # Covers boot config edits, backups, idempotence, systemd skipping/ordering,
 # failed-start warning and exit status, and service teardown on remove/purge.
+# prerm stops services on remove and upgrade and disables them on remove;
+# postrm only reloads systemd units on remove and purge.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -79,6 +81,10 @@ if [ "$1" = start ] && [ "${FAIL_START:-0}" = 1 ]; then
 fi
 if [ "$1" = stop ] && [ "${FAIL_STOP:-0}" = 1 ]; then
     echo "fake systemctl: stop failed" >&2
+    exit 1
+fi
+if [ "$1" = disable ] && [ "${FAIL_DISABLE:-0}" = 1 ]; then
+    echo "fake systemctl: disable failed" >&2
     exit 1
 fi
 exit 0
@@ -269,20 +275,28 @@ pass
 assert_contains "$tmp/out" 'systemctl status' "start failure warns about systemctl status"
 assert_contains "$tmp/out" 'journalctl -t hemiola' "start failure warns about journalctl"
 
-# 7. prerm stops services on remove and upgrade, tolerating stop failures,
-# and skips when systemd is not running. postinst starts them again after
-# upgrade configure.
+# 7. prerm stops services on remove and upgrade, disables them on remove while
+# the units still exist, tolerates stop and disable failures, and skips when
+# systemd is not running. postinst starts them again after upgrade configure.
 reset_log
-if ! FAIL_STOP=1 "$prerm" remove > "$tmp/out" 2>&1; then
-    fail "prerm failed when stop failed"
+if ! FAIL_STOP=1 FAIL_DISABLE=1 "$prerm" remove > "$tmp/out" 2>&1; then
+    fail "prerm failed when stop or disable failed"
 fi
 pass
 assert_contains "$log" 'systemctl stop hemiola.service' "prerm stops hemiola.service"
 assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm stops hemiola-gadget.service"
+assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "prerm remove disables services"
+last_stop_line="$(grep -nF 'systemctl stop ' "$log" | tail -1 | cut -d: -f1)"
+disable_line="$(grep -nF 'systemctl disable' "$log" | head -1 | cut -d: -f1)"
+if [ "$last_stop_line" -ge "$disable_line" ]; then
+    fail "prerm must stop services before disabling them"
+fi
+pass
 reset_log
 "$prerm" upgrade 0.0.0
 assert_contains "$log" 'systemctl stop hemiola.service' "prerm upgrade stops hemiola.service"
 assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm upgrade stops hemiola-gadget.service"
+assert_not_contains "$log" 'systemctl disable' "prerm upgrade does not disable services"
 reset_log
 "$postinst" configure
 assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service' "postinst configure starts services after upgrade"
@@ -294,7 +308,7 @@ reset_log
 "$prerm" upgrade 0.0.0
 assert_line_count "$log" 0 "prerm upgrade skips systemd when not running"
 
-# 8. postrm disables both services and reloads systemd on remove and purge,
+# 8. postrm reloads systemd on remove and purge without disabling services,
 # skips when systemd is not running, and leaves user, boot config, modules.
 if ! getent passwd hemiola >/dev/null 2>&1; then
     groupadd -r hemiola 2>/dev/null || true
@@ -307,12 +321,12 @@ getent group hemiola >/dev/null || fail "hemiola group fixture missing"
 reset_log
 mkdir -p /run/systemd/system
 "$postrm" remove
-assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "postrm remove disables services"
 assert_contains "$log" 'systemctl daemon-reload' "postrm remove reloads systemd"
+assert_not_contains "$log" 'systemctl disable' "postrm remove does not disable services"
 reset_log
 "$postrm" purge
-assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "postrm purge disables services"
 assert_contains "$log" 'systemctl daemon-reload' "postrm purge reloads systemd"
+assert_not_contains "$log" 'systemctl disable' "postrm purge does not disable services"
 reset_log
 rm -rf /run/systemd/system
 "$postrm" remove

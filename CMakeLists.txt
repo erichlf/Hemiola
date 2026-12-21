@@ -178,7 +178,10 @@ install(FILES udev/99-hemiola.rules DESTINATION "lib/udev/rules.d")
 install(FILES packaging/debian/copyright
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/doc/hemiola")
 
-# Compress the changelog and man pages at install time so they follow --prefix.
+# Generate man pages from PROJECT_VERSION and compress them with the changelog
+# at install time so they follow --prefix.
+configure_file(packaging/man/hemiola.1.in "${CMAKE_CURRENT_BINARY_DIR}/man/hemiola.1" @ONLY)
+configure_file(packaging/man/hemiola_usb.1.in "${CMAKE_CURRENT_BINARY_DIR}/man/hemiola_usb.1" @ONLY)
 install(CODE "
     set(doc_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATAROOTDIR}/doc/hemiola\")
     set(man_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_MANDIR}\")
@@ -186,8 +189,8 @@ install(CODE "
     file(MAKE_DIRECTORY \"\${doc_dir}\" \"\${man_dir}\")
     foreach(pair
             \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/changelog|\${doc_dir}/changelog.Debian.gz\"
-            \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/man/hemiola.1|\${man_dir}/hemiola.1.gz\"
-            \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/man/hemiola_usb.1|\${man_dir}/hemiola_usb.1.gz\")
+            \"${CMAKE_CURRENT_BINARY_DIR}/man/hemiola.1|\${man_dir}/hemiola.1.gz\"
+            \"${CMAKE_CURRENT_BINARY_DIR}/man/hemiola_usb.1|\${man_dir}/hemiola_usb.1.gz\")
         string(REPLACE \"|\" \";\" parts \"\${pair}\")
         list(GET parts 0 input)
         list(GET parts 1 output)

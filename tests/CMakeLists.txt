@@ -65,3 +65,7 @@ add_test(NAME InstallLayoutTest
         -DUSR_INCLUDEDIR=${HEMIOLA_USR_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/InstallLayoutTest.cmake)
 set_tests_properties(InstallLayoutTest PROPERTIES LABELS install)
+
+add_test(NAME ArmhfToolchainSysrootTest
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/armhf-toolchain-sysroot.cmake)
+set_tests_properties(ArmhfToolchainSysrootTest PROPERTIES LABELS install)

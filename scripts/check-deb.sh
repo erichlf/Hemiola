@@ -181,6 +181,14 @@ done
 [ "$(readlink "$lib_dir/libhemiolalib.so")" = "libhemiolalib.so.0" ] ||
     fail "libhemiolalib.so does not point to libhemiolalib.so.0"
 
+for man_page in hemiola.1 hemiola_usb.1; do
+    man_path="$root_dir/usr/share/man/man1/${man_page}.gz"
+    [ -f "$man_path" ] || fail "missing extracted /usr/share/man/man1/${man_page}.gz"
+    if ! gzip -dc "$man_path" | grep -qF "\"hemiola ${project_version}\""; then
+        fail "${man_page} does not name hemiola ${project_version}"
+    fi
+done
+
 soname="$(readelf -d "$lib_path" | sed -n 's/.*(SONAME).*Library soname: \[\(.*\)\]/\1/p')"
 [ "$soname" = "libhemiolalib.so.0" ] || fail "SONAME is not libhemiolalib.so.0: $soname"
 

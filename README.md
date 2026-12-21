@@ -97,6 +97,8 @@ versioned shared library under `/usr/lib/<triplet>/hemiola`, public headers to
 start `hemiola-gadget.service` and `hemiola.service`.
 On upgrade, the package stops both services before replacing files and starts
 them again during configure so the new binaries run.
+On remove, the package stops and disables both services while the unit files
+still exist.
 On a host without a running systemd the package still configures and skips the
 systemd calls.
 
@@ -205,9 +207,12 @@ cmake --build build-armhf
 ```
 
 The toolchain compiles with
-`-marm -march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard`. The
-sysroot is expected under `$HOME/opt/raspbian-bullseye-armhf`; pass
-`-DHEMIOLA_ARMHF_SYSROOT=...` to use another location.
+`-marm -march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard`. Both the
+provisioning script and the CMake toolchain use `HEMIOLA_ARMHF_SYSROOT`,
+defaulting to `$HOME/opt/raspbian-bullseye-armhf`. To use another location,
+set `HEMIOLA_ARMHF_SYSROOT` in the environment before both commands. The CMake
+toolchain also accepts `-DHEMIOLA_ARMHF_SYSROOT=...` as an override; when using
+it, set the same path in the environment for provisioning.
 `build-armhf/hemiola` and `build-armhf/libhemiolalib.so.0.0.1` (with
 `libhemiolalib.so.0` and `libhemiolalib.so` symlinks) are dynamically linked
 ARMv6 hard-float binaries built with Debian Bullseye GCC 10, and run on 32-bit

@@ -3,7 +3,11 @@ set(CMAKE_SYSTEM_PROCESSOR arm)
 
 # Debian's armhf cross compiler targets ARMv7; the original Pi Zero needs an
 # ARMv6 sysroot from Raspbian Bullseye.
-set(HEMIOLA_ARMHF_SYSROOT "$ENV{HOME}/opt/raspbian-bullseye-armhf" CACHE PATH "Raspbian Bullseye ARMv6 sysroot")
+if(DEFINED ENV{HEMIOLA_ARMHF_SYSROOT} AND NOT "$ENV{HEMIOLA_ARMHF_SYSROOT}" STREQUAL "")
+    set(HEMIOLA_ARMHF_SYSROOT "$ENV{HEMIOLA_ARMHF_SYSROOT}" CACHE PATH "Raspbian Bullseye ARMv6 sysroot")
+else()
+    set(HEMIOLA_ARMHF_SYSROOT "$ENV{HOME}/opt/raspbian-bullseye-armhf" CACHE PATH "Raspbian Bullseye ARMv6 sysroot")
+endif()
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES HEMIOLA_ARMHF_SYSROOT)
 
 set(CMAKE_C_COMPILER arm-linux-gnueabihf-gcc)
