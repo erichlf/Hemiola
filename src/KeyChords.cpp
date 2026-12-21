@@ -105,6 +105,24 @@ void hemiola::KeyChords::buildMap()
     }
 }
 
+static constexpr unsigned int SPECIAL_DUP = 0x10000u;
+static constexpr unsigned int SPECIAL_PLURAL = 0x10001u;
+static constexpr unsigned int SPECIAL_PAST = 0x10002u;
+
+static unsigned int specialCodeForName ( const std::string& name )
+{
+    if ( name == "dup" ) {
+        return SPECIAL_DUP;
+    }
+    if ( name == "plural" ) {
+        return SPECIAL_PLURAL;
+    }
+    if ( name == "past" ) {
+        return SPECIAL_PAST;
+    }
+    return 0;
+}
+
 std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
 {
     // remove all white space
@@ -122,7 +140,14 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
     std::set<unsigned int> chordSet;
     // empty spaces have been removed so don't worry about them
     for ( auto c : segments.front() ) {
-        chordSet.insert ( m_KeyTable->getKeyCode ( std::string { c } ) );
+        const auto key = m_KeyTable->getKeyCode ( std::string { c } );
+        unsigned int code = 0;
+        // only convert to special code when this key maps to exactly one configured special
+        unsigned int matches = 0;
+        if ( m_Dup != KEY_RESERVED && key == m_Dup ) { code = SPECIAL_DUP; ++matches; }
+        if ( m_Plural != KEY_RESERVED && key == m_Plural ) { code = SPECIAL_PLURAL; ++matches; }
+        if ( m_Past != KEY_RESERVED && key == m_Past ) { code = SPECIAL_PAST; ++matches; }
+        chordSet.insert ( matches == 1 ? code : key );
     }
 
     for ( std::size_t i = 1; i < segments.size(); ++i ) {
@@ -131,12 +156,9 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
             return std::tolower ( c );
         } );
 
-        if ( special == "dup" ) {
-            chordSet.insert ( m_Dup );
-        } else if ( special == "plural" ) {
-            chordSet.insert ( m_Plural );
-        } else if ( special == "past" ) {
-            chordSet.insert ( m_Past );
+        const auto code = specialCodeForName ( special );
+        if ( code != 0 ) {
+            chordSet.insert ( code );
         } else {
             LOG ( WARN, "Unknown special in chord: {}", segments [i] );
         }
@@ -147,13 +169,15 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
 
 std::string hemiola::KeyChords::specialName ( unsigned int key ) const
 {
-    if ( key == m_Dup ) {
+    // Deterministic first match for pressed-key behavior. Parse/match keeps names
+    // distinct via per-name special codes even when specials share a physical key.
+    if ( m_Dup != KEY_RESERVED && key == m_Dup ) {
         return "dup";
     }
-    if ( key == m_Plural ) {
+    if ( m_Plural != KEY_RESERVED && key == m_Plural ) {
         return "plural";
     }
-    if ( key == m_Past ) {
+    if ( m_Past != KEY_RESERVED && key == m_Past ) {
         return "past";
     }
     return "";

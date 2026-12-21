@@ -24,12 +24,15 @@
 
 #include <atomic>
 #include <chrono>
+#include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace hemiola
@@ -57,13 +60,29 @@ namespace hemiola
          * @post if key presses occur in succession in less than the given threshold the captured
          * keys are converted to a word and out put to the output device
          */
-        void addKey ( const unsigned int key );
+        void addKey ( const unsigned int key, uint8_t modifiers = 0 );
+
+        /*!
+         * @brief Handle an input event: forward to output unless suppressed, then capture.
+         * @param report report to forward to output
+         * @param key representation of key press
+         */
+        void handleEvent ( const KeyReport& report, unsigned int key );
+
+        void setOnError ( std::function<void ( std::exception_ptr )> onError );
+
+        struct Capture
+        {
+            TimePoint time;
+            uint8_t modifiers = 0;
+            unsigned int count = 1;
+        };
 
         /*!
          * @brief return a set of the currently captured keys
          * @return set of captured keys
          */
-        const std::unordered_map<unsigned int, TimePoint>& captured() const { return m_Captured; };
+        const std::unordered_map<unsigned int, Capture>& captured() const { return m_Captured; };
 
         /*!
          * @brief Function which runs the timer and grabs keychords
@@ -84,10 +103,15 @@ namespace hemiola
          */
         void deleteKey();
 
+        bool shouldSuppress ( unsigned int key ) const;
+        void emitKey ( unsigned int keyCode, uint8_t modifiers = 0 ) const;
+        void emitBackspace() const;
+        void handleError ( std::exception_ptr exc ) const;
+
         /*!
          * @brief the currently captured text
          */
-        std::unordered_map<unsigned int, TimePoint> m_Captured;
+        std::unordered_map<unsigned int, Capture> m_Captured;
 
         /*!
          * @brief key table describing character representations
@@ -120,6 +144,10 @@ namespace hemiola
 
         // Mutex to protect access to the shared data structures
         std::mutex m_Mutex;
+        // Serializes output writes with timer rewrites
+        mutable std::mutex m_OutputMutex;
+
+        std::function<void ( std::exception_ptr )> m_OnError;
     };
 
 }

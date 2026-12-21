@@ -94,28 +94,30 @@ try {
     output->open();
 
     Hemiola hemiola ( keys, chords, output );
-    hemiola.run();
 
     KeyboardEvents eventHandler ( keys, input );
 
     // the exception that will be thrown by keys
     std::exception_ptr e;
     std::atomic<bool> captureDone { false };
-    auto onError = [&e, &captureDone] ( std::exception_ptr exc ) {
-        e = exc;
+    std::mutex errMutex;
+    auto onError = [&] ( std::exception_ptr exc ) {
+        {
+            std::lock_guard<std::mutex> l ( errMutex );
+            if ( !e ) {
+                e = exc;
+            }
+        }
         hemiola::stopRequested = 1;  // unblock the capture thread's read loop
         captureDone = true;
         cv.notify_all();
     };
+    hemiola.setOnError ( onError );
+    hemiola.run();
 
-    auto onEvent = [&hemiola, &onError, &output] ( KeyReport report, unsigned int keyRep ) {
+    auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
         LOG ( DEBUG, keyRep );
-        try {
-            output->write ( report );
-            hemiola.addKey ( keyRep );
-        } catch ( ... ) {
-            onError ( std::current_exception() );
-        }
+        hemiola.handleEvent ( report, keyRep );
     };
 
     auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &captureDone] {
