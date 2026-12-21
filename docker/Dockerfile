@@ -16,7 +16,6 @@ RUN apt-get update && \
     gcc-aarch64-linux-gnu \
     gdb \
     git \
-    libclang-rt-dev \
     libgtest-dev \
     libicu-dev \
     libsystemd-dev \
