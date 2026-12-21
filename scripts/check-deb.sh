@@ -164,7 +164,9 @@ lib_rel="$(printf '%s\n' "$contents" | awk '
 [ -n "$lib_rel" ] || fail "missing libhemiola private library directory in contents"
 lib_dir="$root_dir/usr/$lib_rel/hemiola"
 lib_path="$lib_dir/libhemiolalib.so.0.0.1"
-test -f "$lib_path" && ! test -L "$lib_path" || fail "libhemiolalib.so.0.0.1 is not a regular file"
+if ! test -f "$lib_path" || test -L "$lib_path"; then
+    fail "libhemiolalib.so.0.0.1 is not a regular file"
+fi
 for link in libhemiolalib.so.0 libhemiolalib.so; do
     test -L "$lib_dir/$link" || fail "$link is not a symlink"
 done
