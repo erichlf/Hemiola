@@ -169,7 +169,7 @@ void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
                 // clear only ordinary modifiers; preserve configured specials
                 bool hasRegularKey = false;
                 for ( const auto& [k, value] : m_Captured ) {
-                    (void) value;
+                    ( void )value;
                     if ( !m_KeyTable->isModifier ( k ) && m_KeyChords->specialName ( k ).empty() ) {
                         hasRegularKey = true;
                         break;
@@ -254,7 +254,7 @@ void hemiola::Hemiola::run()
                 }
                 if ( foundExpired ) {
                     for ( const auto& [keyCode, cap] : m_Captured ) {
-                        (void) keyCode;
+                        ( void )keyCode;
                         if ( cap.time > newestExpired ) {
                             hasNewer = true;
                             break;
@@ -264,7 +264,8 @@ void hemiola::Hemiola::run()
                 if ( hasNewer ) {
                     expired.clear();
                 } else {
-                    std::sort ( expired.begin(), expired.end(),
+                    std::sort ( expired.begin(),
+                                expired.end(),
                                 [] ( const auto& a, const auto& b ) { return a.time < b.time; } );
                     for ( const auto& e : expired ) {
                         m_Captured.erase ( e.keyCode );
@@ -285,7 +286,8 @@ void hemiola::Hemiola::run()
                     } else if ( name != "special" ) {
                         specials += "+" + name;
                     }
-                    // ambiguous shared special: configured special, but no stable token; omit from chord text
+                    // ambiguous shared special: configured special, but no stable token; omit from
+                    // chord text
 
                     if ( !keyText.empty() && keyText.front() != '<' ) {
                         rawLength += static_cast<unsigned int> ( keyText.size() ) * e.count;
@@ -364,7 +366,7 @@ void hemiola::Hemiola::deleteKey()
     // clear only ordinary modifiers; preserve configured specials
     bool hasRegularKey = false;
     for ( const auto& [key, value] : m_Captured ) {
-        (void) value;
+        ( void )value;
         if ( !m_KeyTable->isModifier ( key ) && m_KeyChords->specialName ( key ).empty() ) {
             hasRegularKey = true;
             break;

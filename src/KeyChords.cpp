@@ -144,9 +144,18 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
         unsigned int code = 0;
         // only convert to special code when this key maps to exactly one configured special
         unsigned int matches = 0;
-        if ( m_Dup != KEY_RESERVED && key == m_Dup ) { code = SPECIAL_DUP; ++matches; }
-        if ( m_Plural != KEY_RESERVED && key == m_Plural ) { code = SPECIAL_PLURAL; ++matches; }
-        if ( m_Past != KEY_RESERVED && key == m_Past ) { code = SPECIAL_PAST; ++matches; }
+        if ( m_Dup != KEY_RESERVED && key == m_Dup ) {
+            code = SPECIAL_DUP;
+            ++matches;
+        }
+        if ( m_Plural != KEY_RESERVED && key == m_Plural ) {
+            code = SPECIAL_PLURAL;
+            ++matches;
+        }
+        if ( m_Past != KEY_RESERVED && key == m_Past ) {
+            code = SPECIAL_PAST;
+            ++matches;
+        }
         chordSet.insert ( matches == 1 ? code : key );
     }
 

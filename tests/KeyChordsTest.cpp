@@ -90,7 +90,10 @@ TEST ( KeyChordsFallbackTest, defaultSpecialsUseKeyCodes )
 
 TEST ( KeyChordsSharedSpecialTest, sharedKeyKeepsConfiguredNamesDistinct )
 {
-    TempConfig config { "dup: \",\"\npast: \",\"\nchords:\n  begin: bg\n  began: \"bg+past\"\n  begdup: \"bg+dup\"\n" };
+    TempConfig config {
+        "dup: \",\"\npast: \",\"\nchords:\n  begin: bg\n  began: \"bg+past\"\n  begdup: "
+        "\"bg+dup\"\n"
+    };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     hemiola::KeyChords chords { keyTable };
     chords.buildMap();
@@ -98,7 +101,6 @@ TEST ( KeyChordsSharedSpecialTest, sharedKeyKeepsConfiguredNamesDistinct )
     EXPECT_EQ ( chords.getWord ( "bg+past" ), "began" );
     EXPECT_EQ ( chords.getWord ( "bg+dup" ), "begdup" );
 }
-
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
 {

@@ -28,14 +28,14 @@
 #include <fmt/ranges.h>
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
 #include <vector>
-#include <stdexcept>
-#include <atomic>
 
 class TestOutputHID : public hemiola::OutputHID
 {
@@ -86,10 +86,7 @@ public:
 
     unsigned int writes() const { return m_Output->writes(); }
 
-    const auto& captured()
-    {
-        return m_Hemiola->captured();
-    }
+    const auto& captured() { return m_Hemiola->captured(); }
 
 private:
     std::shared_ptr<hemiola::KeyTable> m_KeyTable;
@@ -245,8 +242,6 @@ TEST_F ( HemiolaTest, handleEventSuppressesConfiguredControlKeySpecialOutput )
     EXPECT_EQ ( hemiola.captured().count ( KEY_ENTER ), 1u );
 }
 
-
-
 TEST_F ( HemiolaTest, backspaceRemovesCapturedSpecialModifier )
 {
     TempConfig config { "past: RSHIFT\nchords:\n  bg+past: began\n" };
@@ -290,9 +285,6 @@ TEST_F ( HemiolaTest, backspaceCleanupPreservesOnlySpecials )
     hemiola.addKey ( KEY_BACKSPACE );
     EXPECT_TRUE ( hemiola.captured().empty() );
 }
-
-
-
 
 TEST_F ( HemiolaTest, runReplacesRawChordWithWord )
 {
@@ -378,8 +370,10 @@ TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
         }
     }
     const std::vector<uint8_t> expected {
-        keyTable->scanToHex ( KEY_BACKSPACE ), keyTable->scanToHex ( KEY_BACKSPACE ),
-        keyTable->scanToHex ( KEY_B ),         keyTable->scanToHex ( KEY_B ),
+        keyTable->scanToHex ( KEY_BACKSPACE ),
+        keyTable->scanToHex ( KEY_BACKSPACE ),
+        keyTable->scanToHex ( KEY_B ),
+        keyTable->scanToHex ( KEY_B ),
     };
     EXPECT_EQ ( keys, expected );
 }
@@ -408,14 +402,16 @@ TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
     EXPECT_EQ ( output->reports() [3].modifiers, 0 );
 }
 
-
 TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
 {
     class ThrowingOutput : public hemiola::OutputHID
     {
     public:
         void open() override {}
-        void write ( const hemiola::KeyReport& ) const override { throw std::runtime_error ( "boom" ); }
+        void write ( const hemiola::KeyReport& ) const override
+        {
+            throw std::runtime_error ( "boom" );
+        }
     };
 
     TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
@@ -436,8 +432,6 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
 
     EXPECT_TRUE ( errored.load() );
 }
-
-
 
 TEST_F ( HemiolaTest, stopStopsTimer )
 {
