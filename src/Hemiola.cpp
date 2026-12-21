@@ -366,16 +366,20 @@ void hemiola::Hemiola::run()
                             specials += "+" + name;
                         }
 
-                        // KeyTable encodes non-printable keys as <...>; those tokens are
-                        // load-bearing for the backspace count below.
+                        // Erase only printable keys and non-special space/enter/tab that the
+                        // host saw. Replay those plus suppressed control specials; other <...>
+                        // tokens are neither counted nor replayed.
                         const bool printable = !keyText.empty() && keyText.front() != '<';
-                        const bool rawControl = name.empty()
-                                                && ( keyText == "<SPACE/>" || keyText == "<ENTER/>"
-                                                     || keyText == "<TAB/>" );
-                        if ( printable || rawControl ) {
+                        const bool rawControl = keyText == "<SPACE/>" || keyText == "<ENTER/>"
+                                                || keyText == "<TAB/>";
+                        const bool suppressedControlSpecial
+                            = !name.empty() && !keyText.empty() && keyText.front() == '<';
+                        if ( printable || ( rawControl && name.empty() ) ) {
                             const unsigned int unit
                                 = printable ? static_cast<unsigned int> ( keyText.size() ) : 1u;
                             rawLength += unit * e.count;
+                        }
+                        if ( printable || rawControl || suppressedControlSpecial ) {
                             for ( unsigned int i = 0; i < e.count; ++i ) {
                                 rawKeys.emplace_back ( e.keyCode, e.modifiers );
                             }

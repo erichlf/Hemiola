@@ -395,6 +395,50 @@ TEST_F ( HemiolaTest, runEmitsSpecialCharacterForUnmatchedChord )
     EXPECT_EQ ( keys, expected );
 }
 
+TEST_F ( HemiolaTest, unmatchedControlSpecialIsReplayedWithoutBackspace )
+{
+    HemiolaHarness h { "past: \"<ESC/>\"\nchords:\n  x: x\n" };
+
+    h.hemiola->addKey ( KEY_ESC );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
+
+    const std::vector<uint8_t> expected { h.keyTable->scanToHex ( KEY_ESC ) };
+    EXPECT_EQ ( pressedKeys ( *h.output ), expected );
+}
+
+TEST_F ( HemiolaTest, matchedControlSpecialStillEmitsWord )
+{
+    HemiolaHarness h { "past: \"<ESC/>\"\nchords:\n  a: \"+past\"\n" };
+
+    h.hemiola->addKey ( KEY_ESC );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
+
+    const std::vector<uint8_t> expected { h.keyTable->scanToHex ( KEY_A ) };
+    EXPECT_EQ ( pressedKeys ( *h.output ), expected );
+}
+
+TEST_F ( HemiolaTest, unmatchedReplayStillCoversPrintableSpecialAndTab )
+{
+    HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
+
+    h.hemiola->addKey ( KEY_COMMA );
+    h.hemiola->addKey ( KEY_TAB );
+    h.hemiola->run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    h.hemiola->stop();
+
+    const auto backspace = h.keyTable->scanToHex ( KEY_BACKSPACE );
+    const std::vector<uint8_t> expected { backspace,
+                                          backspace,
+                                          h.keyTable->scanToHex ( KEY_COMMA ),
+                                          h.keyTable->scanToHex ( KEY_TAB ) };
+    EXPECT_EQ ( pressedKeys ( *h.output ), expected );
+}
+
 TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
 {
     HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
