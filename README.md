@@ -15,7 +15,6 @@ successful `CMake` workflow run on `main`:
 
 - `hemiola-arm64-deb` for 64-bit Raspberry Pi OS
 - `hemiola-armhf-deb` for 32-bit Raspberry Pi OS and Pi Zero
-- `hemiola-amd64-deb` for x86_64 (CI install check only)
 
 Unzip the Raspberry Pi artifact, install it with apt, and reboot:
 
