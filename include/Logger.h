@@ -22,6 +22,7 @@
 #define SPDLOG_FMT_EXTERNAL
 #include <spdlog/spdlog.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -32,6 +33,11 @@ namespace spdlog
     {
         class sink;
     }
+}
+
+namespace YAML
+{
+    class Node;
 }
 
 using spdlog::source_loc;
@@ -77,6 +83,14 @@ namespace hemiola
          * @param levelName case-insensitive spdlog level name; invalid names log a warning
          */
         Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::string_view levelName );
+
+        /*!
+         * @brief constructor that applies log_level from settings returned by load
+         * @param sink sink that receives the pattern-formatted log line
+         * @param load loads the settings node; failures keep the default info level
+         */
+        Logger ( std::shared_ptr<spdlog::sinks::sink> sink,
+                 const std::function<YAML::Node()>& load );
 
         Logger ( const Logger& ) = delete;
         Logger ( Logger&& ) = delete;

@@ -137,9 +137,14 @@ void hemiola::applyLogLevelFromSettings ( spdlog::logger& logger,
 }
 
 Logger::Logger()
-    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>() )
+    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>(), settings::load )
+{}
+
+Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink,
+                 const std::function<YAML::Node()>& load )
+    : Logger ( std::move ( sink ) )
 {
-    applyLogLevelFromSettings ( *m_Log, settings::load );
+    applyLogLevelFromSettings ( *m_Log, load );
 }
 
 Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink )

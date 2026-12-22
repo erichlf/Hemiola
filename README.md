@@ -396,8 +396,10 @@ sudo ./hemiola/build/hemiola
 ## Logs
 Hemiola logs to the systemd journal.
 
-Set the top-level `log_level` key in `/etc/hemiola/settings.yml` to `trace`,
-`debug`, `info`, `warn`, `error`, `critical`, or `off`, in any letter case.
+Set the top-level `log_level` key in `hemiola/settings.yml` under the configured
+sysconfdir (`/usr/local/etc/hemiola/settings.yml` for the default `/usr/local`
+prefix, `/etc/hemiola/settings.yml` for `/usr`) to `trace`, `debug`, `info`,
+`warn`, `error`, `critical`, or `off`, in any letter case.
 The default is `info` when the key is missing or the file cannot be read. An
 unknown value uses `info` and logs a warning. Restart the service to apply a
 change:

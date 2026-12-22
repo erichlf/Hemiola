@@ -17,7 +17,6 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "LogLevel.h"
 #include "Logger.h"
 
 #include <gtest/gtest.h>
@@ -145,8 +144,7 @@ namespace
     std::vector<std::string> logWithSettings ( const std::function<YAML::Node()>& load )
     {
         auto sink = std::make_shared<RecordingSink>();
-        hemiola::Logger logger ( sink );
-        hemiola::applyLogLevelFromSettings ( *spdlog::default_logger(), load );
+        hemiola::Logger logger ( sink, load );
         LOG ( DEBUG, "debug-hidden" );
         LOG ( INFO, "info-shown" );
         spdlog::default_logger()->flush();
