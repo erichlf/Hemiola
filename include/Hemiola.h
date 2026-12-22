@@ -44,6 +44,16 @@ namespace hemiola
     public:
         using TimePoint = std::chrono::steady_clock::time_point;
 
+        /*!
+         * @brief Construct a Hemiola with key table, chords, output device and error callback.
+         * @param keyTable key table describing character representations
+         * @param keyChords map between chords and words
+         * @param output device to output keys to
+         * @param onError callback for output/timer errors
+         * @note Invoked from the capture thread and the timer thread, so it must be safe to call
+         *       concurrently. The callback and everything it captures must outlive this Hemiola;
+         *       exceptions from it are swallowed.
+         */
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
                   std::shared_ptr<OutputHID> output,
