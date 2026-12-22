@@ -26,7 +26,6 @@
 
 namespace hemiola
 {
-    using KeyArray = std::array<uint8_t, 6>;
     /*!
      * @brief struct describing the current key press
      */
@@ -39,46 +38,38 @@ namespace hemiola
          */
         uint8_t modifiers;
         /*!
-         * @brief list of keys pressed with modifier (6 allowed)
+         * @brief 256-bit NKRO bitmap covering HID usages 0x00 to 0xFF
          */
-        KeyArray keys {};
+        std::array<uint8_t, 32> bitmap {};
 
         /*!
-         * @brief Add key to the key report
-         * @returns true if the key was added to the report and false otherwise
+         * @brief set the bit for a HID usage in the key report
          */
-        bool setKey ( const uint8_t scanHex )
+        void setKey ( const uint8_t scanHex )
         {
-            // add current key press to the list of key presses, and don't overwrite
-            // TODO: handle KEY_ERR_OVF
-            bool overflow = true;
-            for ( auto& code : keys ) {
-                // key was already added to report
-                if ( code == scanHex ) {
-                    overflow = false;
-                    break;
-                } else if ( code == 0x00 ) {
-                    code = scanHex;
-                    overflow = false;
-                    break;
-                }
-            }
-            return overflow;
+            bitmap [scanHex >> 3] |= static_cast<uint8_t> ( 1u << ( scanHex & 7u ) );
         }
 
         /*!
-         * @brief If a scancode exists in the key report remove it
+         * @brief clear the bit for a HID usage in the key report
          */
         void unsetKey ( const uint8_t scanHex )
         {
-            // find the key and set to 0
-            for ( auto& code : keys ) {
-                if ( code == scanHex ) {
-                    code = 0x00;
-                    break;
-                }
-            }
+            bitmap [scanHex >> 3] &= static_cast<uint8_t> ( ~( 1u << ( scanHex & 7u ) ) );
         }
+
+        /*!
+         * @brief check whether a HID usage is set in the key report
+         */
+        bool isKeySet ( const uint8_t scanHex ) const
+        {
+            return ( bitmap [scanHex >> 3] & ( 1u << ( scanHex & 7u ) ) ) != 0;
+        }
+
+        /*!
+         * @brief read the 32 key bitmap bytes
+         */
+        const std::array<uint8_t, 32>& bytes() const { return bitmap; }
 
         void setModifier ( const uint8_t scanHex ) { modifiers |= scanHex; }
 
@@ -90,9 +81,6 @@ namespace hemiola
      */
     inline bool operator== ( const KeyReport& lhs, const KeyReport& rhs )
     {
-        return lhs.modifiers == rhs.modifiers
-               && ( lhs.keys [0] == rhs.keys [0] && lhs.keys [1] == rhs.keys [1]
-                    && lhs.keys [2] == rhs.keys [2] && lhs.keys [3] == rhs.keys [3]
-                    && lhs.keys [4] == rhs.keys [4] && lhs.keys [5] == rhs.keys [5] );
+        return lhs.modifiers == rhs.modifiers && lhs.bitmap == rhs.bitmap;
     }
 }

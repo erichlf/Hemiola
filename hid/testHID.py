@@ -26,47 +26,60 @@ works
 To the device the raspberry pi is connected to.
 """
 
-NULL_CHAR = chr(0)
+REPORT_SIZE = 33
 
 
-def write_report(report):
+def report(modifier=0, usages=()):
+    data = bytearray(REPORT_SIZE)
+    data[0] = modifier
+    for usage in usages:
+        data[1 + (usage >> 3)] |= 1 << (usage & 7)
+    return bytes(data)
+
+
+def write_report(data):
     with open("/dev/hidg0", "rb+") as fd:
-        fd.write(report.encode())
+        fd.write(data)
 
 
-# Press H
-write_report(chr(32) + NULL_CHAR + chr(11) + NULL_CHAR * 5)
+# Press H with right shift so it capitalizes
+write_report(report(0x20, [0x0B]))
 # release keys otherwise the above won't be capitalized
-write_report(NULL_CHAR * 8)
+write_report(report())
 # Press e
-write_report(NULL_CHAR * 2 + chr(8) + NULL_CHAR * 5)
+write_report(report(usages=[0x08]))
 # Press m key
-write_report(NULL_CHAR * 2 + chr(16) + NULL_CHAR * 5)
+write_report(report(usages=[0x10]))
 # Press i key
-write_report(NULL_CHAR * 2 + chr(12) + NULL_CHAR * 5)
+write_report(report(usages=[0x0C]))
 # Press o key
-write_report(NULL_CHAR * 2 + chr(18) + NULL_CHAR * 5)
+write_report(report(usages=[0x12]))
 # Press l key
-write_report(NULL_CHAR * 2 + chr(15) + NULL_CHAR * 5)
+write_report(report(usages=[0x0F]))
 # Press a key
-write_report(NULL_CHAR * 2 + chr(4) + NULL_CHAR * 5)
+write_report(report(usages=[0x04]))
 
 # Press RETURN/ENTER key
-write_report(NULL_CHAR * 2 + chr(40) + NULL_CHAR * 5)
+write_report(report(usages=[0x28]))
 
 # Release all keys
-write_report(NULL_CHAR * 8)
+write_report(report())
 
 # Press w key
-write_report(NULL_CHAR * 2 + chr(26) + NULL_CHAR * 5)
+write_report(report(usages=[0x1A]))
 # Press o key
-write_report(NULL_CHAR * 2 + chr(18) + NULL_CHAR * 5)
+write_report(report(usages=[0x12]))
 # Press r key
-write_report(NULL_CHAR * 2 + chr(21) + NULL_CHAR * 5)
+write_report(report(usages=[0x15]))
 # Press k key
-write_report(NULL_CHAR * 2 + chr(14) + NULL_CHAR * 5)
+write_report(report(usages=[0x0E]))
 # Press s key
-write_report(NULL_CHAR * 2 + chr(22) + NULL_CHAR * 5)
+write_report(report(usages=[0x16]))
 
 # Release all keys
-write_report(NULL_CHAR * 8)
+write_report(report())
+
+# Hold 7 keys at once (a through g) in a single report to verify NKRO
+write_report(report(usages=[0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A]))
+# Release all keys
+write_report(report())

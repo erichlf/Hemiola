@@ -168,6 +168,18 @@ sudo python3 testHID.py
 > works
 in the editor that you left open.
 
+### NKRO report protocol
+
+Hemiola sends a 33-byte NKRO keyboard report: one modifier byte followed by a
+256-bit key bitmap covering HID usages 0x00 to 0xFF. Any number of keys can be
+held at once. The gadget uses the HID report protocol (`protocol=0`,
+`subclass=0`) and `report_length=33`. Boot protocol compatibility is out of
+scope, so the device is not a BIOS/UEFI boot keyboard.
+
+To verify on a Pi Zero manually, run `sudo python3 testHID.py` as above. It
+types "Hemiola" and "works", then sends a single 33-byte report holding seven
+keys (A through G) at once and releases them, to confirm NKRO works.
+
 ## Running Hemiola
 To run hemiola one simply can execute the following command on your rpi:
 ```bash
