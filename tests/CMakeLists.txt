@@ -37,6 +37,22 @@ set_target_properties(HemiolaTest
     CXX_STANDARD 17
     )
 
+add_executable(ShutdownStateTest ShutdownStateTest.cpp)
+target_link_libraries(ShutdownStateTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
+gtest_add_tests(TARGET ShutdownStateTest)
+set_target_properties(ShutdownStateTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
+add_executable(USBHIDTest USBHIDTest.cpp)
+target_link_libraries(USBHIDTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
+gtest_add_tests(TARGET USBHIDTest)
+set_target_properties(USBHIDTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
 add_executable(KeyChordsTest KeyChordsTest.cpp)
 target_link_libraries(KeyChordsTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
 target_compile_definitions(KeyChordsTest PRIVATE HEMIOLA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

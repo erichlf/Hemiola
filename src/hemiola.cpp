@@ -21,20 +21,24 @@
 
 #include "Exceptions.h"
 #include "KeyMapLoader.h"
+#include "KeyReport.h"
 #include "KeyTable.h"
 #include "Keyboard.h"
 #include "KeyboardEvents.h"
 #include "Logger.h"
 #include "Settings.h"
+#include "ShutdownState.h"
 #include "USBHID.h"
 #include "Utils.h"
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <csignal>
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -46,9 +50,14 @@ std::mutex mutex;
 // setup logging here so that the logger works in try catch block
 auto logger = hemiola::Logger();
 
-static void shutdownHandler ( int /*sig*/ )
+static hemiola::ShutdownState shutdownState;
+
+static void gracefulSignalHandler ( int sig )
 {
-    hemiola::stopRequested = 1;
+    if ( shutdownState.request ( sig ) == hemiola::ShutdownState::RequestResult::ForceDefault ) {
+        signal ( sig, SIG_DFL );
+        raise ( sig );
+    }
 }
 
 static void signalHandler ( int sig )
@@ -72,15 +81,27 @@ try {
     signal ( SIGILL, signalHandler );
     signal ( SIGABRT, signalHandler );
     signal ( SIGFPE, signalHandler );
-
-    struct sigaction stopAction = {};
-    stopAction.sa_handler = shutdownHandler;
-    sigemptyset ( &stopAction.sa_mask );
-    sigaction ( SIGTERM, &stopAction, nullptr );
-    sigaction ( SIGINT, &stopAction, nullptr );
+    signal ( SIGINT, gracefulSignalHandler );
+    signal ( SIGTERM, gracefulSignalHandler );
+    signal ( SIGHUP, gracefulSignalHandler );
 
     using namespace hemiola;
     std::unique_lock lock ( mutex );
+
+    // The exception that will be thrown by keys or the timer thread.
+    std::exception_ptr e;
+    std::mutex errorMutex;
+    std::atomic<bool> mainDone { false };
+    auto onError = [&e, &errorMutex, &mainDone] ( std::exception_ptr exc ) {
+        {
+            std::lock_guard<std::mutex> errorLock ( errorMutex );
+            if ( !e ) {
+                e = exc;
+            }
+        }
+        mainDone = true;
+        cv.notify_all();
+    };
 
     auto input = std::make_shared<Keyboard>();
     const auto keyMap = discoverKeyMap();
@@ -96,50 +117,58 @@ try {
     auto output = std::make_shared<USBHID>();
     output->open();
 
-    // Keep callback-captured state alive until hemiola is destroyed.
-    std::exception_ptr e;
-    std::atomic<bool> captureDone { false };
-    std::mutex errMutex;
-    Hemiola hemiola ( keys, chords, output, chordThresholdFromSettings ( settings::load ) );
+    Hemiola hemiola (
+        keys, chords, output, chordThresholdFromSettings ( settings::load ), onError );
+    hemiola.run();
 
     KeyboardEvents eventHandler ( keys, input );
-
-    auto onError = [&e, &errMutex, &captureDone] ( std::exception_ptr exc ) {
-        {
-            std::lock_guard<std::mutex> l ( errMutex );
-            if ( !e ) {
-                e = exc;
-            }
-        }
-        hemiola::stopRequested = 1;  // unblock the capture thread's read loop
-        captureDone = true;
-        cv.notify_all();
-    };
-    hemiola.setOnError ( onError );
-    hemiola.run();
 
     auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
         LOG ( DEBUG, keyRep );
         hemiola.handleEvent ( report, keyRep );
     };
 
-    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &captureDone] {
+    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &mainDone] {
         eventHandler.capture ( std::ref ( onEvent ), std::ref ( onError ) );
-        captureDone = true;
+        mainDone = true;
         cv.notify_all();
     } );
 
-    // run until a stop signal is caught or the capture thread exits
-    while ( !hemiola::stopRequested && !captureDone.load() ) {
+    // run until a signal or error is caught
+    while ( !shutdownState.requested() && !mainDone.load() ) {
+        {
+            std::lock_guard<std::mutex> errorLock ( errorMutex );
+            if ( e != nullptr ) {
+                break;
+            }
+        }
         cv.wait_for ( lock, std::chrono::milliseconds ( 100 ) );
     }
 
-    // stop the timer before joining capture so it cannot emit after shutdown
-    hemiola.stop();
-    captureThread.join();
+    if ( shutdownState.requested() ) {
+        LOG ( ERROR, "Caught signal: {}", shutdownState.signal() );
+    }
 
-    if ( e != nullptr ) {
-        std::rethrow_exception ( e );
+    eventHandler.stop();
+    hemiola.stop();
+    if ( captureThread.joinable() ) {
+        captureThread.join();
+    }
+
+    try {
+        output->write ( KeyReport {} );
+    } catch ( ... ) {
+        LOG ( ERROR, "Unable to release keys on output device" );
+    }
+    shutdownState.markReleased();
+
+    std::exception_ptr error;
+    {
+        std::lock_guard<std::mutex> errorLock ( errorMutex );
+        error = e;
+    }
+    if ( error != nullptr ) {
+        std::rethrow_exception ( error );
     }
 
     return EXIT_SUCCESS;

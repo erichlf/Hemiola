@@ -40,10 +40,6 @@
 using namespace hemiola;
 using ScoredHID = std::pair<std::string, unsigned short>;
 
-static_assert ( std::atomic<int>::is_always_lock_free,
-                "stopRequested must be lock-free for the signal handler" );
-std::atomic<int> hemiola::stopRequested { 0 };
-
 hemiola::Keyboard::Keyboard()
     : InputHID()
 {}
@@ -138,29 +134,25 @@ bool hemiola::Keyboard::read ( input_event& event )
 {
     assert ( m_Opened );
 
-    pollfd fd { m_HIDId, POLLIN, 0 };
-    while ( !hemiola::stopRequested ) {
-        const int ready = ::poll ( &fd, 1, 100 );
-        if ( ready < 0 ) {
-            if ( errno == EINTR ) {
-                continue;
-            }
-            throw IoException ( "Unable to poll input device", errno );
-        }
-        if ( ready == 0 ) {
-            continue;
-        }
-        if ( hemiola::stopRequested ) {
+    pollfd descriptor { m_HIDId, POLLIN, 0 };
+    int pollResult = ::poll ( &descriptor, 1, 100 );
+    if ( pollResult == 0 ) {
+        return false;
+    }
+    if ( pollResult < 0 ) {
+        if ( errno == EINTR ) {
             return false;
         }
-        const ssize_t bytes = ::read ( m_HIDId, &event, sizeof ( struct input_event ) );
-        if ( bytes < 0 && errno == EINTR ) {
-            continue;
-        }
-        if ( bytes <= 0 ) {
-            throw IoException ( "Unable to read from input device", errno );
-        }
-        return true;
+        throw IoException ( "Unable to poll input device", errno );
     }
-    return false;
+
+    ssize_t readResult = ::read ( m_HIDId, &event, sizeof ( struct input_event ) );
+    if ( readResult <= 0 ) {
+        if ( readResult < 0 && errno == EINTR ) {
+            return false;
+        }
+        throw IoException ( "Unable to read from input device", errno );
+    }
+
+    return true;
 }

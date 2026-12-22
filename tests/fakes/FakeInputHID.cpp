@@ -46,10 +46,18 @@ bool hemiola::FakeInputHID::read ( input_event& event )
         m_Data.pop();
         return true;
     }
-    throw IoException ( "No more data to read.", 42 );
+    if ( m_Disconnect ) {
+        throw IoException ( "No more data to read.", 42 );
+    }
+    return false;
 }
 
 void hemiola::FakeInputHID::setData ( const std::queue<input_event>& events )
 {
     m_Data = events;
+}
+
+void hemiola::FakeInputHID::setDisconnect ( bool disconnect )
+{
+    m_Disconnect = disconnect;
 }

@@ -1,11 +1,14 @@
 # Setting Up HID and Running Hemiola
 
-[Back to README](../README.md) | [Building Hemiola](building.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md)
+[Back to readme](../README.md) | [Building Hemiola](building.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md)
 
 ## Dependencies
 
 - Raspberry Pi Zero running Raspberry Pi OS
-- Micro USB cable
+- An optional 5V power supply or powered USB port for `PWR IN` when the
+  computer USB port cannot supply enough power
+- A data capable micro USB cable from the `USB` port to the computer
+- A Bluetooth keyboard, see [Cabling and a Keyboard](#cabling-and-a-keyboard)
 
 ## Setting up the Raspberry Pi
 
@@ -23,6 +26,40 @@ sudo ./hid/enableModules.sh
 
 sudo shutdown
 ```
+
+## Cabling and a Keyboard
+
+The Pi Zero has two adjacent micro USB ports. `PWR IN` takes power, and `USB` is
+the OTG data port that links the Pi to the computer for HID output. Connect `USB`
+to a computer USB port with a data capable micro USB cable. A charge only cable
+carries no data. `PWR IN` is optional when the computer USB port supplies enough
+power. Connect `PWR IN` to a 5V power supply or powered USB port only when the
+computer USB port cannot supply enough power.
+
+The single OTG port limits keyboard choice. While `USB` is the HID gadget link to
+the computer, that same port cannot also host a wired USB keyboard, so Bluetooth
+is the only keyboard option.
+
+### Bluetooth Keyboard
+
+A Bluetooth keyboard leaves the `USB` port free for the HID link. These steps are
+for models with built-in Bluetooth, the Pi Zero W and Pi Zero 2 W. The original
+Pi Zero has no built-in Bluetooth.
+
+Pair a keyboard for the first time with `bluetoothctl`:
+
+```bash
+bluetoothctl
+# then at the bluetoothctl prompt:
+scan on
+pair <MAC>
+trust <MAC>
+connect <MAC>
+```
+
+To confirm a Bluetooth keyboard is connected later, find its MAC with
+`bluetoothctl devices`, then check `bluetoothctl info <MAC>` for `Connected: yes`.
+If it is disconnected, reconnect it with `bluetoothctl connect <MAC>`.
 
 Now plug your Raspberry Pi into your computer. To test that things are working:
 
@@ -129,3 +166,38 @@ For priority and source location fields:
 ```bash
 journalctl -t hemiola -o verbose
 ```
+
+## Troubleshooting
+
+### Gadget Link
+
+Check the gadget link state:
+
+```bash
+cat /sys/class/udc/*/state
+```
+
+The path is `/sys/class/udc/3f980000.usb/state` on the Pi Zero 2 W and
+`/sys/class/udc/20980000.usb/state` on the original Pi Zero. `configured` means
+the Pi is attached to a USB host. `not attached` means no USB host or VBUS is
+present on the `USB` data port. Causes include the data cable plugged into
+`PWR IN` instead of `USB`, a charge only cable, an unplugged cable, or a host port
+that provides no data.
+
+`/dev/hidg0` existing and `hemiola-gadget.service` active mean the gadget software
+is configured. Neither proves the USB link is physically attached.
+
+### No Input Keyboard
+
+If no input keyboard is present, `/proc/bus/input/devices` shows no keyboard and
+`/dev/input` has no keyboard event device, and `hemiola.service` restarts
+repeatedly. The logs show one of two outcomes from `src/Keyboard.cpp`:
+
+- `Failed to grep for keyboard device.`
+- `Please post contents of your /proc/bus/input/devices file as a new bug report.`
+  followed by `Couldn't determine keyboard.`
+
+For a Bluetooth keyboard, find its MAC with `bluetoothctl devices`, check
+`bluetoothctl info <MAC>` for `Connected: yes`, and reconnect it with
+`bluetoothctl connect <MAC>` when disconnected. See the Bluetooth steps in
+[Cabling and a Keyboard](#cabling-and-a-keyboard).

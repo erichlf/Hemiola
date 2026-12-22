@@ -48,20 +48,33 @@ void hemiola::KeyboardEvents::capture ( std::function<void ( KeyReport, unsigned
 {
     try {
         input_event event {};
-        while ( !hemiola::stopRequested && getEvent ( event ) ) {
+        while ( !m_Stop.load() ) {
+            if ( !getEvent ( event ) ) {
+                continue;
+            }
+            if ( m_Stop.load() ) {
+                break;
+            }
             updateKeyState ( event );           // process the captured event
             onEvent ( m_KeyReport, m_KeyRep );  // send the scan code directly to the output
         }
     } catch ( ... ) {
         LOG ( ERROR, "An error occurred while reading keyboard event" );
         m_InputHID->close();
-        onError ( std::current_exception() );
+        if ( !m_Stop.load() ) {
+            onError ( std::current_exception() );
+        }
     }
+}
+
+void hemiola::KeyboardEvents::stop()
+{
+    m_Stop.store ( true );
 }
 
 bool hemiola::KeyboardEvents::getEvent ( input_event& event ) const
 {
-    bool read;
+    bool read = false;
     try {
         read = m_InputHID->read ( event );
     } catch ( ... ) {
@@ -116,7 +129,7 @@ void hemiola::KeyboardEvents::updateKeyState ( const input_event& event )
     // we need to check if the key is a modifier first for this to work correctly
     if ( m_KeyTable->isModifier ( scanCode ) ) {
         LOG ( DEBUG,
-              "MAKE Modifer: {} -> {} -> {}",
+              "MAKE Modifier: {} -> {} -> {}",
               m_KeyTable->modKeys ( scanCode ),
               scanCode,
               m_KeyTable->modToHex ( scanCode ) );

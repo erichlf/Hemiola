@@ -31,7 +31,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -71,14 +70,6 @@
 
 namespace hemiola
 {
-    /*!
-     * @brief set to 1 by the SIGTERM/SIGINT handler to request a graceful stop
-     * @note must stay lock-free so the signal handler can store to it safely; the type is `int`
-     * rather than `bool` because `std::atomic<bool>` is not always lock-free on the ARMv6 (Pi
-     * Zero) target (`static_assert` at src/Keyboard.cpp:43-45 guards it)
-     */
-    extern std::atomic<int> stopRequested;
-
     /*!
      * @brief executes a given command
      * @param cmd the command to execute

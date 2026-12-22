@@ -39,8 +39,16 @@ hemiola::USBHID::USBHID ( const std::string& device )
 
 hemiola::USBHID::~USBHID()
 {
+    if ( !m_Opened ) {
+        return;
+    }
+
     // make sure all key presses are released
-    write ( KeyReport {} );
+    try {
+        write ( KeyReport {} );
+    } catch ( ... ) {
+        LOG ( ERROR, "Unable to release keys on output device" );
+    }
 }
 
 void hemiola::USBHID::write ( const KeyReport& report ) const
