@@ -1,6 +1,6 @@
 # Cross-compiling for Raspberry Pi
 
-[Back to README](../README.md) | [Building Hemiola](building.md) | [Setting Up HID and Running Hemiola](hid.md)
+[Back to readme](../README.md) | [Building Hemiola](building.md) | [Setting Up HID and Running Hemiola](hid.md)
 
 Cross builds start from a Debian Bullseye x86_64 host (or a Debian Bullseye
 container). Tests are turned off with `-DBUILD_TESTING=OFF` because
