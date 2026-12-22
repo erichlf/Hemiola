@@ -5,7 +5,8 @@
 ## Dependencies
 
 - Raspberry Pi Zero running Raspberry Pi OS
-- An optional 5V power supply or powered USB port for `PWR IN` when the computer USB port cannot supply enough power
+- An optional 5V power supply or powered USB port for `PWR IN` when the
+  computer USB port cannot supply enough power
 - A data capable micro USB cable from the `USB` port to the computer
 - A Bluetooth keyboard, see [Cabling and a Keyboard](#cabling-and-a-keyboard)
 
