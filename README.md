@@ -20,7 +20,8 @@ We also provide a container definition at `docker/Dockerfile` for convenience.
 ### Formatting
 
 Hemiola requires clang-format 22.1.5, matching the Docker image and the
-LLVM 22 toolchain used in CI. Install it in a virtual environment:
+LLVM 22 toolchain used in CI. Install it in a virtual environment (on Debian
+and Ubuntu, `sudo apt install python3-venv` first, which provides `ensurepip`):
 
 ```bash
 python3 -m venv .venv
