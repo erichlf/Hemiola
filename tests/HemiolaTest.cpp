@@ -86,10 +86,8 @@ struct HemiolaHarness
         : config ( yaml )
     {
         chords->buildMap();
-        hemiola = std::make_shared<hemiola::Hemiola> ( keyTable,
-                                                       chords,
-                                                       output,
-                                                       kTestTimeThreshold );
+        hemiola
+            = std::make_shared<hemiola::Hemiola> ( keyTable, chords, output, kTestTimeThreshold );
     }
 };
 
