@@ -426,6 +426,8 @@ TEST_F ( KeyChordsTest, mixedCandidateChordDropsOnlySingleKeyCandidates )
     const auto warnings = warningsContaining ( entries, "foo" );
     ASSERT_EQ ( warnings.size(), 1u );
     EXPECT_NE ( warnings.front().find ( "\"qq\"" ), std::string::npos );
+    EXPECT_NE ( warnings.front().find ( "only" ), std::string::npos );
+    EXPECT_EQ ( warnings.front().find ( "will be skipped" ), std::string::npos );
     EXPECT_EQ ( m_KeyChords->getWord ( "qq" ), "foo" );
     EXPECT_EQ ( m_KeyChords->getWord ( "q" ), "q" );
     EXPECT_EQ ( m_KeyChords->getWord ( "a" ), "a" );

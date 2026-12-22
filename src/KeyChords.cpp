@@ -98,11 +98,13 @@ void hemiola::KeyChords::buildMap()
                     const auto chordValue = value.as<std::string>();
                     const auto chords = parseChord ( chordValue );
                     bool dropped = false;
+                    bool kept = false;
                     for ( const auto& chord : chords ) {
                         if ( chord.size() < 2 ) {
                             dropped = true;
                             continue;
                         }
+                        kept = true;
                         if ( m_ChordMap.count ( chord ) == 0 ) {
                             m_ChordMap [chord] = word;
                         } else {
@@ -112,7 +114,13 @@ void hemiola::KeyChords::buildMap()
                                   m_ChordMap.at ( chord ) );
                         }
                     }
-                    if ( dropped ) {
+                    if ( dropped && kept ) {
+                        LOG ( WARN,
+                              "Chord \"{}\" for word \"{}\" has a candidate that resolves to "
+                              "fewer than two distinct keys; skipping only that candidate.",
+                              chordValue,
+                              word );
+                    } else if ( dropped ) {
                         LOG ( WARN,
                               "Chord \"{}\" for word \"{}\" resolves to fewer than two distinct "
                               "keys and will be skipped.",
