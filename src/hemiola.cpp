@@ -127,7 +127,6 @@ try {
     KeyboardEvents eventHandler ( keys, input );
 
     auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
-        LOG ( DEBUG, keyRep );
         hemiola.handleEvent ( report, keyRep );
     };
 
