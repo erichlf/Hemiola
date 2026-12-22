@@ -29,13 +29,20 @@
 #include <linux/input.h>
 #include <spdlog/spdlog.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <exception>
+#include <future>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <queue>
 #include <string>
 
 using namespace hemiola;
+
+// Bound for a helper thread to finish, so a regression fails the test instead of hanging.
+static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
 
 /*!
  * @brief test class for simulating key presses
@@ -78,6 +85,7 @@ public:
     {
         auto device = std::make_shared<FakeInputHID>();
         device->setData ( m_Data );
+        device->setDisconnect ( true );
 
         auto keyTable = std::make_shared<KeyTable>();
 
@@ -196,7 +204,28 @@ private:
     std::queue<input_event> m_Data;
 };
 
-TEST_F ( KeyboardEventTest, StopRequestEndsCaptureWithoutError )
+TEST_F ( KeyboardEventTest, StopStopsCaptureWithoutError )
+{
+    auto device = std::make_shared<FakeInputHID>();
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    std::exception_ptr error;
+    int events = 0;
+    auto onEvent = [&events] ( KeyReport, unsigned int ) { ++events; };
+    auto onError = [&error] ( std::exception_ptr exc ) { error = exc; };
+
+    auto capture = std::async ( std::launch::async, [&] { keys.capture ( onEvent, onError ); } );
+
+    keys.stop();
+
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    capture.get();
+    EXPECT_EQ ( error, nullptr );
+    EXPECT_EQ ( events, 0 );
+}
+
+TEST_F ( KeyboardEventTest, StopInOnEventEndsCaptureWithoutError )
 {
     auto device = std::make_shared<FakeInputHID>();
     std::queue<input_event> data;
@@ -209,17 +238,87 @@ TEST_F ( KeyboardEventTest, StopRequestEndsCaptureWithoutError )
 
     unsigned int events = 0;
     bool errored = false;
-    auto onEvent = [&events] ( KeyReport, unsigned int ) {
+    auto onEvent = [&events, &keys] ( KeyReport, unsigned int ) {
         ++events;
-        hemiola::stopRequested = 1;
+        keys.stop();
     };
     auto onError = [&errored] ( std::exception_ptr ) { errored = true; };
 
     keys.capture ( onEvent, onError );
-    hemiola::stopRequested = 0;
 
     EXPECT_EQ ( events, 1u );
     EXPECT_FALSE ( errored );
+}
+
+TEST_F ( KeyboardEventTest, StopDuringReadDropsReturnedEvent )
+{
+    class BlockingInputHID : public hemiola::InputHID
+    {
+    public:
+        void open() override {}
+        void close() override {}
+
+        bool read ( input_event& event ) override
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_ReadStarted = true;
+            m_Cv.notify_all();
+            m_Cv.wait ( lock, [this] { return m_Release; } );
+            event = input_event { .type = EV_KEY, .code = KEY_A, .value = EV_MAKE };
+            return true;
+        }
+
+        void waitForRead()
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_Cv.wait ( lock, [this] { return m_ReadStarted; } );
+        }
+
+        void release()
+        {
+            std::lock_guard<std::mutex> lock ( m_Mutex );
+            m_Release = true;
+            m_Cv.notify_all();
+        }
+
+    private:
+        std::mutex m_Mutex;
+        std::condition_variable m_Cv;
+        bool m_ReadStarted { false };
+        bool m_Release { false };
+    };
+
+    auto device = std::make_shared<BlockingInputHID>();
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    std::exception_ptr error;
+    int events = 0;
+    auto capture = std::async ( std::launch::async, [&] {
+        keys.capture ( [&events] ( KeyReport, unsigned int ) { ++events; },
+                       [&error] ( std::exception_ptr exc ) { error = exc; } );
+    } );
+
+    device->waitForRead();
+    keys.stop();
+    device->release();
+
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    capture.get();
+    EXPECT_EQ ( events, 0 );
+    EXPECT_EQ ( error, nullptr );
+}
+
+TEST_F ( KeyboardEventTest, DisconnectCallsOnError )
+{
+    this->press (
+        KEY_A,
+        KeyReport { .modifiers = 0x00, .keys = KeyArray { 0x04, 0x00, 0x00, 0x00, 0x00, 0x00 } } );
+    this->release ( KEY_A, KeyReport {} );
+
+    this->run();
+    this->checkException();
+    this->checkData();
 }
 
 TEST_F ( KeyboardEventTest, InvalidKeyCodeTest )

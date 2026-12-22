@@ -27,6 +27,19 @@ sudo reboot
 
 To build the deb locally instead, see [Building Hemiola](docs/building.md).
 
+## Running Hemiola
+
+See [Setting Up HID and Running Hemiola](docs/hid.md) for HID setup, deb
+install, running as a service or in the foreground, and logs.
+
+### Stopping hemiola
+
+Pressing Ctrl+C in the SSH terminal, running `kill -TERM <pid>`, or closing the SSH session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
+
+Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
+
+SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
+
 ## Documentation
 
 - [Building Hemiola](docs/building.md): build dependencies, formatting, native,

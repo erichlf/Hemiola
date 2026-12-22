@@ -36,6 +36,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <queue>
 #include <stdexcept>
@@ -46,6 +47,8 @@
 
 // 300ms threshold in Hemiola plus margin for the timer thread to wake and emit.
 static constexpr auto kExpiryWait = std::chrono::milliseconds ( 450 );
+// Bound for a helper thread to finish, so a regression fails the test instead of hanging.
+static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
 
 class TestOutputHID : public hemiola::OutputHID
 {
@@ -71,6 +74,14 @@ public:
 
 private:
     mutable std::vector<hemiola::KeyReport> m_Reports;
+};
+
+class ThrowingOutputHID : public hemiola::OutputHID
+{
+public:
+    void open() override {}
+
+    void write ( const hemiola::KeyReport& ) const override { throw std::runtime_error ( "boom" ); }
 };
 
 struct HemiolaHarness
@@ -106,6 +117,7 @@ static void feedEvents ( const std::shared_ptr<hemiola::KeyTable>& keyTable,
 {
     auto device = std::make_shared<hemiola::FakeInputHID>();
     device->setData ( events );
+    device->setDisconnect ( true );
     hemiola::KeyboardEvents keyboardEvents ( keyTable, device );
     keyboardEvents.capture (
         [&hemiola] ( hemiola::KeyReport report, unsigned int key ) {
@@ -139,6 +151,13 @@ public:
     unsigned int writes() const { return m_Output->writes(); }
 
     const auto& captured() { return m_Hemiola->captured(); }
+
+    std::unique_ptr<hemiola::Hemiola> createHemiola()
+    {
+        return std::make_unique<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
+    }
+
+    std::string getWord ( const std::string& chord ) { return m_KeyChords->getWord ( chord ); }
 
 private:
     std::shared_ptr<hemiola::KeyTable> m_KeyTable;
@@ -485,28 +504,19 @@ TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
 
 TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
 {
-    class ThrowingOutput : public hemiola::OutputHID
-    {
-    public:
-        void open() override {}
-        void write ( const hemiola::KeyReport& ) const override
-        {
-            throw std::runtime_error ( "boom" );
-        }
-    };
-
     TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
     keyChords->buildMap();
-    auto output = std::make_shared<ThrowingOutput>();
+    auto output = std::make_shared<ThrowingOutputHID>();
 
     auto calls = std::make_shared<std::atomic<int>> ( 0 );
     std::weak_ptr<std::atomic<int>> weak = calls;
     // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
-        hemiola::Hemiola hemiola ( keyTable, keyChords, output );
-        hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output, [calls] ( std::exception_ptr ) {
+            ++*calls;
+        } );
 
         hemiola.addKey ( KEY_B );
         hemiola.addKey ( KEY_G );
@@ -519,6 +529,58 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
 
     calls.reset();
     EXPECT_TRUE ( weak.expired() );  // callback state released with Hemiola
+}
+
+TEST_F ( HemiolaTest, stopFromTimerErrorCallbackIsSafe )
+{
+    TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    keyChords->buildMap();
+    auto output = std::make_shared<ThrowingOutputHID>();
+
+    std::atomic<bool> callbackRan { false };
+    std::atomic<bool> stopReturned { false };
+    hemiola::Hemiola* active = nullptr;
+    hemiola::Hemiola hemiola ( keyTable, keyChords, output, [&] ( std::exception_ptr ) {
+        callbackRan = true;
+        active->stop();
+        stopReturned = true;
+    } );
+    active = &hemiola;
+
+    hemiola.addKey ( KEY_B );
+    hemiola.addKey ( KEY_G );
+    hemiola.run();
+    std::this_thread::sleep_for ( kExpiryWait );
+    hemiola.stop();
+
+    EXPECT_TRUE ( callbackRan.load() );
+    EXPECT_TRUE ( stopReturned.load() );
+}
+
+TEST_F ( HemiolaTest, timerErrorCallbackExceptionIsSwallowed )
+{
+    TempConfig config { "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n" };
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    keyChords->buildMap();
+    auto output = std::make_shared<ThrowingOutputHID>();
+
+    auto calls = std::make_shared<std::atomic<int>> ( 0 );
+    {
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output, [calls] ( std::exception_ptr ) {
+            ++*calls;
+            throw std::runtime_error ( "callback" );
+        } );
+
+        hemiola.addKey ( KEY_B );
+        hemiola.addKey ( KEY_G );
+        hemiola.run();
+        std::this_thread::sleep_for ( kExpiryWait );
+        EXPECT_NO_THROW ( hemiola.stop() );
+        EXPECT_EQ ( calls->load(), 1 );
+    }
 }
 
 TEST_F ( HemiolaTest, stopStopsTimer )
@@ -598,6 +660,34 @@ TEST_F ( HemiolaTest, expiredBatchDefersWhileNewerPendingKeyTrails )
 
     // No rewrite yet: B is expired but G is a newer pending key.
     EXPECT_TRUE ( h.output->reports().empty() );
+}
+
+TEST_F ( HemiolaTest, stopEndsTimerThread )
+{
+    auto hemiola = this->createHemiola();
+    hemiola->run();
+
+    auto stopFuture = std::async ( std::launch::async, [&hemiola] { hemiola->stop(); } );
+    ASSERT_EQ ( stopFuture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    stopFuture.get();
+
+    EXPECT_NO_THROW ( hemiola->stop() );
+}
+
+TEST_F ( HemiolaTest, destroyWithoutStopEndsTimerThread )
+{
+    auto destroyFuture = std::async ( std::launch::async, [this] {
+        auto hemiola = this->createHemiola();
+        hemiola->run();
+    } );
+    ASSERT_EQ ( destroyFuture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    destroyFuture.get();
+}
+
+TEST_F ( HemiolaTest, getWordWithoutSeparatorTest )
+{
+    EXPECT_EQ ( this->getWord ( "a" ), "a" );
+    EXPECT_EQ ( this->getWord ( "" ), "" );
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to

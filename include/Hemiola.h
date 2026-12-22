@@ -44,9 +44,20 @@ namespace hemiola
     public:
         using TimePoint = std::chrono::steady_clock::time_point;
 
+        /*!
+         * @brief Construct a Hemiola with key table, chords, output device and error callback.
+         * @param keyTable key table describing character representations
+         * @param keyChords map between chords and words
+         * @param output device to output keys to
+         * @param onError callback for output/timer errors
+         * @note Invoked from the capture thread and the timer thread, so it must be safe to call
+         *       concurrently. The callback and everything it captures must outlive this Hemiola;
+         *       exceptions from it are swallowed.
+         */
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
-                  std::shared_ptr<OutputHID> output );
+                  std::shared_ptr<OutputHID> output,
+                  std::function<void ( std::exception_ptr )> onError = {} );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;
         Hemiola& operator= ( const Hemiola& ) = delete;
@@ -67,13 +78,6 @@ namespace hemiola
          * @param key representation of key press
          */
         void handleEvent ( const KeyReport& report, unsigned int key );
-
-        /*!
-         * @brief Set callback for output/timer errors.
-         * @note Invoked from the input or timer thread. The callback and everything it
-         *       references must outlive this Hemiola; exceptions from it are swallowed.
-         */
-        void setOnError ( std::function<void ( std::exception_ptr )> onError );
 
         /*!
          * @brief State of one captured key code.
@@ -99,6 +103,7 @@ namespace hemiola
         /*!
          * @brief stop the timer thread and wait for it to exit
          * @post no output is written after this returns
+         * @note safe to call from the error callback; never joins the current thread
          */
         void stop();
 
@@ -182,18 +187,19 @@ namespace hemiola
         // Time threshold for outputting the key codes
         std::chrono::milliseconds m_TimeThreshold;
 
+        // Callback reported when the timer thread fails
+        std::function<void ( std::exception_ptr )> m_OnError;
+
+        // Flag indicating the timer thread should stop
+        std::atomic<bool> m_Stop { false };
+
         // Thread that runs the timer loop
         std::thread m_TimerThread;
-
-        // Flag that stops the timer loop on destruction
-        std::atomic<bool> m_Stop { false };
 
         // Mutex to protect access to the shared data structures
         std::mutex m_Mutex;
         // Lock order is m_OutputMutex then m_Mutex wherever both are held.
         std::mutex m_OutputMutex;
-
-        std::function<void ( std::exception_ptr )> m_OnError;
     };
 
 }

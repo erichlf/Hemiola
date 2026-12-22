@@ -48,19 +48,16 @@ static bool eraseModSequence ( std::vector<unsigned int>& modSequence, unsigned 
 
 hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
                             std::shared_ptr<KeyChords> keyChords,
-                            std::shared_ptr<OutputHID> output )
+                            std::shared_ptr<OutputHID> output,
+                            std::function<void ( std::exception_ptr )> onError )
     : m_Captured {}
     , m_KeyTable { std::move ( keyTable ) }
     , m_KeyChords { std::move ( keyChords ) }
     , m_Output { output }
     , m_ModSequence {}
     , m_TimeThreshold { 300 }
+    , m_OnError { std::move ( onError ) }
 {}
-
-void hemiola::Hemiola::setOnError ( std::function<void ( std::exception_ptr )> onError )
-{
-    m_OnError = std::move ( onError );
-}
 
 hemiola::Hemiola::~Hemiola()
 {
@@ -69,8 +66,8 @@ hemiola::Hemiola::~Hemiola()
 
 void hemiola::Hemiola::stop()
 {
-    m_Stop = true;
-    if ( m_TimerThread.joinable() ) {
+    m_Stop.store ( true );
+    if ( m_TimerThread.joinable() && m_TimerThread.get_id() != std::this_thread::get_id() ) {
         m_TimerThread.join();
     }
 }
@@ -305,119 +302,129 @@ void hemiola::Hemiola::emitBackspace() const
 void hemiola::Hemiola::run()
 {
     m_TimerThread = std::thread ( [&] {
-        while ( !m_Stop ) {
-            struct ExpiredKey
-            {
-                TimePoint time;
-                unsigned int keyCode;
-                uint8_t modifiers;
-                unsigned int count;
-            };
-            std::vector<ExpiredKey> expired;
-            std::exception_ptr error;
+        try {
+            while ( !m_Stop.load() ) {
+                struct ExpiredKey
+                {
+                    TimePoint time;
+                    unsigned int keyCode;
+                    uint8_t modifiers;
+                    unsigned int count;
+                };
+                std::vector<ExpiredKey> expired;
+                std::exception_ptr error;
 
-            {
-                // Lock order: m_OutputMutex then m_Mutex when both are needed.
-                std::lock_guard<std::mutex> outLock ( m_OutputMutex );
-                std::lock_guard<std::mutex> lock ( m_Mutex );
-                if ( m_Stop ) {
+                {
+                    // Lock order: m_OutputMutex then m_Mutex when both are needed.
+                    std::lock_guard<std::mutex> outLock ( m_OutputMutex );
+                    std::lock_guard<std::mutex> lock ( m_Mutex );
+                    if ( m_Stop.load() ) {
+                        break;
+                    }
+
+                    TimePoint newestExpired {};
+                    bool foundExpired = false;
+                    for ( const auto& [keyCode, cap] : m_Captured ) {
+                        if ( std::chrono::steady_clock::now() - cap.time >= m_TimeThreshold ) {
+                            expired.push_back ( { cap.time, keyCode, cap.modifiers, cap.count } );
+                            if ( !foundExpired || newestExpired < cap.time ) {
+                                newestExpired = cap.time;
+                                foundExpired = true;
+                            }
+                        }
+                    }
+
+                    bool hasNewer = false;
+                    if ( foundExpired ) {
+                        for ( const auto& [keyCode, cap] : m_Captured ) {
+                            ( void )keyCode;
+                            if ( cap.time > newestExpired ) {
+                                hasNewer = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if ( !expired.empty() && !hasNewer ) {
+                        std::sort (
+                            expired.begin(),
+                            expired.end(),
+                            [] ( const auto& a, const auto& b ) { return a.time < b.time; } );
+
+                        std::string base;
+                        std::string specials;
+                        unsigned int rawLength = 0;
+                        std::vector<std::pair<unsigned int, uint8_t>> rawKeys;
+                        for ( const auto& e : expired ) {
+                            const auto name = m_KeyChords->specialName ( e.keyCode );
+                            const auto keyText = m_KeyTable->charKeys ( e.keyCode );
+                            if ( name.empty() ) {
+                                base += keyText;
+                            } else {
+                                // Pressed encoding uses the first configured name for shared keys.
+                                specials += "+" + name;
+                            }
+
+                            // Erase only printable keys and non-special space/enter/tab that the
+                            // host saw. Replay those plus suppressed control specials; other <...>
+                            // tokens are neither counted nor replayed.
+                            const bool printable = !keyText.empty() && keyText.front() != '<';
+                            const bool rawControl = keyText == "<SPACE/>" || keyText == "<ENTER/>"
+                                                    || keyText == "<TAB/>";
+                            const bool suppressedControlSpecial
+                                = !name.empty() && !keyText.empty() && keyText.front() == '<';
+                            if ( printable || ( rawControl && name.empty() ) ) {
+                                const unsigned int unit
+                                    = printable ? static_cast<unsigned int> ( keyText.size() ) : 1u;
+                                rawLength += unit * e.count;
+                            }
+                            if ( printable || rawControl || suppressedControlSpecial ) {
+                                for ( unsigned int i = 0; i < e.count; ++i ) {
+                                    rawKeys.emplace_back ( e.keyCode, e.modifiers );
+                                }
+                            }
+                        }
+
+                        for ( const auto& e : expired ) {
+                            m_Captured.erase ( e.keyCode );
+                        }
+
+                        const std::string chord = base + specials;
+                        const std::string word = m_KeyChords->getWord ( chord );
+                        try {
+                            for ( unsigned int i = 0; i < rawLength; ++i ) {
+                                emitBackspace();
+                            }
+
+                            if ( word == chord ) {
+                                for ( const auto& [keyCode, mods] : rawKeys ) {
+                                    emitKey ( keyCode, mods );
+                                }
+                            } else {
+                                for ( const auto& charKey : word ) {
+                                    emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ),
+                                              0 );
+                                }
+                            }
+                        } catch ( ... ) {
+                            error = std::current_exception();
+                        }
+                    }
+                }
+
+                if ( error ) {
+                    LOG ( ERROR, "Exception caught in timer thread" );
+                    m_Stop.store ( true );
+                    handleError ( error );
                     break;
                 }
 
-                TimePoint newestExpired {};
-                bool foundExpired = false;
-                for ( const auto& [keyCode, cap] : m_Captured ) {
-                    if ( std::chrono::steady_clock::now() - cap.time >= m_TimeThreshold ) {
-                        expired.push_back ( { cap.time, keyCode, cap.modifiers, cap.count } );
-                        if ( !foundExpired || newestExpired < cap.time ) {
-                            newestExpired = cap.time;
-                            foundExpired = true;
-                        }
-                    }
-                }
-
-                bool hasNewer = false;
-                if ( foundExpired ) {
-                    for ( const auto& [keyCode, cap] : m_Captured ) {
-                        ( void )keyCode;
-                        if ( cap.time > newestExpired ) {
-                            hasNewer = true;
-                            break;
-                        }
-                    }
-                }
-
-                if ( !expired.empty() && !hasNewer ) {
-                    std::sort ( expired.begin(),
-                                expired.end(),
-                                [] ( const auto& a, const auto& b ) { return a.time < b.time; } );
-
-                    std::string base;
-                    std::string specials;
-                    unsigned int rawLength = 0;
-                    std::vector<std::pair<unsigned int, uint8_t>> rawKeys;
-                    for ( const auto& e : expired ) {
-                        const auto name = m_KeyChords->specialName ( e.keyCode );
-                        const auto keyText = m_KeyTable->charKeys ( e.keyCode );
-                        if ( name.empty() ) {
-                            base += keyText;
-                        } else {
-                            // Pressed encoding uses the first configured name for shared keys.
-                            specials += "+" + name;
-                        }
-
-                        // Erase only printable keys and non-special space/enter/tab that the
-                        // host saw. Replay those plus suppressed control specials; other <...>
-                        // tokens are neither counted nor replayed.
-                        const bool printable = !keyText.empty() && keyText.front() != '<';
-                        const bool rawControl
-                            = keyText == "<SPACE/>" || keyText == "<ENTER/>" || keyText == "<TAB/>";
-                        const bool suppressedControlSpecial
-                            = !name.empty() && !keyText.empty() && keyText.front() == '<';
-                        if ( printable || ( rawControl && name.empty() ) ) {
-                            const unsigned int unit
-                                = printable ? static_cast<unsigned int> ( keyText.size() ) : 1u;
-                            rawLength += unit * e.count;
-                        }
-                        if ( printable || rawControl || suppressedControlSpecial ) {
-                            for ( unsigned int i = 0; i < e.count; ++i ) {
-                                rawKeys.emplace_back ( e.keyCode, e.modifiers );
-                            }
-                        }
-                    }
-
-                    for ( const auto& e : expired ) {
-                        m_Captured.erase ( e.keyCode );
-                    }
-
-                    const std::string chord = base + specials;
-                    const std::string word = m_KeyChords->getWord ( chord );
-                    try {
-                        for ( unsigned int i = 0; i < rawLength; ++i ) {
-                            emitBackspace();
-                        }
-
-                        if ( word == chord ) {
-                            for ( const auto& [keyCode, mods] : rawKeys ) {
-                                emitKey ( keyCode, mods );
-                            }
-                        } else {
-                            for ( const auto& charKey : word ) {
-                                emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ),
-                                          0 );
-                            }
-                        }
-                    } catch ( ... ) {
-                        error = std::current_exception();
-                    }
-                }
+                std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
             }
-
-            if ( error ) {
-                handleError ( error );
-            }
-
-            std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
+        } catch ( ... ) {
+            LOG ( ERROR, "Exception caught in timer thread" );
+            m_Stop.store ( true );
+            handleError ( std::current_exception() );
         }
     } );
 }
