@@ -346,8 +346,7 @@ TEST ( LoggerTest, settingsChordThresholdSteadyClockMaxPlusOneUsesDefault )
 
 TEST ( LoggerTest, settingsChordThresholdBeyondStollRangeUsesDefault )
 {
-    const auto result
-        = chordThresholdWithSettings ( "chord_threshold_ms: 9223372036854775808\n" );
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: 9223372036854775808\n" );
     EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
     EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
 }

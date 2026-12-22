@@ -72,8 +72,9 @@ namespace
             entries = sink->entries();
         }
         // Keep later logging in this test binary safe after shutdown.
-        spdlog::set_default_logger ( std::make_shared<spdlog::logger> (
-            "", std::make_shared<spdlog::sinks::null_sink_mt>() ) );
+        spdlog::set_default_logger (
+            std::make_shared<spdlog::logger> ( "",
+                                               std::make_shared<spdlog::sinks::null_sink_mt>() ) );
         return entries;
     }
 
@@ -230,8 +231,7 @@ TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
         std::filesystem::path dir {
             std::filesystem::temp_directory_path()
             / ( "hemiola-empty-"
-                + std::to_string (
-                    std::chrono::steady_clock::now().time_since_epoch().count() ) )
+                + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) )
         };
         std::filesystem::path original { std::filesystem::current_path() };
 
