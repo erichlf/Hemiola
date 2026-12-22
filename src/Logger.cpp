@@ -69,10 +69,13 @@ namespace
                                          + " record(s) since last report";
                 spdlog::details::log_msg report (
                     spdlog::source_loc {},
-                    spdlog::string_view_t ( "hemiola", 7 ),
+                    spdlog::string_view_t ( "hemiola", sizeof ( "hemiola" ) - 1 ),
                     spdlog::level::warn,
                     spdlog::string_view_t ( text.data(), text.size() ) );
                 writeToInner ( report );
+                // writeToInner has no success signal; a failed format
+                // intentionally consumes the count so the same drops are not
+                // reported again on every flush.
                 m_LastOverrun = overrun;
             } catch ( ... ) {
                 // Logging must never crash Hemiola.

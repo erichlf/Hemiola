@@ -65,14 +65,16 @@ namespace
 
         void waitUntilBlocked()
         {
-            std::unique_lock<std::mutex> lock ( m_Mutex );
-            m_Cv.wait ( lock, [this] { return m_Blocked; } );
+            std::unique_lock<std::mutex> lock ( m_StateMutex );
+            const bool blocked = m_Cv.wait_for (
+                lock, std::chrono::seconds ( 5 ), [this] { return m_FirstEntrySeen; } );
+            ASSERT_TRUE ( blocked );
         }
 
         void release()
         {
             {
-                std::lock_guard<std::mutex> lock ( m_Mutex );
+                std::lock_guard<std::mutex> lock ( m_StateMutex );
                 m_Released = true;
             }
             m_Cv.notify_all();
@@ -80,18 +82,18 @@ namespace
 
         std::vector<Entry> entries() const
         {
-            std::lock_guard<std::mutex> lock ( m_Mutex );
+            std::lock_guard<std::mutex> lock ( m_StateMutex );
             return m_Entries;
         }
 
     protected:
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
-            std::unique_lock<std::mutex> lock ( m_Mutex );
+            std::unique_lock<std::mutex> lock ( m_StateMutex );
             m_Entries.push_back (
                 Entry { std::string ( msg.payload.data(), msg.payload.size() ), msg.level } );
-            if ( !m_Blocked ) {
-                m_Blocked = true;
+            if ( !m_FirstEntrySeen ) {
+                m_FirstEntrySeen = true;
                 m_Cv.notify_all();
                 m_Cv.wait ( lock, [this] { return m_Released; } );
             }
@@ -100,9 +102,12 @@ namespace
         void flush_() override {}
 
     private:
-        mutable std::mutex m_Mutex;
+        // Deliberately separate from the base-sink mutex, which the worker holds
+        // across the blocking wait in sink_it_; this mutex lets the test thread
+        // signal release and inspect state while the worker is blocked.
+        mutable std::mutex m_StateMutex;
         std::condition_variable m_Cv;
-        bool m_Blocked = false;
+        bool m_FirstEntrySeen = false;
         bool m_Released = false;
         std::vector<Entry> m_Entries;
     };
@@ -306,7 +311,10 @@ TEST ( LoggerTest, queueOverflowReportsDropSummary )
         LOG ( INFO, "queued" );
     }
     sink->release();
+    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
     while ( spdlog::thread_pool()->queue_size() != 0 ) {
+        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
+            << "worker did not drain the queue";
         std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
     }
     spdlog::set_level ( spdlog::level::off );
