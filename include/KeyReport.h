@@ -31,6 +31,8 @@ namespace hemiola
      */
     struct KeyReport
     {
+        // Modifier usages 0xE0-0xE7 appear in both modifiers and bitmap;
+        // change them through the setters so the two stay consistent.
         /*!
          * @modifier hex codes (bit 0 is L CTRL, bit 1 is L SHIFT, bit 2 is L ALT, bit 3 is L GUI,
          *                      bit 4 is R CTRL, bit 5 is R SHIFT, bit 6 is R ALT, and bit 7 is R

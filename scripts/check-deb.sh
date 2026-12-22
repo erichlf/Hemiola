@@ -128,8 +128,8 @@ require_content "usr/bin/hemiola"
 require_content "usr/bin/hemiola_usb"
 require_content_regex "^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.${version_re}\$" \
     "$lib_name under /usr/lib/**/hemiola"
-require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.0$' \
-    "libhemiolalib.so.0 under /usr/lib/**/hemiola"
+require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.1$' \
+    "libhemiolalib.so.1 under /usr/lib/**/hemiola"
 require_content_regex '^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so$' \
     "libhemiolalib.so under /usr/lib/**/hemiola"
 for header in "$repo_root"/include/*.h; do
@@ -173,13 +173,13 @@ lib_path="$lib_dir/$lib_name"
 if ! test -f "$lib_path" || test -L "$lib_path"; then
     fail "$lib_name is not a regular file"
 fi
-for link in libhemiolalib.so.0 libhemiolalib.so; do
+for link in libhemiolalib.so.1 libhemiolalib.so; do
     test -L "$lib_dir/$link" || fail "$link is not a symlink"
 done
-[ "$(readlink "$lib_dir/libhemiolalib.so.0")" = "$lib_name" ] ||
-    fail "libhemiolalib.so.0 does not point to $lib_name"
-[ "$(readlink "$lib_dir/libhemiolalib.so")" = "libhemiolalib.so.0" ] ||
-    fail "libhemiolalib.so does not point to libhemiolalib.so.0"
+[ "$(readlink "$lib_dir/libhemiolalib.so.1")" = "$lib_name" ] ||
+    fail "libhemiolalib.so.1 does not point to $lib_name"
+[ "$(readlink "$lib_dir/libhemiolalib.so")" = "libhemiolalib.so.1" ] ||
+    fail "libhemiolalib.so does not point to libhemiolalib.so.1"
 
 for man_page in hemiola.1 hemiola_usb.1; do
     man_path="$root_dir/usr/share/man/man1/${man_page}.gz"
@@ -190,7 +190,7 @@ for man_page in hemiola.1 hemiola_usb.1; do
 done
 
 soname="$(readelf -d "$lib_path" | sed -n 's/.*(SONAME).*Library soname: \[\(.*\)\]/\1/p')"
-[ "$soname" = "libhemiolalib.so.0" ] || fail "SONAME is not libhemiolalib.so.0: $soname"
+[ "$soname" = "libhemiolalib.so.1" ] || fail "SONAME is not libhemiolalib.so.1: $soname"
 
 rpath="$(readelf -d "$hemiola_bin" | sed -n 's/.*(R\(UN\)\?PATH).*Library r\(un\)\?path: \[\(.*\)\]/\3/p')"
 expected_rpath="\$ORIGIN/../${lib_rel}/hemiola"

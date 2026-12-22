@@ -33,6 +33,10 @@ REPORT_SIZE = 33
 def report(modifier=0, usages=()):
     data = bytearray(REPORT_SIZE)
     data[0] = modifier
+    for bit in range(8):
+        if modifier & (1 << bit):
+            usage = 0xE0 + bit
+            data[1 + (usage >> 3)] |= 1 << (usage & 7)
     for usage in usages:
         data[1 + (usage >> 3)] |= 1 << (usage & 7)
     return bytes(data)
