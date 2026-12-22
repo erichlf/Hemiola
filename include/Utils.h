@@ -27,6 +27,16 @@
 #include <stdio.h>
 
 #include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <fcntl.h>
+#include <limits>
+#include <poll.h>
+#include <string>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 // these event.value-s aren't defined in <linux/input.h> ?
 #define EV_BREAK 0   // when key released
@@ -72,21 +82,154 @@ namespace hemiola
     /*!
      * @brief executes a given command
      * @param cmd the command to execute
+     * @param timeout maximum runtime; zero disables the timeout
      * @return the result of the executed command
-     * @throw ExecutionException if the execution of the process fails
+     * @throw ExecutionException if the command times out or exits unsuccessfully
      */
-    static inline std::string execute ( const std::string& cmd )
+    static inline std::string execute ( const std::string& cmd,
+                                        const std::chrono::milliseconds timeout
+                                        = std::chrono::milliseconds ( 0 ) )
     {
-        FILE* pipe = popen ( cmd.c_str(), "r" );
-        if ( !pipe )
-            throw ExecutionException ( "popen error", errno );
-        char buffer [4096];  // POSIX compliance suggests lines shouldn't be longer than this
-        std::string result = "";
-        while ( !feof ( pipe ) ) {
-            if ( fgets ( buffer, sizeof ( buffer ), pipe ) != NULL )
-                result += buffer;
+        int pipeFds [2];
+        if ( pipe ( pipeFds ) != 0 ) {
+            throw ExecutionException ( "pipe error", errno );
         }
-        pclose ( pipe );
+
+        const pid_t child = fork();
+        if ( child < 0 ) {
+            const int code = errno;
+            ( void )close ( pipeFds [0] );
+            ( void )close ( pipeFds [1] );
+            throw ExecutionException ( "fork error", code );
+        }
+
+        if ( child == 0 ) {
+            ( void )setpgid ( 0, 0 );
+            ( void )close ( pipeFds [0] );
+            if ( dup2 ( pipeFds [1], STDOUT_FILENO ) < 0 ) {
+                _exit ( 127 );
+            }
+            ( void )close ( pipeFds [1] );
+            execl ( "/bin/sh", "sh", "-c", cmd.c_str(), static_cast<char*> ( nullptr ) );
+            _exit ( 127 );
+        }
+
+        ( void )close ( pipeFds [1] );
+        ( void )setpgid ( child, child );
+
+        const int flags = fcntl ( pipeFds [0], F_GETFL, 0 );
+        if ( flags >= 0 ) {
+            ( void )fcntl ( pipeFds [0], F_SETFL, flags | O_NONBLOCK );
+        }
+
+        auto terminateChild = [child]() {
+            if ( getpgid ( child ) == child ) {
+                ( void )kill ( -child, SIGKILL );
+            }
+            ( void )kill ( child, SIGKILL );
+            int status = 0;
+            while ( waitpid ( child, &status, 0 ) < 0 && errno == EINTR ) {
+            }
+        };
+
+        const bool hasTimeout = timeout.count() > 0;
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        std::string result;
+        bool timedOut = false;
+        char buffer [4096];
+
+        while ( true ) {
+            int remaining = -1;
+            if ( hasTimeout ) {
+                const auto now = std::chrono::steady_clock::now();
+                if ( now >= deadline ) {
+                    timedOut = true;
+                    break;
+                }
+                const auto millis
+                    = std::chrono::duration_cast<std::chrono::milliseconds> ( deadline - now )
+                          .count();
+                remaining = millis > std::numeric_limits<int>::max()
+                                ? std::numeric_limits<int>::max()
+                                : static_cast<int> ( millis );
+            }
+
+            pollfd fd { pipeFds [0], POLLIN, 0 };
+            const int ready = poll ( &fd, 1, remaining );
+            if ( ready < 0 ) {
+                if ( errno == EINTR ) {
+                    continue;
+                }
+                const int code = errno;
+                ( void )close ( pipeFds [0] );
+                terminateChild();
+                throw ExecutionException ( "poll error", code );
+            }
+            if ( ready == 0 ) {
+                timedOut = true;
+                break;
+            }
+
+            const ssize_t bytes = read ( pipeFds [0], buffer, sizeof ( buffer ) );
+            if ( bytes > 0 ) {
+                result.append ( buffer, static_cast<std::size_t> ( bytes ) );
+            } else if ( bytes == 0 ) {
+                break;
+            } else if ( errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK ) {
+                continue;
+            } else {
+                const int code = errno;
+                ( void )close ( pipeFds [0] );
+                terminateChild();
+                throw ExecutionException ( "read error", code );
+            }
+        }
+
+        ( void )close ( pipeFds [0] );
+
+        if ( timedOut ) {
+            terminateChild();
+            throw ExecutionException ( "command timed out", ETIMEDOUT );
+        }
+
+        int status = 0;
+        while ( true ) {
+            const pid_t waited = waitpid ( child, &status, hasTimeout ? WNOHANG : 0 );
+            if ( waited == child ) {
+                break;
+            }
+            if ( waited < 0 ) {
+                if ( errno == EINTR ) {
+                    continue;
+                }
+                throw ExecutionException ( "waitpid error", errno );
+            }
+            if ( !hasTimeout || std::chrono::steady_clock::now() >= deadline ) {
+                terminateChild();
+                throw ExecutionException ( "command timed out", ETIMEDOUT );
+            }
+            pollfd idle { -1, 0, 0 };
+            const auto remaining
+                = std::chrono::duration_cast<std::chrono::milliseconds> (
+                      deadline - std::chrono::steady_clock::now() )
+                      .count();
+            ( void )poll ( &idle, 0, remaining > 0 ? static_cast<int> ( remaining ) : 1 );
+        }
+
+        if ( WIFEXITED ( status ) ) {
+            const int exitStatus = WEXITSTATUS ( status );
+            if ( exitStatus != 0 ) {
+                throw ExecutionException ( "command exited with status "
+                                               + std::to_string ( exitStatus ),
+                                           exitStatus );
+            }
+        } else if ( WIFSIGNALED ( status ) ) {
+            const int signal = WTERMSIG ( status );
+            throw ExecutionException ( "command terminated by signal " + std::to_string ( signal ),
+                                       signal );
+        } else {
+            throw ExecutionException ( "command did not exit normally", 0 );
+        }
 
         return result;
     }

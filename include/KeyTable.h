@@ -165,6 +165,13 @@ namespace hemiola
          */
         unsigned int getKeyCode ( const std::string& key ) const;
 
+        /*!
+         * @brief Get every key code for the given key string representation
+         * @param key The string representation to look up
+         * @return all key codes corresponding to the key string representation
+         */
+        std::vector<unsigned int> getKeyCodes ( const std::string& key ) const;
+
     private:
         /*!
          * @brief check if the key is a modifier matching the predicate
@@ -189,7 +196,7 @@ namespace hemiola
         /*!
          * Reverse lookup for the character map;
          */
-        std::unordered_map<std::string, unsigned int> m_KeyCodeMap;
+        std::unordered_map<std::string, std::vector<unsigned int>> m_KeyCodeMap;
 
         /*!
          * @brief Function Keys these will have slightly different representation since

@@ -45,6 +45,7 @@ namespace
     constexpr unsigned long kKeysymMarker = 0x0B00ul;
 
     constexpr std::size_t kMinPrintableEntries = 30;
+    constexpr std::chrono::milliseconds kDiscoveryTimeout { 5000 };
 
     std::optional<unsigned long> parseUnsigned ( const std::string& token, const int base )
     {
@@ -60,6 +61,47 @@ namespace
         } catch ( const std::out_of_range& ) {
             return std::nullopt;
         }
+    }
+
+    std::optional<std::string> keysymToUtf8 ( unsigned long value )
+    {
+        unsigned long codepoint = 0;
+        if ( value >= 0x01000000ul && value <= 0x0110fffful ) {
+            codepoint = value & 0x00fffffful;
+        } else {
+            if ( ( value & kKeysymMarker ) == kKeysymMarker ) {
+                value &= ~kKeysymMarker;
+            }
+            if ( value >= 0x20ul && value <= 0x7eul ) {
+                codepoint = value;
+            } else if ( value >= 0xa0ul && value <= 0xfful ) {
+                codepoint = value;
+            } else {
+                return std::nullopt;
+            }
+        }
+
+        if ( codepoint > 0x10fffful || ( codepoint >= 0xd800ul && codepoint <= 0xdffful ) ) {
+            return std::nullopt;
+        }
+
+        std::string utf8;
+        if ( codepoint <= 0x7ful ) {
+            utf8.push_back ( static_cast<char> ( codepoint ) );
+        } else if ( codepoint <= 0x7fful ) {
+            utf8.push_back ( static_cast<char> ( 0xc0ul | ( codepoint >> 6 ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( codepoint & 0x3ful ) ) );
+        } else if ( codepoint <= 0xfffful ) {
+            utf8.push_back ( static_cast<char> ( 0xe0ul | ( codepoint >> 12 ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( ( codepoint >> 6 ) & 0x3ful ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( codepoint & 0x3ful ) ) );
+        } else {
+            utf8.push_back ( static_cast<char> ( 0xf0ul | ( codepoint >> 18 ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( ( codepoint >> 12 ) & 0x3ful ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( ( codepoint >> 6 ) & 0x3ful ) ) );
+            utf8.push_back ( static_cast<char> ( 0x80ul | ( codepoint & 0x3ful ) ) );
+        }
+        return utf8;
     }
 }  // namespace
 
@@ -120,16 +162,12 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
             continue;
         }
 
-        unsigned long value = *parsedValue;
-        if ( ( value & kKeysymMarker ) == kKeysymMarker ) {
-            value &= ~kKeysymMarker;
-        }
-        if ( value < 0x20ul || value > 0x7eul ) {
+        const auto symbol = keysymToUtf8 ( *parsedValue );
+        if ( !symbol ) {
             continue;
         }
 
-        result [static_cast<unsigned int> ( *keyValue )]
-            = std::string ( 1, static_cast<char> ( value ) );
+        result [static_cast<unsigned int> ( *keyValue )] = *symbol;
     }
 
     return result;
@@ -184,8 +222,14 @@ std::optional<CharMap> hemiola::buildKeyMap ( const std::string& output )
 
 std::optional<CharMap> hemiola::discoverKeyMap()
 {
+    return discoverKeyMap ( COMMAND_STR_DUMPKEYS, kDiscoveryTimeout );
+}
+
+std::optional<CharMap> hemiola::discoverKeyMap ( const std::string& command,
+                                                 const std::chrono::milliseconds timeout )
+{
     try {
-        const std::string output = execute ( COMMAND_STR_DUMPKEYS );
+        const std::string output = execute ( command, timeout );
         return buildKeyMap ( output );
     } catch ( const ExecutionException& exc ) {
         LOG ( ERROR,

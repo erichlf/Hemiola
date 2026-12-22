@@ -25,6 +25,7 @@
 #include "Logger.h"
 #include "Utils.h"
 
+#include <algorithm>
 #include <bitset>
 #include <cassert>
 #include <sstream>
@@ -130,13 +131,9 @@ hemiola::KeyTable::KeyTable()
 }
 
 hemiola::KeyTable::KeyTable ( const CharMap& charMap )
-    : m_CharKeys {}
+    : m_CharKeys { defaultCharKeys() }
     , m_KeyCodeMap {}
 {
-    for ( const auto& [key, placeholder] : specialCharKeys() ) {
-        m_CharKeys [key] = placeholder;
-    }
-
     for ( const auto& [key, keyRep] : charMap ) {
         if ( isPrintableCharKey ( key ) ) {
             m_CharKeys [key] = keyRep;
@@ -150,11 +147,17 @@ void hemiola::KeyTable::buildKeyCodeMap()
 {
     m_KeyCodeMap.clear();
     for ( const auto& [key, keyRep] : m_CharKeys ) {
-        m_KeyCodeMap [keyRep] = key;
+        m_KeyCodeMap [keyRep].push_back ( key );
     }
 
     for ( const auto& [key, keyRep] : m_ModKeys ) {
-        m_KeyCodeMap [keyRep] = key;
+        m_KeyCodeMap [keyRep].push_back ( key );
+    }
+
+    for ( auto& entry : m_KeyCodeMap ) {
+        auto& keyCodes = entry.second;
+        std::sort ( keyCodes.begin(), keyCodes.end() );
+        keyCodes.erase ( std::unique ( keyCodes.begin(), keyCodes.end() ), keyCodes.end() );
     }
 }
 
@@ -225,11 +228,12 @@ uint8_t hemiola::KeyTable::modToHex ( const unsigned int code ) const
 
 unsigned int hemiola::KeyTable::getKeyCode ( const std::string& keyRep ) const
 {
-    unsigned int keyCode = KEY_RESERVED;
+    const auto keyCodes = getKeyCodes ( keyRep );
+    return keyCodes.empty() ? KEY_RESERVED : keyCodes.front();
+}
 
-    if ( m_KeyCodeMap.count ( keyRep ) > 0 ) {
-        keyCode = m_KeyCodeMap.at ( keyRep );
-    }
-
-    return keyCode;
+std::vector<unsigned int> hemiola::KeyTable::getKeyCodes ( const std::string& keyRep ) const
+{
+    const auto it = m_KeyCodeMap.find ( keyRep );
+    return it == m_KeyCodeMap.end() ? std::vector<unsigned int> {} : it->second;
 }

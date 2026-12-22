@@ -17,9 +17,11 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
+#include "Exceptions.h"
 #include "KeyMapLoader.h"
 #include "KeyTable.h"
 #include "Logger.h"
+#include "Utils.h"
 
 #include <gtest/gtest.h>
 #include <linux/input-event-codes.h>
@@ -27,6 +29,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -113,7 +116,7 @@ TEST_F ( KeyMapLoaderTest, ignoresPrefixedMalformedAndNonPrintableLines )
     EXPECT_EQ ( azerty.at ( KEY_Q ), "a" );
     EXPECT_EQ ( azerty.at ( KEY_A ), "q" );
     EXPECT_EQ ( azerty.at ( KEY_1 ), "&" );
-    EXPECT_EQ ( azerty.count ( KEY_GRAVE ), 0u );
+    EXPECT_EQ ( azerty.at ( KEY_GRAVE ), "\xC2\xB2" );
     EXPECT_EQ ( azerty.at ( KEY_KP1 ), "{" );
 
     const auto garbage = hemiola::parseDumpkeys ( readFixture ( "dumpkeys_garbage.txt" ) );
@@ -126,8 +129,24 @@ TEST_F ( KeyMapLoaderTest, ignoresPrefixedMalformedAndNonPrintableLines )
         "keycode 31 = 0x0073zz\n"
         "keycode 32 = 0x007f\n"
         "keycode 33 = 0x00e9\n" );
-    EXPECT_EQ ( mixed.size(), 1u );
+    EXPECT_EQ ( mixed.size(), 2u );
     EXPECT_EQ ( mixed.at ( KEY_A ), "a" );
+    EXPECT_EQ ( mixed.at ( KEY_F ), "\xC3\xA9" );
+}
+
+TEST_F ( KeyMapLoaderTest, preservesNonAsciiBaseSymbols )
+{
+    const auto parsed = hemiola::parseDumpkeys (
+        "keycode 41 = 0x00b2\n"
+        "keycode 30 = 0x00e9\n"
+        "keycode 31 = 0x010000e9\n"
+        "keycode 32 = 0x0080\n"
+        "keycode 33 = 0x0100\n" );
+
+    EXPECT_EQ ( parsed.size(), 3u );
+    EXPECT_EQ ( parsed.at ( KEY_GRAVE ), "\xC2\xB2" );
+    EXPECT_EQ ( parsed.at ( KEY_A ), "\xC3\xA9" );
+    EXPECT_EQ ( parsed.at ( KEY_S ), "\xC3\xA9" );
 }
 
 TEST_F ( KeyMapLoaderTest, ignoresOverflowingKeycodeInEitherOrder )
@@ -180,8 +199,10 @@ TEST_F ( KeyMapLoaderTest, azertyAndDvorakChangeCharactersAndReverseMap )
     EXPECT_EQ ( azerty.getKeyCode ( "a" ), KEY_Q );
     EXPECT_EQ ( azerty.getKeyCode ( "q" ), KEY_A );
     EXPECT_EQ ( azerty.getKeyCode ( "&" ), KEY_1 );
-    EXPECT_FALSE ( azerty.isCharKey ( KEY_GRAVE ) );
+    EXPECT_TRUE ( azerty.isCharKey ( KEY_GRAVE ) );
+    EXPECT_EQ ( azerty.charKeys ( KEY_GRAVE ), "\xC2\xB2" );
     EXPECT_EQ ( azerty.getKeyCode ( "`" ), KEY_RESERVED );
+    EXPECT_EQ ( azerty.getKeyCode ( "\xC2\xB2" ), KEY_GRAVE );
 
     const hemiola::KeyTable dvorak (
         hemiola::parseDumpkeys ( readFixture ( "dumpkeys_dvorak.txt" ) ) );
@@ -190,6 +211,33 @@ TEST_F ( KeyMapLoaderTest, azertyAndDvorakChangeCharactersAndReverseMap )
     EXPECT_EQ ( dvorak.getKeyCode ( "o" ), KEY_S );
     EXPECT_EQ ( dvorak.getKeyCode ( "s" ), KEY_SEMICOLON );
     EXPECT_FALSE ( dvorak.isCharKey ( KEY_KP1 ) );
+}
+
+TEST_F ( KeyMapLoaderTest, reverseLookupKeepsEveryKeyCodeForCharacter )
+{
+    hemiola::CharMap layout;
+    layout [KEY_A] = "q";
+    layout [KEY_Q] = "q";
+    const hemiola::KeyTable table ( layout );
+
+    const auto codes = table.getKeyCodes ( "q" );
+    ASSERT_EQ ( codes.size(), 2u );
+    EXPECT_NE ( std::find ( codes.begin(), codes.end(), KEY_A ), codes.end() );
+    EXPECT_NE ( std::find ( codes.begin(), codes.end(), KEY_Q ), codes.end() );
+    EXPECT_TRUE ( table.getKeyCodes ( "missing" ).empty() );
+}
+
+TEST_F ( KeyMapLoaderTest, discoveredTableKeepsDefaultPrintableKeysMissingFromMap )
+{
+    hemiola::CharMap partial;
+    partial [KEY_Q] = "@";
+    const hemiola::KeyTable table ( partial );
+
+    EXPECT_EQ ( table.charKeys ( KEY_A ), "a" );
+    EXPECT_EQ ( table.charKeys ( KEY_W ), "w" );
+    EXPECT_EQ ( table.charKeys ( KEY_Q ), "@" );
+    EXPECT_EQ ( table.getKeyCode ( "a" ), KEY_A );
+    EXPECT_EQ ( table.getKeyCode ( "@" ), KEY_Q );
 }
 
 TEST_F ( KeyMapLoaderTest, specialKeysKeepPlaceholdersForDiscoveredTable )
@@ -219,7 +267,7 @@ TEST_F ( KeyMapLoaderTest, specialKeysKeepPlaceholdersForDiscoveredTable )
     }
     EXPECT_EQ ( table.charKeys ( KEY_A ), "q" );
     EXPECT_FALSE ( table.isCharKey ( KEY_KP1 ) );
-    EXPECT_EQ ( table.getKeyCode ( "1" ), KEY_RESERVED );
+    EXPECT_EQ ( table.getKeyCode ( "1" ), KEY_1 );
 }
 
 TEST_F ( KeyMapLoaderTest, discoveredTableKeepsHidAndModifierTables )
@@ -257,7 +305,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapReturnsFilteredMapAndLogsInfo )
     EXPECT_EQ ( azerty->at ( KEY_Q ), "a" );
     EXPECT_EQ ( azerty->at ( KEY_A ), "q" );
     EXPECT_EQ ( azerty->at ( KEY_1 ), "&" );
-    EXPECT_EQ ( azerty->count ( KEY_GRAVE ), 0u );
+    EXPECT_EQ ( azerty->at ( KEY_GRAVE ), "\xC2\xB2" );
     EXPECT_EQ ( azerty->count ( KEY_KP1 ), 0u );
 
     const auto dvorak = hemiola::buildKeyMap ( readFixture ( "dumpkeys_dvorak.txt" ) );
@@ -297,4 +345,36 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsMissingLetterInput )
 
     EXPECT_FALSE ( result.has_value() );
     EXPECT_TRUE ( hasFallbackLog ( { "missing base letters", "'z'", "(entries: 46)" } ) );
+}
+
+TEST_F ( KeyMapLoaderTest, executeThrowsOnFailedExitStatus )
+{
+    try {
+        ( void )hemiola::execute ( "printf ok; exit 7" );
+        FAIL() << "expected ExecutionException";
+    } catch ( const hemiola::ExecutionException& exc ) {
+        EXPECT_EQ ( exc.code(), 7 );
+    }
+    EXPECT_EQ ( hemiola::execute ( "printf ok" ), "ok" );
+}
+
+TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackOnFailedPipeline )
+{
+    const auto result = hemiola::discoverKeyMap ( "printf 'keycode 30 = 0x0067\\n'; exit 1",
+                                                  std::chrono::milliseconds ( 1000 ) );
+
+    EXPECT_FALSE ( result.has_value() );
+    EXPECT_TRUE ( hasFallbackLog ( { "Failed to execute dumpkeys", "code 1", "(entries: 0)" } ) );
+}
+
+TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackOnHungCommand )
+{
+    const auto start = std::chrono::steady_clock::now();
+    const auto result
+        = hemiola::discoverKeyMap ( "sleep 5", std::chrono::milliseconds ( 50 ) );
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+
+    EXPECT_FALSE ( result.has_value() );
+    EXPECT_LT ( elapsed, std::chrono::seconds ( 2 ) );
+    EXPECT_TRUE( hasFallbackLog ( { "Failed to execute dumpkeys", "timed out", "(entries: 0)" } ) );
 }

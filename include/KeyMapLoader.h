@@ -21,6 +21,7 @@
 
 #include "KeyTable.h"
 
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -45,4 +46,13 @@ namespace hemiola
      * @return the filtered key map or an empty optional on failure
      */
     std::optional<CharMap> discoverKeyMap();
+
+    /*!
+     * @brief discover a key map by running a command with a bounded timeout
+     * @param command the command whose stdout is dumpkeys -n output
+     * @param timeout maximum runtime before falling back
+     * @return the filtered key map or an empty optional on failure
+     */
+    std::optional<CharMap> discoverKeyMap ( const std::string& command,
+                                            std::chrono::milliseconds timeout );
 }  // namespace hemiola
