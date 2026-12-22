@@ -23,9 +23,12 @@
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/spdlog.h>
 #include <unistd.h>
+#include <yaml-cpp/yaml.h>
 
 #include <cstdio>
+#include <functional>
 #include <mutex>
+#include <optional>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -137,6 +140,60 @@ namespace
         int m_Saved = -1;
         bool m_Redirected = false;
     };
+
+    std::vector<std::string> logWithSettings ( const std::function<YAML::Node()>& load )
+    {
+        auto sink = std::make_shared<RecordingSink>();
+        hemiola::Logger logger ( sink, load );
+        LOG ( DEBUG, "debug-hidden" );
+        LOG ( INFO, "info-shown" );
+        spdlog::default_logger()->flush();
+        spdlog::shutdown();
+        return sink->messages();
+    }
+
+    std::vector<std::string> logWithSettings ( const std::string& yaml )
+    {
+        return logWithSettings ( [&yaml] { return YAML::Load ( yaml ); } );
+    }
+
+    bool containsMessage ( const std::vector<std::string>& messages, const std::string& text )
+    {
+        for ( const auto& message : messages ) {
+            if ( message.find ( text ) != std::string::npos ) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+TEST ( LoggerTest, parsesLevelNames )
+{
+    EXPECT_EQ ( hemiola::logLevelFromName ( "trace" ), spdlog::level::trace );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "debug" ), spdlog::level::debug );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "info" ), spdlog::level::info );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "warn" ), spdlog::level::warn );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "error" ), spdlog::level::err );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "critical" ), spdlog::level::critical );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "off" ), spdlog::level::off );
+}
+
+TEST ( LoggerTest, parsesLevelNamesCaseInsensitive )
+{
+    EXPECT_EQ ( hemiola::logLevelFromName ( "TrAcE" ), spdlog::level::trace );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "DEBUG" ), spdlog::level::debug );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "Info" ), spdlog::level::info );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "WaRn" ), spdlog::level::warn );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "ERROR" ), spdlog::level::err );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "Critical" ), spdlog::level::critical );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "OFF" ), spdlog::level::off );
+}
+
+TEST ( LoggerTest, unknownLevelNameIsEmpty )
+{
+    EXPECT_FALSE ( hemiola::logLevelFromName ( "bogus" ).has_value() );
+    EXPECT_FALSE ( hemiola::logLevelFromName ( "" ).has_value() );
 }
 
 TEST ( LoggerTest, defaultLoggerName )
@@ -162,6 +219,115 @@ TEST ( LoggerTest, messageFormat )
     ASSERT_EQ ( sink->messages().size(), 1u );
     EXPECT_TRUE (
         std::regex_match ( sink->messages() [0], std::regex ( R"(\[[0-9]+\] hello\s*)" ) ) );
+}
+
+TEST ( LoggerTest, defaultLevelIsInfo )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink );
+    LOG ( DEBUG, "debug-hidden" );
+    LOG ( INFO, "info-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_NE ( sink->messages() [0].find ( "] info-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, configuredLevelFilters )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink, "warn" );
+    LOG ( INFO, "info-hidden" );
+    LOG ( WARN, "warn-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_NE ( sink->messages() [0].find ( "] warn-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, invalidLevelWarnsAndUsesInfo )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink, "bogus" );
+    LOG ( DEBUG, "debug-hidden" );
+    LOG ( INFO, "info-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    bool warned = false;
+    bool info = false;
+    bool debug = false;
+    for ( const auto& message : sink->messages() ) {
+        warned = warned || message.find ( "Invalid log_level" ) != std::string::npos;
+        info = info || message.find ( "info-shown" ) != std::string::npos;
+        debug = debug || message.find ( "debug-hidden" ) != std::string::npos;
+    }
+    EXPECT_TRUE ( warned );
+    EXPECT_TRUE ( info );
+    EXPECT_FALSE ( debug );
+}
+
+TEST ( LoggerTest, settingsMissingLogLevelKeepsInfo )
+{
+    const auto log = logWithSettings ( "chord_threshold_ms: 100\n" );
+    ASSERT_EQ ( log.size(), 1u );
+    EXPECT_NE ( log [0].find ( "] info-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, settingsLogLevelApplies )
+{
+    const auto log = logWithSettings ( "log_level: DeBuG\n" );
+    ASSERT_EQ ( log.size(), 2u );
+    EXPECT_NE ( log [0].find ( "] debug-hidden" ), std::string::npos );
+    EXPECT_NE ( log [1].find ( "] info-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, settingsUnknownLogLevelWarnsAndUsesInfo )
+{
+    const auto log = logWithSettings ( "log_level: bogus\n" );
+    EXPECT_TRUE ( containsMessage ( log, "Invalid log_level" ) );
+    EXPECT_TRUE ( containsMessage ( log, "info-shown" ) );
+    EXPECT_FALSE ( containsMessage ( log, "debug-hidden" ) );
+}
+
+TEST ( LoggerTest, settingsNonScalarLogLevelWarnsAndUsesInfo )
+{
+    for ( const auto* yaml :
+          { "log_level: null\n", "log_level: [debug]\n", "log_level: {level: debug}\n" } ) {
+        SCOPED_TRACE ( yaml );
+        const auto log = logWithSettings ( yaml );
+        EXPECT_TRUE ( containsMessage ( log, "Invalid log_level" ) );
+        EXPECT_TRUE ( containsMessage ( log, "info-shown" ) );
+        EXPECT_FALSE ( containsMessage ( log, "debug-hidden" ) );
+    }
+}
+
+TEST ( LoggerTest, settingsNonStringScalarLogLevelWarnsAndUsesInfo )
+{
+    for ( const auto* yaml : { "log_level: 123\n", "log_level: true\n" } ) {
+        SCOPED_TRACE ( yaml );
+        const auto log = logWithSettings ( yaml );
+        EXPECT_TRUE ( containsMessage ( log, "Invalid log_level" ) );
+        EXPECT_TRUE ( containsMessage ( log, "info-shown" ) );
+        EXPECT_FALSE ( containsMessage ( log, "debug-hidden" ) );
+    }
+}
+
+TEST ( LoggerTest, settingsMalformedYamlKeepsInfo )
+{
+    std::vector<std::string> log;
+    EXPECT_NO_THROW ( log = logWithSettings ( "log_level: [unclosed\n" ) );
+    ASSERT_EQ ( log.size(), 1u );
+    EXPECT_NE ( log [0].find ( "] info-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, settingsUnreadableFileKeepsInfo )
+{
+    const auto unreadable = []() -> YAML::Node { throw std::runtime_error ( "unreadable" ); };
+    std::vector<std::string> log;
+    EXPECT_NO_THROW ( log = logWithSettings ( unreadable ) );
+    ASSERT_EQ ( log.size(), 1u );
+    EXPECT_NE ( log [0].find ( "] info-shown" ), std::string::npos );
 }
 
 TEST ( LoggerTest, levelFilter )

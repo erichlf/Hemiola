@@ -9,7 +9,7 @@ reads keyboard events and writes chorded keystrokes to the USB HID gadget
 device. It takes no command line arguments.
 .PP
 The program reads its chord map and settings from
-.IR /etc/hemiola/settings.yml .
+.IR @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml .
 It runs as the
 .B hemiola
 system service under the
@@ -18,9 +18,30 @@ user and group, with supplementary access to the input devices and the HID
 gadget. Log messages are sent to the systemd journal, tagged with the
 identifier
 .BR hemiola .
+.SH CONFIGURATION
+The top-level
+.B log_level
+key in
+.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
+sets the log level. Accepted values are
+.BR trace ,
+.BR debug ,
+.BR info ,
+.BR warn ,
+.BR error ,
+.BR critical ,
+and
+.BR off ,
+in any letter case. The default is
+.B info
+when the key is missing or the file cannot be read. An unknown value uses
+.B info
+and logs a warning. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
 .SH FILES
 .TP
-.I /etc/hemiola/settings.yml
+.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
 Chord map and settings file.
 .SH EXAMPLES
 .TP

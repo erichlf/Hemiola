@@ -20,25 +20,16 @@
 #include "KeyChords.h"
 
 #include "Logger.h"
+#include "Settings.h"
 
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <fstream>
 #include <vector>
 
 using namespace hemiola;
-
-static std::string configPath()
-{
-    std::ifstream installed { HEMIOLA_CONFIG_PATH };
-    if ( installed.good() ) {
-        return HEMIOLA_CONFIG_PATH;
-    }
-    return "config/settings.yml";
-}
 
 const static char SEPARATOR { '+' };
 
@@ -77,7 +68,7 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 
 void hemiola::KeyChords::buildMap()
 {
-    auto config = YAML::LoadFile ( configPath() );
+    auto config = settings::load();
 
     for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
         const auto& special = SPECIALS [i];

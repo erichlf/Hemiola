@@ -63,6 +63,7 @@ add_library(hemiolalib
     src/KeyboardEvents.cpp
     src/Logger.cpp
     src/OutputHID.cpp
+    src/Settings.cpp
     src/USBHID.cpp
     )
 
