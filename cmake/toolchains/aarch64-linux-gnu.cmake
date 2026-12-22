@@ -4,7 +4,7 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
 set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
 
-# Ubuntu's cross packages already make the compiler search /usr/aarch64-linux-gnu.
+# Debian's bullseye cross packages already make the compiler search /usr/aarch64-linux-gnu.
 # Setting CMAKE_SYSROOT to that path makes the linker look for usr/ inside it.
 set(HEMIOLA_AARCH64_SYSROOT "/usr/aarch64-linux-gnu" CACHE PATH "aarch64 sysroot containing target libsystemd")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES HEMIOLA_AARCH64_SYSROOT)

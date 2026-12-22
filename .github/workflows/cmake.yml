@@ -21,7 +21,7 @@ jobs:
     - name: Install dependencies
       run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
    
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2
 
     - name: Configure CMake
       # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
@@ -52,7 +52,7 @@ jobs:
     - name: Install dependencies
       run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Configure CMake
       run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_CXX_COMPILER=${{matrix.cxx}} -DHEMIOLA_ENABLE_SANITIZERS=ON
@@ -73,7 +73,7 @@ jobs:
     - name: Install dependencies
       run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     # valgrind must be installed before configure so CTest finds it on PATH
     - name: Install valgrind
@@ -89,57 +89,145 @@ jobs:
       working-directory: ${{github.workspace}}/build/
       run: ctest -T memcheck -LE install --output-on-failure
 
-  cross:
-    runs-on: ubuntu-22.04
+  package:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ amd64, arm64, armhf ]
+    container: debian:bullseye
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         persist-credentials: false
 
-    - name: Install aarch64 cross compiler
+    - name: Install packaging tools
       run: |
-        sudo apt-get update
-        sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+        cat > /etc/apt/sources.list <<'EOF'
+        deb http://snapshot.debian.org/archive/debian/20260824T000000Z bullseye main
+        deb http://snapshot.debian.org/archive/debian-security/20260824T000000Z bullseye-security main
+        EOF
+        apt-get -o Acquire::Check-Valid-Until=false update
+        apt-get -o Acquire::Check-Valid-Until=false install -y build-essential cmake git curl ca-certificates dpkg-dev libsystemd-dev lintian file
 
-    - name: Install armhf ARMv6 toolchain
+    - name: Install arm64 cross compiler
+      if: matrix.arch == 'arm64'
       run: |
-        mkdir -p "$HOME/opt"
-        tmpdir="$(mktemp -d)"
-        curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
-          https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-        echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
-        tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
-        rm -rf "$tmpdir"
+        apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-arm64
+        ./scripts/provision-cross-libsystemd.sh aarch64
 
-    - name: Provision aarch64 libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh aarch64
-
-    - name: Provision armhf libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh armhf
-
-    - name: Build aarch64
+    - name: Install armhf cross compiler and sysroot
+      if: matrix.arch == 'armhf'
       run: |
-        cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-aarch64
+        apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-armhf
+        ./scripts/provision-cross-libsystemd.sh armhf
 
-    - name: Build armhf
+    - name: Configure, build, and package
       run: |
-        cmake -B build-armhf -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-armhf
+        umask 022
+        set -- -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DHEMIOLA_INSTALL_STRIP=ON -DBUILD_TESTING=OFF
+        case "${{ matrix.arch }}" in
+          amd64) ;;
+          arm64) set -- "$@" "-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" ;;
+          armhf) set -- "$@" "-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/armhf-raspberrypi.cmake" ;;
+        esac
+        cmake -B "build-${{ matrix.arch }}" "$@" .
+        cmake --build "build-${{ matrix.arch }}"
+        (cd "build-${{ matrix.arch }}" && cpack -G DEB)
 
-    - name: Check architectures
+    - name: Check package and lintian
       run: |
-        check() {
-          dir="$1"; file_match="$2"; machine="$3"
-          for bin in hemiola libhemiolalib.so; do
-            file "$dir/$bin"
-            file "$dir/$bin" | grep -q "$file_match" || { echo "::error::$dir/$bin is not $file_match"; exit 1; }
-            readelf -h "$dir/$bin" | grep -qE "Machine:[[:space:]]+$machine$" || { echo "::error::$dir/$bin Machine is not $machine"; exit 1; }
-          done
-        }
-        check build-aarch64 "ARM aarch64" "AArch64"
-        check build-armhf "ARM," "ARM"
-      
+        deb="$(ls build-${{ matrix.arch }}/hemiola_*.deb)"
+        ./scripts/check-deb.sh "$deb" "${{ matrix.arch }}"
+        lintian --fail-on warning "$deb"
+
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: hemiola-${{ matrix.arch }}-deb
+        path: build-${{ matrix.arch }}/hemiola_*.deb
+
+  install-amd64:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container: debian:bullseye
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        persist-credentials: false
+
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: hemiola-amd64-deb
+        path: dist
+
+    - name: Install package and check lifecycle
+      run: |
+        cat > /etc/apt/sources.list <<'EOF'
+        deb http://snapshot.debian.org/archive/debian/20260824T000000Z bullseye main
+        deb http://snapshot.debian.org/archive/debian-security/20260824T000000Z bullseye-security main
+        EOF
+        apt-get -o Acquire::Check-Valid-Until=false update
+        mkdir -p /boot
+        printf 'existing boot setting\n' > /boot/config.txt
+        printf 'existing module\n' > /etc/modules
+
+        apt-get -o Acquire::Check-Valid-Until=false install -y ./dist/hemiola_*.deb
+        status="$(dpkg-query -W -f='${Status}' hemiola)"
+        [ "$status" = "install ok installed" ] || { echo "unexpected status: $status"; exit 1; }
+
+        for path in \
+          usr/bin/hemiola \
+          usr/bin/hemiola_usb \
+          lib/systemd/system/hemiola.service \
+          lib/systemd/system/hemiola-gadget.service \
+          usr/lib/sysusers.d/hemiola.conf \
+          usr/lib/udev/rules.d/99-hemiola.rules \
+          etc/hemiola/settings.yml \
+          usr/share/man/man1/hemiola.1.gz \
+          usr/share/man/man1/hemiola_usb.1.gz \
+          usr/share/doc/hemiola/copyright \
+          usr/share/doc/hemiola/changelog.Debian.gz; do
+          [ -e "/$path" ] || { echo "missing installed file: /$path"; exit 1; }
+        done
+        libfile="$(find /usr/lib -path '*/hemiola/libhemiolalib.so.0.0.1' -print -quit)"
+        [ -n "$libfile" ] || { echo "missing installed libhemiolalib.so.0.0.1"; exit 1; }
+        libdir="$(dirname "$(dirname "$libfile")")"
+        [ -L "$libdir/hemiola/libhemiolalib.so.0" ] || { echo "missing libhemiolalib.so.0 symlink"; exit 1; }
+        [ "$(readlink "$libdir/hemiola/libhemiolalib.so.0")" = "libhemiolalib.so.0.0.1" ] || { echo "wrong libhemiolalib.so.0 symlink target"; exit 1; }
+        [ -L "$libdir/hemiola/libhemiolalib.so" ] || { echo "missing libhemiolalib.so symlink"; exit 1; }
+        [ "$(readlink "$libdir/hemiola/libhemiolalib.so")" = "libhemiolalib.so.0" ] || { echo "wrong libhemiolalib.so symlink target"; exit 1; }
+        ldd_output="$(ldd /usr/bin/hemiola)"
+        printf '%s\n' "$ldd_output"
+        if printf '%s\n' "$ldd_output" | grep -q 'not found'; then
+          echo "unresolved shared library"
+          exit 1
+        fi
+        ldd_lib="$(printf '%s\n' "$ldd_output" | awk '$1 == "libhemiolalib.so.0" && $2 == "=>" { print $3; exit }')"
+        [ -n "$ldd_lib" ] || { echo "ldd did not resolve private libhemiolalib.so.0"; exit 1; }
+        [ "$(readlink -f "$ldd_lib")" = "$(readlink -f "$libdir/hemiola/libhemiolalib.so.0")" ] || { echo "ldd resolved libhemiolalib.so.0 to unexpected path: $ldd_lib"; exit 1; }
+        grep -qxF 'dtoverlay=dwc2' /boot/config.txt || { echo "postinst did not update /boot/config.txt"; exit 1; }
+        grep -qxF 'existing boot setting' /boot/config.txt || { echo "postinst lost existing boot setting"; exit 1; }
+        [ -f /boot/config.txt.bak ] || { echo "postinst did not back up /boot/config.txt"; exit 1; }
+        grep -qxF 'dwc2' /etc/modules || { echo "postinst did not add dwc2"; exit 1; }
+        grep -qxF 'libcomposite' /etc/modules || { echo "postinst did not add libcomposite"; exit 1; }
+        grep -qxF 'existing module' /etc/modules || { echo "postinst lost existing module"; exit 1; }
+        [ -f /etc/modules.bak ] || { echo "postinst did not back up /etc/modules"; exit 1; }
+
+        printf '\n# local edit before reinstall\n' >> /etc/hemiola/settings.yml
+        dpkg -i ./dist/hemiola_*.deb
+        grep -qF '# local edit before reinstall' /etc/hemiola/settings.yml || { echo "reinstall lost settings edit"; exit 1; }
+
+        apt-get remove -y hemiola
+        [ -e /etc/hemiola/settings.yml ] || { echo "remove deleted settings.yml"; exit 1; }
+        grep -qF '# local edit before reinstall' /etc/hemiola/settings.yml || { echo "remove renamed settings.yml"; exit 1; }
+
+        apt-get purge -y hemiola
+        [ ! -e /etc/hemiola/settings.yml ] || { echo "purge kept settings.yml"; exit 1; }
+
+        tests/maintainer-scripts.sh
