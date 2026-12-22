@@ -99,8 +99,8 @@ systemd calls.
 
 ## Testing
 
-Testing requires GTest >= 1.8. Configure, build, and run the tests from the build
-directory:
+Testing requires GTest >= 1.8. Configure and build from the repository root,
+then run the tests from the build directory:
 
 ```bash
 cmake -B build .
