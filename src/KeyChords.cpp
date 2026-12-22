@@ -69,43 +69,53 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 
 void hemiola::KeyChords::buildMap()
 {
-    auto config = settings::load();
+    try {
+        auto config = settings::load();
 
-    for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
-        const auto& special = SPECIALS [i];
-        m_SpecialMarkers [i] = special.defaultMarker;
-        if ( config [special.name] ) {
-            m_SpecialMarkers [i] = config [special.name].as<std::string>();
-            m_SpecialKeys [i] = m_KeyTable->getKeyCode ( m_SpecialMarkers [i] );
-            if ( m_SpecialKeys [i] == KEY_RESERVED ) {
-                m_SpecialKeys [i] = special.code;
-            }
-        } else {
-            LOG ( DEBUG, "Using default {} key", special.name );
-            m_SpecialKeys [i] = special.defaultKey;
-        }
-    }
-
-    if ( config ["chords"] && config ["chords"].IsMap() ) {
-        for ( auto it = config ["chords"].begin(); it != config ["chords"].end(); ++it ) {
-            const auto key = it->first;
-            const auto value = it->second;
-            if ( key.Type() == YAML::NodeType::Scalar && value.Type() == YAML::NodeType::Scalar ) {
-                // TODO parse the value
-                const auto chords = parseChord ( value.as<std::string>() );
-                for ( const auto& chord : chords ) {
-                    if ( !chord.empty() && m_ChordMap.count ( chord ) == 0 ) {
-                        m_ChordMap [chord] = key.as<std::string>();
-                    } else if ( !chord.empty() ) {
-                        LOG ( WARN,
-                              "The provided chord ({}) clashes with another chord ({}).",
-                              key.as<std::string>(),
-                              m_ChordMap.at ( chord ) );
-                    }
+        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+            const auto& special = SPECIALS [i];
+            m_SpecialMarkers [i] = special.defaultMarker;
+            if ( config [special.name] ) {
+                m_SpecialMarkers [i] = config [special.name].as<std::string>();
+                m_SpecialKeys [i] = m_KeyTable->getKeyCode ( m_SpecialMarkers [i] );
+                if ( m_SpecialKeys [i] == KEY_RESERVED ) {
+                    m_SpecialKeys [i] = special.code;
                 }
             } else {
-                LOG ( WARN, "Nested chords are not supported." );
+                LOG ( DEBUG, "Using default {} key", special.name );
+                m_SpecialKeys [i] = special.defaultKey;
             }
+        }
+
+        if ( config ["chords"] && config ["chords"].IsMap() ) {
+            for ( auto it = config ["chords"].begin(); it != config ["chords"].end(); ++it ) {
+                const auto key = it->first;
+                const auto value = it->second;
+                if ( key.Type() == YAML::NodeType::Scalar
+                     && value.Type() == YAML::NodeType::Scalar ) {
+                    // TODO parse the value
+                    const auto chords = parseChord ( value.as<std::string>() );
+                    for ( const auto& chord : chords ) {
+                        if ( !chord.empty() && m_ChordMap.count ( chord ) == 0 ) {
+                            m_ChordMap [chord] = key.as<std::string>();
+                        } else if ( !chord.empty() ) {
+                            LOG ( WARN,
+                                  "The provided chord ({}) clashes with another chord ({}).",
+                                  key.as<std::string>(),
+                                  m_ChordMap.at ( chord ) );
+                        }
+                    }
+                } else {
+                    LOG ( WARN, "Nested chords are not supported." );
+                }
+            }
+        }
+    } catch ( ... ) {
+        LOG ( WARN, "Failed to load settings; using default chord map" );
+        m_ChordMap.clear();
+        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+            m_SpecialKeys [i] = SPECIALS [i].defaultKey;
+            m_SpecialMarkers [i] = SPECIALS [i].defaultMarker;
         }
     }
 }

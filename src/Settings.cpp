@@ -52,7 +52,10 @@ std::chrono::milliseconds hemiola::chordThresholdFromSettings (
         const auto text = node.as<std::string>();
         std::size_t consumed = 0;
         const auto value = std::stoll ( text, &consumed );
-        if ( consumed != text.size() || value <= 0 ) {
+        const auto maxDuration = std::chrono::steady_clock::duration::max();
+        const auto maxThreshold
+            = std::chrono::duration_cast<std::chrono::milliseconds> ( maxDuration ).count();
+        if ( consumed != text.size() || value <= 0 || value > maxThreshold ) {
             LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
             return defaultThreshold;
         }

@@ -166,12 +166,38 @@ install(CODE "
     execute_process(COMMAND chmod 0755 \"\${systemd_root}\" \"\${unit_dir}\")
 ")
 # Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
-# (/etc, not /usr/etc, when the prefix is /usr). Keep local edits on reinstall.
+# (/etc, not /usr/etc, when the prefix is /usr). Migrate an untouched pre-50 ms
+# file on reinstall; keep local edits.
 install(CODE "
     set(settings_dir \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola\")
-    if(NOT EXISTS \"\${settings_dir}/settings.yml\")
+    set(settings_file \"\${settings_dir}/settings.yml\")
+    execute_process(
+        COMMAND test -e \"\${settings_file}\"
+        RESULT_VARIABLE settings_exists_result)
+    if(NOT settings_exists_result EQUAL 0)
         file(INSTALL DESTINATION \"${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola\" TYPE FILE
              FILES \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\")
+    else()
+        execute_process(
+            COMMAND sha256sum \"\${settings_file}\"
+            OUTPUT_VARIABLE settings_hash_output
+            RESULT_VARIABLE settings_hash_result
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET)
+        set(settings_hash \"\")
+        if(settings_hash_result EQUAL 0)
+            string(REGEX MATCH \"^[0-9a-f]+\" settings_hash \"\${settings_hash_output}\")
+        endif()
+        if(settings_hash STREQUAL \"7a0ddc5e78096e63bf273c22588d1e0aa35e716fd6604e3e34c412b93c94903b\")
+            execute_process(
+                COMMAND cat \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\"
+                OUTPUT_VARIABLE settings_content
+                RESULT_VARIABLE settings_read_result
+                ERROR_QUIET)
+            if(settings_read_result EQUAL 0)
+                file(WRITE \"\${settings_file}\" \"\${settings_content}\")
+            endif()
+        endif()
     endif()
 ")
 install(FILES sysusers.d/hemiola.conf DESTINATION "lib/sysusers.d")
