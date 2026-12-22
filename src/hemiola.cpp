@@ -117,8 +117,11 @@ try {
     auto output = std::make_shared<USBHID>();
     output->open();
 
-    Hemiola hemiola (
-        keys, chords, output, chordThresholdFromSettings ( settings::load ), onError );
+    Hemiola hemiola ( keys,
+                      chords,
+                      output,
+                      chordThresholdFromSettings ( settings::load ),
+                      onError );
     hemiola.run();
 
     KeyboardEvents eventHandler ( keys, input );
