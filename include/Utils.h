@@ -24,19 +24,19 @@
 #include "Exceptions.h"
 #include "KeyboardEvents.h"
 
+#include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
-#include <fcntl.h>
 #include <limits>
-#include <poll.h>
 #include <string>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 // these event.value-s aren't defined in <linux/input.h> ?
 #define EV_BREAK 0   // when key released
@@ -209,19 +209,18 @@ namespace hemiola
                 throw ExecutionException ( "command timed out", ETIMEDOUT );
             }
             pollfd idle { -1, 0, 0 };
-            const auto remaining
-                = std::chrono::duration_cast<std::chrono::milliseconds> (
-                      deadline - std::chrono::steady_clock::now() )
-                      .count();
+            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds> (
+                                       deadline - std::chrono::steady_clock::now() )
+                                       .count();
             ( void )poll ( &idle, 0, remaining > 0 ? static_cast<int> ( remaining ) : 1 );
         }
 
         if ( WIFEXITED ( status ) ) {
             const int exitStatus = WEXITSTATUS ( status );
             if ( exitStatus != 0 ) {
-                throw ExecutionException ( "command exited with status "
-                                               + std::to_string ( exitStatus ),
-                                           exitStatus );
+                throw ExecutionException (
+                    "command exited with status " + std::to_string ( exitStatus ),
+                    exitStatus );
             }
         } else if ( WIFSIGNALED ( status ) ) {
             const int signal = WTERMSIG ( status );

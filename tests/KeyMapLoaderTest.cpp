@@ -370,11 +370,11 @@ TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackOnFailedPipeline )
 TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackOnHungCommand )
 {
     const auto start = std::chrono::steady_clock::now();
-    const auto result
-        = hemiola::discoverKeyMap ( "sleep 5", std::chrono::milliseconds ( 50 ) );
+    const auto result = hemiola::discoverKeyMap ( "sleep 5", std::chrono::milliseconds ( 50 ) );
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
     EXPECT_FALSE ( result.has_value() );
     EXPECT_LT ( elapsed, std::chrono::seconds ( 2 ) );
-    EXPECT_TRUE( hasFallbackLog ( { "Failed to execute dumpkeys", "timed out", "(entries: 0)" } ) );
+    EXPECT_TRUE (
+        hasFallbackLog ( { "Failed to execute dumpkeys", "timed out", "(entries: 0)" } ) );
 }
