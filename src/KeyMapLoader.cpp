@@ -25,10 +25,43 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <exception>
+#include <limits>
+#include <optional>
 #include <sstream>
+#include <stdexcept>
+#include <string>
 
 using namespace hemiola;
+
+namespace
+{
+    // dumpkeys -n may prefix a keysym action code with '+', e.g. '+0x0061'.
+    constexpr char kKeysymPrefix = '+';
+
+    // dumpkeys -n keysym action codes may carry the 0x0B00 marker bits, which must be
+    // cleared before reading the ASCII value (matching the logkeys parser note).
+    constexpr unsigned long kKeysymMarker = 0x0B00ul;
+
+    constexpr std::size_t kMinPrintableEntries = 30;
+
+    std::optional<unsigned long> parseUnsigned ( const std::string& token, const int base )
+    {
+        try {
+            std::size_t consumed = 0;
+            const unsigned long value = std::stoul ( token, &consumed, base );
+            if ( consumed != token.size() ) {
+                return std::nullopt;
+            }
+            return value;
+        } catch ( const std::invalid_argument& ) {
+            return std::nullopt;
+        } catch ( const std::out_of_range& ) {
+            return std::nullopt;
+        }
+    }
+}  // namespace
 
 CharMap hemiola::parseDumpkeys ( const std::string& output )
 {
@@ -41,8 +74,7 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
             line.pop_back();
         }
 
-        if ( line.compare ( 0, 7, "keycode" ) != 0 || line.size() <= 7
-             || std::isspace ( static_cast<unsigned char> ( line [7] ) ) == 0 ) {
+        if ( line.compare ( 0, 7, "keycode" ) != 0 ) {
             continue;
         }
 
@@ -60,20 +92,12 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
         }
 
         if ( keyToken.empty()
-             || !std::all_of ( keyToken.begin(), keyToken.end(), [] ( unsigned char c ) {
-                    return std::isdigit ( c ) != 0;
-                } ) ) {
+             || std::isdigit ( static_cast<unsigned char> ( keyToken.front() ) ) == 0 ) {
             continue;
         }
 
-        unsigned long keyValue = 0;
-        try {
-            std::size_t consumed = 0;
-            keyValue = std::stoul ( keyToken, &consumed );
-            if ( consumed != keyToken.size() ) {
-                continue;
-            }
-        } catch ( ... ) {
+        const auto keyValue = parseUnsigned ( keyToken, 10 );
+        if ( !keyValue || *keyValue > std::numeric_limits<unsigned int>::max() ) {
             continue;
         }
 
@@ -83,7 +107,7 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
             continue;
         }
 
-        if ( valueToken.front() == '+' ) {
+        if ( valueToken.front() == kKeysymPrefix ) {
             valueToken.erase ( valueToken.begin() );
         }
         if ( valueToken.size() < 3 || valueToken [0] != '0'
@@ -91,25 +115,20 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
             continue;
         }
 
-        unsigned long value = 0;
-        try {
-            std::size_t consumed = 0;
-            value = std::stoul ( valueToken, &consumed, 16 );
-            if ( consumed != valueToken.size() ) {
-                continue;
-            }
-        } catch ( ... ) {
+        const auto parsedValue = parseUnsigned ( valueToken, 16 );
+        if ( !parsedValue ) {
             continue;
         }
 
-        if ( ( value & 0x0B00ul ) == 0x0B00ul ) {
-            value &= ~0x0B00ul;
+        unsigned long value = *parsedValue;
+        if ( ( value & kKeysymMarker ) == kKeysymMarker ) {
+            value &= ~kKeysymMarker;
         }
         if ( value < 0x20ul || value > 0x7eul ) {
             continue;
         }
 
-        result [static_cast<unsigned int> ( keyValue )]
+        result [static_cast<unsigned int> ( *keyValue )]
             = std::string ( 1, static_cast<char> ( value ) );
     }
 
@@ -124,18 +143,18 @@ std::optional<CharMap> hemiola::buildKeyMap ( const std::string& output )
         return std::nullopt;
     }
 
-    const CharMap& defaults = KeyTable::defaultCharKeys();
     CharMap filtered;
     for ( const auto& [key, keyRep] : parsed ) {
-        if ( defaults.count ( key ) > 0 && !KeyTable::isSpecialCharKey ( key ) ) {
+        if ( KeyTable::isPrintableCharKey ( key ) ) {
             filtered [key] = keyRep;
         }
     }
 
-    if ( filtered.size() < 30 ) {
+    if ( filtered.size() < kMinPrintableEntries ) {
         LOG ( WARN,
-              "Keymap discovery failed: fewer than 30 printable entries in the US key set "
+              "Keymap discovery failed: fewer than {} printable entries in the US key set "
               "(entries: {})",
+              kMinPrintableEntries,
               filtered.size() );
         return std::nullopt;
     }
@@ -165,19 +184,20 @@ std::optional<CharMap> hemiola::buildKeyMap ( const std::string& output )
 
 std::optional<CharMap> hemiola::discoverKeyMap()
 {
-    std::string output;
     try {
-        output = execute ( COMMAND_STR_DUMPKEYS );
+        const std::string output = execute ( COMMAND_STR_DUMPKEYS );
+        return buildKeyMap ( output );
     } catch ( const ExecutionException& exc ) {
-        LOG ( ERROR, "Failed to run dumpkeys: {} (entries: 0)", exc.what() );
+        LOG ( ERROR,
+              "Failed to execute dumpkeys (code {}): {} (entries: 0)",
+              exc.code(),
+              exc.what() );
         return std::nullopt;
     } catch ( const std::exception& exc ) {
-        LOG ( ERROR, "Failed to run dumpkeys: {} (entries: 0)", exc.what() );
+        LOG ( ERROR, "Keymap discovery failed: {} (entries: 0)", exc.what() );
         return std::nullopt;
     } catch ( ... ) {
-        LOG ( ERROR, "Failed to run dumpkeys: unknown error (entries: 0)" );
+        LOG ( ERROR, "Keymap discovery failed: unknown error (entries: 0)" );
         return std::nullopt;
     }
-
-    return buildKeyMap ( output );
 }

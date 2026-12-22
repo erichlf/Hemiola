@@ -26,9 +26,11 @@
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -36,7 +38,11 @@ namespace
 {
     std::string readFixture ( const std::string& name )
     {
-        std::ifstream file ( std::string ( TEST_FIXTURE_DIR ) + "/" + name );
+        const std::string path = std::string ( TEST_FIXTURE_DIR ) + "/" + name;
+        std::ifstream file ( path );
+        if ( !file ) {
+            throw std::runtime_error ( "failed to open fixture: " + path );
+        }
         return std::string ( std::istreambuf_iterator<char> ( file ),
                              std::istreambuf_iterator<char>() );
     }
@@ -55,15 +61,31 @@ namespace
 
         void TearDown() override { spdlog::set_default_logger ( m_Previous ); }
 
-        bool hasLog ( spdlog::level::level_enum level, const std::string& text )
+        bool hasLog ( spdlog::level::level_enum level,
+                      const std::vector<std::string>& fragments )
         {
             for ( const auto& entry : m_Sink->last_raw() ) {
+                if ( entry.level != level ) {
+                    continue;
+                }
                 const std::string payload ( entry.payload.data(), entry.payload.size() );
-                if ( entry.level == level && payload.find ( text ) != std::string::npos ) {
+                const bool allFound
+                    = std::all_of ( fragments.begin(),
+                                    fragments.end(),
+                                    [&payload] ( const std::string& text ) {
+                                        return payload.find ( text ) != std::string::npos;
+                                    } );
+                if ( allFound ) {
                     return true;
                 }
             }
             return false;
+        }
+
+        bool hasFallbackLog ( const std::vector<std::string>& fragments )
+        {
+            return hasLog ( spdlog::level::warn, fragments )
+                   || hasLog ( spdlog::level::err, fragments );
         }
 
         std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt> m_Sink;
@@ -107,6 +129,19 @@ TEST_F ( KeyMapLoaderTest, ignoresPrefixedMalformedAndNonPrintableLines )
         "keycode 33 = 0x00e9\n" );
     EXPECT_EQ ( mixed.size(), 1u );
     EXPECT_EQ ( mixed.at ( KEY_A ), "a" );
+}
+
+TEST_F ( KeyMapLoaderTest, ignoresOverflowingKeycodeInEitherOrder )
+{
+    const std::string overflow = "keycode 4294967326 = 0x007a\n";
+
+    const auto genuineFirst = hemiola::parseDumpkeys ( "keycode 30 = 0x0061\n" + overflow );
+    EXPECT_EQ ( genuineFirst.size(), 1u );
+    EXPECT_EQ ( genuineFirst.at ( KEY_A ), "a" );
+
+    const auto overflowFirst = hemiola::parseDumpkeys ( overflow + "keycode 30 = 0x0061\n" );
+    EXPECT_EQ ( overflowFirst.size(), 1u );
+    EXPECT_EQ ( overflowFirst.at ( KEY_A ), "a" );
 }
 
 TEST_F ( KeyMapLoaderTest, acceptsPlusPrefixAndClearsMarker )
@@ -216,7 +251,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapReturnsFilteredMapAndLogsInfo )
         EXPECT_GT ( hemiola::KeyTable::defaultCharKeys().count ( entry.first ), 0u );
         EXPECT_FALSE ( hemiola::KeyTable::isSpecialCharKey ( entry.first ) );
     }
-    EXPECT_TRUE ( hasLog ( spdlog::level::info, "47" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::info, { "Discovered keymap", "47" } ) );
 
     const auto azerty = hemiola::buildKeyMap ( readFixture ( "dumpkeys_fr_azerty.txt" ) );
     ASSERT_TRUE ( azerty.has_value() );
@@ -238,9 +273,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsEmptyInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_empty.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "no base" )
-                  || hasLog ( spdlog::level::err, "no base" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" ) || hasLog ( spdlog::level::err, "0" ) );
+    EXPECT_TRUE ( hasFallbackLog ( { "no base", "(entries: 0)" } ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsGarbageInput )
@@ -248,9 +281,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsGarbageInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_garbage.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "no base" )
-                  || hasLog ( spdlog::level::err, "no base" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" ) || hasLog ( spdlog::level::err, "0" ) );
+    EXPECT_TRUE ( hasFallbackLog ( { "no base", "(entries: 0)" } ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsShortInput )
@@ -258,8 +289,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsShortInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_short.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "29" ) || hasLog ( spdlog::level::err, "29" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "30" ) || hasLog ( spdlog::level::err, "30" ) );
+    EXPECT_TRUE ( hasFallbackLog ( { "fewer than 30", "(entries: 29)" } ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsMissingLetterInput )
@@ -267,6 +297,5 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsMissingLetterInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_missing_letter.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "46" ) || hasLog ( spdlog::level::err, "46" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "z" ) || hasLog ( spdlog::level::err, "z" ) );
+    EXPECT_TRUE ( hasFallbackLog ( { "missing base letters", "'z'", "(entries: 46)" } ) );
 }
