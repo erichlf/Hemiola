@@ -29,7 +29,7 @@ set_target_properties(HemiolaTest
 add_executable(KeyChordsTest KeyChordsTest.cpp)
 target_link_libraries(KeyChordsTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
 target_compile_definitions(KeyChordsTest PRIVATE HEMIOLA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-gtest_add_tests(TARGET KeyChordsTest)
+gtest_add_tests(TARGET KeyChordsTest WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_target_properties(KeyChordsTest
     PROPERTIES
     CXX_STANDARD 17
