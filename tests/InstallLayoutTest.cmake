@@ -38,8 +38,8 @@ endfunction()
 
 function(require_private_library libdir)
     require_file("${libdir}/libhemiolalib.so.0.0.1")
-    require_symlink("${libdir}/libhemiolalib.so.0" "libhemiolalib.so.0.0.1")
-    require_symlink("${libdir}/libhemiolalib.so" "libhemiolalib.so.0")
+    require_symlink("${libdir}/libhemiolalib.so.1" "libhemiolalib.so.0.0.1")
+    require_symlink("${libdir}/libhemiolalib.so" "libhemiolalib.so.1")
 endfunction()
 
 function(run_install destdir)
