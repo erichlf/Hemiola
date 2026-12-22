@@ -22,6 +22,7 @@
 #include <linux/input.h>
 
 #include <array>
+#include <cstdint>
 
 namespace hemiola
 {
@@ -81,7 +82,10 @@ namespace hemiola
 
         void setModifier ( const uint8_t scanHex ) { modifiers |= scanHex; }
 
-        void unsetModifier ( const uint8_t scanHex ) { modifiers &= ~scanHex; }
+        void unsetModifier ( const uint8_t scanHex )
+        {
+            modifiers &= static_cast<uint8_t> ( ~scanHex );
+        }
     };
 
     /*!

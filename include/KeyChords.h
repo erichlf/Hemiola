@@ -23,6 +23,7 @@
 
 #include <linux/input.h>
 
+#include <array>
 #include <memory>
 #include <set>
 #include <string>
@@ -37,7 +38,7 @@ namespace hemiola
             std::size_t h = 0;
 
             for ( auto e : a ) {
-                h ^= std::hash<int> {}( e ) + 0x9e3779b9 + ( h << 6 ) + ( h >> 2 );
+                h ^= std::hash<unsigned int> {}( e ) + 0x9e3779b9 + ( h << 6 ) + ( h >> 2 );
             }
             return h;
         }
@@ -67,6 +68,21 @@ namespace hemiola
         void buildMap();
 
         /*!
+         * @brief Map a key code to the configured special entry name.
+         * @param key the key code to look up
+         * @return "dup", "plural" or "past" for a configured special key, otherwise "".
+         * @note If multiple specials share one physical key, this returns the first configured
+         *       name. Parse/match uses per-name special codes so shared-key chord names remain
+         *       distinct.
+         */
+        std::string specialName ( unsigned int key ) const;
+
+        /*!
+         * @brief True when key is configured as any special.
+         */
+        bool isSpecial ( unsigned int key ) const;
+
+        /*!
          * @brief Translate the given chord to a word
          * @param chord The chord to translate
          * @return The word corresponding to the chord
@@ -88,17 +104,9 @@ namespace hemiola
         ChordMap m_ChordMap;
 
         /*!
-         * Key representing the special input dup
+         * Configured key codes for dup, plural and past, in that order
          */
-        unsigned int m_Dup;
-        /*!
-         * Key representing the special input plural
-         */
-        unsigned int m_Plural;
-        /*!
-         * Key representing the special input past
-         */
-        unsigned int m_Past;
+        std::array<unsigned int, 3> m_SpecialKeys;
 
         /*!
          * Object holding the key table

@@ -27,12 +27,16 @@
 #include "Logger.h"
 #include "ShutdownState.h"
 #include "USBHID.h"
+#include "Utils.h"
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <csignal>
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -82,20 +86,32 @@ try {
     using namespace hemiola;
     std::unique_lock lock ( mutex );
 
-    // the exception that will be thrown by keys
+    // The exception that will be thrown by keys or the timer thread.
     std::exception_ptr e;
-    auto onError = [&e] ( std::exception_ptr exc ) {
-        e = exc;
+    std::mutex errorMutex;
+    std::atomic<bool> captureDone { false };
+    auto onError = [&e, &errorMutex, &captureDone] ( std::exception_ptr exc ) {
+        {
+            std::lock_guard<std::mutex> errorLock ( errorMutex );
+            if ( !e ) {
+                e = exc;
+            }
+        }
+        captureDone = true;
         cv.notify_all();
     };
 
     auto input = std::make_shared<Keyboard>();
-    auto output = std::make_shared<USBHID>();
     auto keys = std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
 
+    // build the chord map before creating the output device so a bad config
+    // fails without USBHID's destructor writing a release report
+    chords->buildMap();
+
     // open devices so they can be used
     input->open();
+    auto output = std::make_shared<USBHID>();
     output->open();
 
     Hemiola hemiola ( keys, chords, output, onError );
@@ -103,23 +119,25 @@ try {
 
     KeyboardEvents eventHandler ( keys, input );
 
-    auto onEvent = [&hemiola, &onError, &output] ( KeyReport report, unsigned int keyRep ) {
+    auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
         LOG ( DEBUG, keyRep );
-        try {
-            output->write ( report );
-            hemiola.addKey ( keyRep );
-        } catch ( ... ) {
-            onError ( std::current_exception() );
-        }
+        hemiola.handleEvent ( report, keyRep );
     };
 
-    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError] {
+    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &captureDone] {
         eventHandler.capture ( std::ref ( onEvent ), std::ref ( onError ) );
+        captureDone = true;
         cv.notify_all();
     } );
 
     // run until a signal or error is caught
-    while ( !shutdownState.requested() && e == nullptr ) {
+    while ( !shutdownState.requested() && !captureDone.load() ) {
+        {
+            std::lock_guard<std::mutex> errorLock ( errorMutex );
+            if ( e != nullptr ) {
+                break;
+            }
+        }
         cv.wait_for ( lock, std::chrono::milliseconds ( 100 ) );
     }
 
@@ -140,8 +158,13 @@ try {
     }
     shutdownState.markReleased();
 
-    if ( e != nullptr ) {
-        std::rethrow_exception ( e );
+    std::exception_ptr error;
+    {
+        std::lock_guard<std::mutex> errorLock ( errorMutex );
+        error = e;
+    }
+    if ( error != nullptr ) {
+        std::rethrow_exception ( error );
     }
 
     return EXIT_SUCCESS;
