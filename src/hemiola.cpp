@@ -26,6 +26,7 @@
 #include "Keyboard.h"
 #include "KeyboardEvents.h"
 #include "Logger.h"
+#include "Settings.h"
 #include "ShutdownState.h"
 #include "USBHID.h"
 #include "Utils.h"
@@ -116,7 +117,11 @@ try {
     auto output = std::make_shared<USBHID>();
     output->open();
 
-    Hemiola hemiola ( keys, chords, output, onError );
+    Hemiola hemiola ( keys,
+                      chords,
+                      output,
+                      chordThresholdFromSettings ( settings::load ),
+                      onError );
     hemiola.run();
 
     KeyboardEvents eventHandler ( keys, input );

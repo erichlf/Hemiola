@@ -49,13 +49,14 @@ static bool eraseModSequence ( std::vector<unsigned int>& modSequence, unsigned 
 hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
                             std::shared_ptr<KeyChords> keyChords,
                             std::shared_ptr<OutputHID> output,
+                            std::chrono::milliseconds timeThreshold,
                             std::function<void ( std::exception_ptr )> onError )
     : m_Captured {}
     , m_KeyTable { std::move ( keyTable ) }
     , m_KeyChords { std::move ( keyChords ) }
     , m_Output { output }
     , m_ModSequence {}
-    , m_TimeThreshold { 300 }
+    , m_TimeThreshold { timeThreshold }
     , m_OnError { std::move ( onError ) }
 {}
 

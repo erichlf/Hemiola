@@ -19,7 +19,10 @@
 */
 #include "Settings.h"
 
+#include "Logger.h"
+
 #include <fstream>
+#include <string>
 
 std::string hemiola::settings::path()
 {
@@ -33,4 +36,32 @@ std::string hemiola::settings::path()
 YAML::Node hemiola::settings::load()
 {
     return YAML::LoadFile ( path() );
+}
+
+std::chrono::milliseconds hemiola::chordThresholdFromSettings (
+    const std::function<YAML::Node()>& load )
+{
+    constexpr auto defaultThreshold = std::chrono::milliseconds ( 50 );
+    try {
+        const auto config = load();
+        const auto node = config ["chord_threshold_ms"];
+        if ( !node || !node.IsScalar() ) {
+            LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+            return defaultThreshold;
+        }
+        const auto text = node.as<std::string>();
+        std::size_t consumed = 0;
+        const auto value = std::stoll ( text, &consumed );
+        const auto maxDuration = std::chrono::steady_clock::duration::max();
+        const auto maxThreshold
+            = std::chrono::duration_cast<std::chrono::milliseconds> ( maxDuration ).count();
+        if ( consumed != text.size() || value <= 0 || value > maxThreshold ) {
+            LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+            return defaultThreshold;
+        }
+        return std::chrono::milliseconds ( value );
+    } catch ( ... ) {
+        LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+        return defaultThreshold;
+    }
 }

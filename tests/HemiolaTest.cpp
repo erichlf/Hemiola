@@ -45,7 +45,8 @@
 #include <unordered_map>
 #include <vector>
 
-// 300ms threshold in Hemiola plus margin for the timer thread to wake and emit.
+// Injected test threshold plus margin for the timer thread to wake and emit.
+static constexpr auto kTestTimeThreshold = std::chrono::milliseconds ( 300 );
 static constexpr auto kExpiryWait = std::chrono::milliseconds ( 450 );
 // Bound for a helper thread to finish, so a regression fails the test instead of hanging.
 static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
@@ -96,7 +97,8 @@ struct HemiolaHarness
         : config ( yaml )
     {
         chords->buildMap();
-        hemiola = std::make_shared<hemiola::Hemiola> ( keyTable, chords, output );
+        hemiola
+            = std::make_shared<hemiola::Hemiola> ( keyTable, chords, output, kTestTimeThreshold );
     }
 };
 
@@ -149,7 +151,10 @@ protected:
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
         m_Output = std::make_shared<TestOutputHID>();
 
-        m_Hemiola = std::make_shared<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
+        m_Hemiola = std::make_shared<hemiola::Hemiola> ( m_KeyTable,
+                                                         m_KeyChords,
+                                                         m_Output,
+                                                         kTestTimeThreshold );
     }
 
 public:
@@ -167,7 +172,10 @@ public:
 
     std::unique_ptr<hemiola::Hemiola> createHemiola()
     {
-        return std::make_unique<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
+        return std::make_unique<hemiola::Hemiola> ( m_KeyTable,
+                                                    m_KeyChords,
+                                                    m_Output,
+                                                    kTestTimeThreshold );
     }
 
     std::string getWord ( const std::string& chord ) { return m_KeyChords->getWord ( chord ); }
@@ -527,9 +535,11 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     std::weak_ptr<std::atomic<int>> weak = calls;
     // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
-        hemiola::Hemiola hemiola ( keyTable, keyChords, output, [calls] ( std::exception_ptr ) {
-            ++*calls;
-        } );
+        hemiola::Hemiola hemiola ( keyTable,
+                                   keyChords,
+                                   output,
+                                   kTestTimeThreshold,
+                                   [calls] ( std::exception_ptr ) { ++*calls; } );
 
         hemiola.addKey ( KEY_B );
         hemiola.addKey ( KEY_G );
@@ -555,11 +565,15 @@ TEST_F ( HemiolaTest, stopFromTimerErrorCallbackIsSafe )
     std::atomic<bool> callbackRan { false };
     std::atomic<bool> stopReturned { false };
     hemiola::Hemiola* active = nullptr;
-    hemiola::Hemiola hemiola ( keyTable, keyChords, output, [&] ( std::exception_ptr ) {
-        callbackRan = true;
-        active->stop();
-        stopReturned = true;
-    } );
+    hemiola::Hemiola hemiola ( keyTable,
+                               keyChords,
+                               output,
+                               kTestTimeThreshold,
+                               [&] ( std::exception_ptr ) {
+                                   callbackRan = true;
+                                   active->stop();
+                                   stopReturned = true;
+                               } );
     active = &hemiola;
 
     hemiola.addKey ( KEY_B );
@@ -582,10 +596,14 @@ TEST_F ( HemiolaTest, timerErrorCallbackExceptionIsSwallowed )
 
     auto calls = std::make_shared<std::atomic<int>> ( 0 );
     {
-        hemiola::Hemiola hemiola ( keyTable, keyChords, output, [calls] ( std::exception_ptr ) {
-            ++*calls;
-            throw std::runtime_error ( "callback" );
-        } );
+        hemiola::Hemiola hemiola ( keyTable,
+                                   keyChords,
+                                   output,
+                                   kTestTimeThreshold,
+                                   [calls] ( std::exception_ptr ) {
+                                       ++*calls;
+                                       throw std::runtime_error ( "callback" );
+                                   } );
 
         hemiola.addKey ( KEY_B );
         hemiola.addKey ( KEY_G );
@@ -614,6 +632,26 @@ TEST_F ( HemiolaTest, runStopsOnDestruction )
     this->destroy();
     const auto elapsed = std::chrono::steady_clock::now() - start;
     EXPECT_LT ( elapsed, std::chrono::seconds ( 1 ) );
+}
+
+TEST_F ( HemiolaTest, constructsWithDefaultTimeThreshold )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    auto output = std::make_shared<TestOutputHID>();
+    const hemiola::Hemiola hemiola ( keyTable, keyChords, output );
+
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 50 ) );
+}
+
+TEST_F ( HemiolaTest, reportsExplicitTimeThreshold )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    auto output = std::make_shared<TestOutputHID>();
+    const hemiola::Hemiola hemiola ( keyTable, keyChords, output, kTestTimeThreshold );
+
+    EXPECT_EQ ( hemiola.timeThreshold(), kTestTimeThreshold );
 }
 
 TEST_F ( HemiolaTest, pressReleasePairIsCapturedOnce )

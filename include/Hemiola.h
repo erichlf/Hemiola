@@ -45,10 +45,12 @@ namespace hemiola
         using TimePoint = std::chrono::steady_clock::time_point;
 
         /*!
-         * @brief Construct a Hemiola with key table, chords, output device and error callback.
+         * @brief Construct a Hemiola with key table, chords, output device, threshold and error
+         *        callback.
          * @param keyTable key table describing character representations
          * @param keyChords map between chords and words
          * @param output device to output keys to
+         * @param timeThreshold chord expiry threshold in milliseconds
          * @param onError callback for output/timer errors
          * @note Invoked from the capture thread and the timer thread, so it must be safe to call
          *       concurrently. The callback and everything it captures must outlive this Hemiola;
@@ -57,6 +59,7 @@ namespace hemiola
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
                   std::shared_ptr<OutputHID> output,
+                  std::chrono::milliseconds timeThreshold = std::chrono::milliseconds ( 50 ),
                   std::function<void ( std::exception_ptr )> onError = {} );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;
@@ -94,6 +97,12 @@ namespace hemiola
          * @note Intended for tests; callers must not race the input/timer threads.
          */
         const std::unordered_map<unsigned int, Capture>& captured() const { return m_Captured; };
+
+        /*!
+         * @brief Return the chord expiry threshold.
+         * @note Intended for tests.
+         */
+        std::chrono::milliseconds timeThreshold() const { return m_TimeThreshold; }
 
         /*!
          * @brief Function which runs the timer and grabs keychords

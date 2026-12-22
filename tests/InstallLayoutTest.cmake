@@ -36,6 +36,25 @@ function(require_symlink path target)
     endif()
 endfunction()
 
+function(require_mode file expected)
+    execute_process(
+        COMMAND stat -c %a "${file}"
+        OUTPUT_VARIABLE actual
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE result
+    )
+    if(NOT result EQUAL 0 OR NOT actual STREQUAL expected)
+        message(FATAL_ERROR "Expected mode ${expected} on ${file}, got '${actual}'")
+    endif()
+endfunction()
+
+function(set_mode file mode)
+    execute_process(COMMAND chmod "${mode}" "${file}" RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "chmod ${mode} failed for ${file}")
+    endif()
+endfunction()
+
 function(require_private_library libdir)
     require_file("${libdir}/libhemiolalib.so.0.0.1")
     require_symlink("${libdir}/libhemiolalib.so.1" "libhemiolalib.so.0.0.1")
@@ -73,6 +92,7 @@ require_executable("${hemiola_bin}")
 require_executable("${usb_bin}")
 require_file("${settings}")
 require_text("${settings}" "log_level: info")
+require_text("${settings}" "chord_threshold_ms: 50")
 require_file("${hemiola_unit}")
 require_file("${gadget_unit}")
 require_file("${sysusers_file}")
@@ -109,6 +129,47 @@ require_text("${udev_file}" "KERNEL==\"hidg0\", GROUP=\"hemiola\", MODE=\"0660\"
 file(APPEND "${settings}" "\n# local edit preserved across reinstall\n")
 run_install("${DESTDIR}")
 require_text("${settings}" "# local edit preserved across reinstall")
+
+# An untouched pre-50 ms settings file migrates to the shipped file on reinstall.
+file(READ "${SOURCE_DIR}/tests/fixtures/settings-pre-50ms.yml" old_settings_content)
+file(WRITE "${settings}" "${old_settings_content}")
+set_mode("${settings}" 0640)
+run_install("${DESTDIR}")
+file(READ "${SOURCE_DIR}/config/settings.yml" shipped_settings_content)
+file(READ "${settings}" migrated_settings_content)
+if(NOT migrated_settings_content STREQUAL shipped_settings_content)
+    message(FATAL_ERROR "Expected untouched pre-50 ms settings to migrate to shipped settings")
+endif()
+require_text("${settings}" "chord_threshold_ms: 50")
+require_mode("${settings}" "640")
+
+# An edited settings file survives reinstall byte for byte.
+file(READ "${settings}" edited_settings_content)
+string(REPLACE "chord_threshold_ms: 50" "chord_threshold_ms: 75"
+    edited_settings_content "${edited_settings_content}")
+string(REPLACE "# Chord threshold in milliseconds: positive integer."
+    "# edited threshold comment" edited_settings_content "${edited_settings_content}")
+file(WRITE "${settings}" "${edited_settings_content}")
+run_install("${DESTDIR}")
+file(READ "${settings}" preserved_settings_content)
+if(NOT preserved_settings_content STREQUAL edited_settings_content)
+    message(FATAL_ERROR "Expected edited settings to be preserved across reinstall")
+endif()
+require_text("${settings}" "chord_threshold_ms: 75")
+require_text("${settings}" "# edited threshold comment")
+
+# An unreadable existing settings file stays unchanged and install succeeds.
+execute_process(COMMAND id -u OUTPUT_VARIABLE current_uid OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT current_uid STREQUAL "0")
+    file(READ "${settings}" unreadable_settings_content)
+    set_mode("${settings}" 000)
+    run_install("${DESTDIR}")
+    set_mode("${settings}" 0600)
+    file(READ "${settings}" after_unreadable_content)
+    if(NOT after_unreadable_content STREQUAL unreadable_settings_content)
+        message(FATAL_ERROR "Expected unreadable settings to stay unchanged across install")
+    endif()
+endif()
 
 # A relocated --prefix install moves binary, library, headers and units,
 # but settings stay at the configured sysconfdir matching HEMIOLA_CONFIG_PATH.

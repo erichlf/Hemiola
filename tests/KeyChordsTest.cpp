@@ -19,21 +19,83 @@
 */
 #include "KeyChords.h"
 #include "KeyTable.h"
+#include "Logger.h"
 #include "TempConfig.h"
 
 #include <gtest/gtest.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/sinks/null_sink.h>
+#include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <vector>
+
+namespace
+{
+    struct LogEntry
+    {
+        spdlog::level::level_enum level;
+        std::string message;
+    };
+
+    class RecordingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        const std::vector<LogEntry>& entries() const { return m_Entries; }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            m_Entries.push_back (
+                { msg.level, std::string ( msg.payload.data(), msg.payload.size() ) } );
+        }
+
+        void flush_() override {}
+
+    private:
+        std::vector<LogEntry> m_Entries;
+    };
+
+    std::vector<LogEntry> buildMapWithLogging ( const std::shared_ptr<hemiola::KeyChords>& chords )
+    {
+        std::vector<LogEntry> entries;
+        {
+            auto sink = std::make_shared<RecordingSink>();
+            hemiola::Logger logger ( sink );
+            chords->buildMap();
+            spdlog::default_logger()->flush();
+            spdlog::shutdown();
+            entries = sink->entries();
+        }
+        // Keep later logging in this test binary safe after shutdown.
+        spdlog::set_default_logger (
+            std::make_shared<spdlog::logger> ( "",
+                                               std::make_shared<spdlog::sinks::null_sink_mt>() ) );
+        return entries;
+    }
+
+    bool hasWarn ( const std::vector<LogEntry>& entries )
+    {
+        for ( const auto& entry : entries ) {
+            if ( entry.level == spdlog::level::warn ) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
 
 class KeyChordsTest : public ::testing::Test
 {
 protected:
     void SetUp() override { rebuild(); }
 
-    void rebuild ( const std::string& yaml = "",
-                   const std::shared_ptr<hemiola::KeyTable>& keyTable = nullptr )
+    void configure ( const std::string& yaml = "",
+                     const std::shared_ptr<hemiola::KeyTable>& keyTable = nullptr )
     {
         m_Config.reset();
         if ( !yaml.empty() ) {
@@ -41,7 +103,21 @@ protected:
         }
         m_KeyTable = keyTable ? keyTable : std::make_shared<hemiola::KeyTable>();
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
+    }
+
+    void rebuild ( const std::string& yaml = "",
+                   const std::shared_ptr<hemiola::KeyTable>& keyTable = nullptr )
+    {
+        configure ( yaml, keyTable );
         m_KeyChords->buildMap();
+    }
+
+    void expectDefaultState ( hemiola::KeyChords& chords )
+    {
+        EXPECT_EQ ( chords.specialName ( KEY_EQUAL ), "dup" );
+        EXPECT_EQ ( chords.specialName ( KEY_SEMICOLON ), "plural" );
+        EXPECT_EQ ( chords.specialName ( KEY_COMMA ), "past" );
+        EXPECT_EQ ( chords.getWord ( "bg" ), "bg" );
     }
 
     std::unique_ptr<TempConfig> m_Config;
@@ -136,6 +212,95 @@ TEST_F ( KeyChordsTest, chordMatchingChecksEveryKeyCodeForDuplicateSymbol )
     rebuild ( "chords:\n  begin: qb\n", keyTable );
 
     EXPECT_EQ ( m_KeyChords->getWord ( "qb" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, malformedYamlUsesDefaultsAndWarns )
+{
+    configure ( "chord_threshold_ms: [unclosed\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    expectDefaultState ( *m_KeyChords );
+    EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
+{
+    struct ScopedEmptyDir
+    {
+        std::filesystem::path dir {
+            std::filesystem::temp_directory_path()
+            / ( "hemiola-empty-"
+                + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) )
+        };
+        std::filesystem::path original { std::filesystem::current_path() };
+
+        ScopedEmptyDir()
+        {
+            std::filesystem::create_directories ( dir );
+            std::filesystem::current_path ( dir );
+        }
+
+        ~ScopedEmptyDir()
+        {
+            std::filesystem::current_path ( original );
+            std::filesystem::remove_all ( dir );
+        }
+    } emptyDir;
+
+    configure();
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    expectDefaultState ( *m_KeyChords );
+    EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, nonScalarSpecialUsesDefaultsAndWarns )
+{
+    configure ( "dup: [=]\nchords:\n  begin: bg\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    expectDefaultState ( *m_KeyChords );
+    EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, nonMapChordsUsesDefaults )
+{
+    configure ( "chords: [begin]\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    expectDefaultState ( *m_KeyChords );
+    EXPECT_FALSE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, nonScalarChordValueWarnsAndUsesDefaults )
+{
+    configure ( "chords:\n  begin: [bg]\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    expectDefaultState ( *m_KeyChords );
+    EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
+{
+    TempConfig custom { "dup: \"q\"\npast: \"x\"\nchords:\n  begin: bg\n" };
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    chords->buildMap();
+    EXPECT_EQ ( chords->specialName ( KEY_Q ), "dup" );
+    EXPECT_EQ ( chords->specialName ( KEY_X ), "past" );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+
+    TempConfig malformed { "chord_threshold_ms: [unclosed\n" };
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
+    expectDefaultState ( *chords );
+    EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )

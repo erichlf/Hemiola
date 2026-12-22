@@ -17,6 +17,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
+#include "../src/Settings.h"
 #include "Logger.h"
 
 #include <gtest/gtest.h>
@@ -25,6 +26,7 @@
 #include <unistd.h>
 #include <yaml-cpp/yaml.h>
 
+#include <chrono>
 #include <cstdio>
 #include <functional>
 #include <mutex>
@@ -41,16 +43,20 @@ namespace
     public:
         const std::vector<std::string>& messages() const { return m_Messages; }
 
+        const std::vector<spdlog::level::level_enum>& levels() const { return m_Levels; }
+
     protected:
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
             m_Messages.emplace_back ( msg.payload.data(), msg.payload.size() );
+            m_Levels.push_back ( msg.level );
         }
 
         void flush_() override {}
 
     private:
         std::vector<std::string> m_Messages;
+        std::vector<spdlog::level::level_enum> m_Levels;
     };
 
     class ThrowingSink : public spdlog::sinks::base_sink<std::mutex>
@@ -157,6 +163,28 @@ namespace
         return logWithSettings ( [&yaml] { return YAML::Load ( yaml ); } );
     }
 
+    struct ChordThresholdResult
+    {
+        std::chrono::milliseconds value;
+        std::vector<std::string> messages;
+        std::vector<spdlog::level::level_enum> levels;
+    };
+
+    ChordThresholdResult chordThresholdWithSettings ( const std::function<YAML::Node()>& load )
+    {
+        auto sink = std::make_shared<RecordingSink>();
+        hemiola::Logger logger ( sink );
+        const auto value = hemiola::chordThresholdFromSettings ( load );
+        spdlog::default_logger()->flush();
+        spdlog::shutdown();
+        return { value, sink->messages(), sink->levels() };
+    }
+
+    ChordThresholdResult chordThresholdWithSettings ( const std::string& yaml )
+    {
+        return chordThresholdWithSettings ( [&yaml] { return YAML::Load ( yaml ); } );
+    }
+
     bool containsMessage ( const std::vector<std::string>& messages, const std::string& text )
     {
         for ( const auto& message : messages ) {
@@ -165,6 +193,23 @@ namespace
             }
         }
         return false;
+    }
+
+    bool hasWarnNamingChordThreshold ( const ChordThresholdResult& result )
+    {
+        for ( std::size_t i = 0; i < result.messages.size(); ++i ) {
+            if ( result.levels [i] == spdlog::level::warn
+                 && result.messages [i].find ( "chord_threshold_ms" ) != std::string::npos ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::chrono::milliseconds::rep steadyClockMaxMilliseconds()
+    {
+        const auto maxDuration = std::chrono::steady_clock::duration::max();
+        return std::chrono::duration_cast<std::chrono::milliseconds> ( maxDuration ).count();
     }
 }
 
@@ -267,9 +312,105 @@ TEST ( LoggerTest, invalidLevelWarnsAndUsesInfo )
     EXPECT_FALSE ( debug );
 }
 
+TEST ( LoggerTest, settingsChordThresholdValid )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: 75\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 75 ) );
+    EXPECT_FALSE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdLargeValue )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: 60000\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 60000 ) );
+    EXPECT_FALSE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdSteadyClockMaxValid )
+{
+    const auto maxMs = steadyClockMaxMilliseconds();
+    const auto result
+        = chordThresholdWithSettings ( "chord_threshold_ms: " + std::to_string ( maxMs ) + "\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( maxMs ) );
+    EXPECT_FALSE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdSteadyClockMaxPlusOneUsesDefault )
+{
+    const auto maxMs = steadyClockMaxMilliseconds();
+    const auto result = chordThresholdWithSettings (
+        "chord_threshold_ms: " + std::to_string ( maxMs + 1 ) + "\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdBeyondStollRangeUsesDefault )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: 9223372036854775808\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdMissingUsesDefault )
+{
+    const auto result = chordThresholdWithSettings ( "log_level: info\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdZeroUsesDefault )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: 0\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdNegativeUsesDefault )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: -10\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdNonNumericUsesDefault )
+{
+    const auto result = chordThresholdWithSettings ( "chord_threshold_ms: fast\n" );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdNonScalarUsesDefault )
+{
+    for ( const auto* yaml : { "chord_threshold_ms: null\n",
+                               "chord_threshold_ms: [50]\n",
+                               "chord_threshold_ms: {ms: 50}\n" } ) {
+        SCOPED_TRACE ( yaml );
+        const auto result = chordThresholdWithSettings ( yaml );
+        EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+        EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+    }
+}
+
+TEST ( LoggerTest, settingsChordThresholdMalformedYamlUsesDefault )
+{
+    ChordThresholdResult result { std::chrono::milliseconds ( 0 ), {}, {} };
+    EXPECT_NO_THROW ( result = chordThresholdWithSettings ( "chord_threshold_ms: [unclosed\n" ) );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
+TEST ( LoggerTest, settingsChordThresholdThrowingLoaderUsesDefault )
+{
+    const auto unreadable = []() -> YAML::Node { throw std::runtime_error ( "unreadable" ); };
+    ChordThresholdResult result { std::chrono::milliseconds ( 0 ), {}, {} };
+    EXPECT_NO_THROW ( result = chordThresholdWithSettings ( unreadable ) );
+    EXPECT_EQ ( result.value, std::chrono::milliseconds ( 50 ) );
+    EXPECT_TRUE ( hasWarnNamingChordThreshold ( result ) );
+}
+
 TEST ( LoggerTest, settingsMissingLogLevelKeepsInfo )
 {
-    const auto log = logWithSettings ( "chord_threshold_ms: 100\n" );
+    const auto log = logWithSettings ( "chord_threshold_ms: 50\n" );
     ASSERT_EQ ( log.size(), 1u );
     EXPECT_NE ( log [0].find ( "] info-shown" ), std::string::npos );
 }
