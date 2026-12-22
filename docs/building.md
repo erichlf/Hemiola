@@ -45,7 +45,7 @@ install to `/lib/systemd/system` when the effective prefix is `/usr`, and to
 `${prefix}/lib/systemd/system` for other prefixes such as the default
 `/usr/local` or a relocated `/opt/hemiola`. A non-standard prefix is not
 scanned by systemd, `sysusers.d`, or udev, so those files must be linked or
-copied into `/etc` or `/usr/lib` for the service setup below. The compiled-in
+copied into `/etc` or `/usr/lib` for [the service setup](hid.md#running-as-a-service). The compiled-in
 config path and installed settings stay at the sysconfdir chosen when
 configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
 `/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
