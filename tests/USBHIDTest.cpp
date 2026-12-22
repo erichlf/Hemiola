@@ -32,7 +32,7 @@
 
 TEST ( USBHIDTest, destructorReleasesKeys )
 {
-    char pathTemplate[] = "/tmp/hemiolaUSBHIDTestXXXXXX";
+    char pathTemplate [] = "/tmp/hemiolaUSBHIDTestXXXXXX";
     int fd = mkstemp ( pathTemplate );
     ASSERT_NE ( fd, -1 );
     close ( fd );

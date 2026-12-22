@@ -19,8 +19,9 @@
 */
 #include "ShutdownState.h"
 
-#include <csignal>
 #include <gtest/gtest.h>
+
+#include <csignal>
 
 TEST ( ShutdownStateTest, initialState )
 {

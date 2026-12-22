@@ -209,9 +209,7 @@ TEST_F ( KeyboardEventTest, StopStopsCaptureWithoutError )
     auto onEvent = [&events] ( KeyReport, unsigned int ) { ++events; };
     auto onError = [&error] ( std::exception_ptr exc ) { error = exc; };
 
-    auto capture = std::async ( std::launch::async, [&] {
-        keys.capture ( onEvent, onError );
-    } );
+    auto capture = std::async ( std::launch::async, [&] { keys.capture ( onEvent, onError ); } );
 
     keys.stop();
 
