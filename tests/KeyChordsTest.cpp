@@ -34,6 +34,7 @@ protected:
 
     void rebuild ( const std::string& yaml = "" )
     {
+        m_Config.reset();
         if ( !yaml.empty() ) {
             m_Config = std::make_unique<TempConfig> ( yaml );
         }
@@ -99,6 +100,14 @@ TEST_F ( KeyChordsTest, sharedKeyKeepsConfiguredNamesDistinct )
 
     EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "began" );
     EXPECT_EQ ( m_KeyChords->getWord ( "bg+dup" ), "begdup" );
+}
+
+TEST_F ( KeyChordsTest, rebuildReplacesTemporaryConfig )
+{
+    rebuild ( "past: \",\"\nchords:\n  begin: bg\n  began: \"bg+past\"\n" );
+    rebuild ( "past: \",\"\nchords:\n  begin: bg\n  begun: \"bg+past\"\n" );
+
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "begun" );
 }
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
