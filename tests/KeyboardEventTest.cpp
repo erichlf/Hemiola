@@ -30,10 +30,12 @@
 #include <linux/input.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <array>
 #include <exception>
 #include <initializer_list>
 #include <iostream>
+#include <new>
 #include <queue>
 #include <string>
 
@@ -256,6 +258,19 @@ TEST ( KeyReportTest, Equality )
     a.unsetKey ( 0x04 );
     b.setKey ( 0x05 );
     EXPECT_FALSE ( a == b );
+}
+
+TEST ( KeyReportTest, DefaultConstructedSerializesToZeros )
+{
+    alignas ( KeyReport ) unsigned char storage [sizeof ( KeyReport )];
+    std::fill ( std::begin ( storage ), std::end ( storage ), 0xFF );
+    auto* report = new ( storage ) KeyReport;
+
+    const std::array<uint8_t, 33> expected {};
+    const auto data = USBHID::serialize ( *report );
+    report->~KeyReport();
+
+    EXPECT_EQ ( data, expected );
 }
 
 TEST ( KeyReportTest, SerializeReport )

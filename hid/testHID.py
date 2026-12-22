@@ -22,8 +22,9 @@
 """
 This will output:
 Hemiola
-works
-To the device the raspberry pi is connected to.
+worksabcdefg
+To the device the raspberry pi is connected to. The trailing "abcdefg" is the
+7-key NKRO report step.
 """
 
 REPORT_SIZE = 33

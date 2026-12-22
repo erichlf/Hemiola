@@ -36,7 +36,7 @@ namespace hemiola
          *                      bit 4 is R CTRL, bit 5 is R SHIFT, bit 6 is R ALT, and bit 7 is R
          *                      GUI).
          */
-        uint8_t modifiers;
+        uint8_t modifiers {};
         /*!
          * @brief 256-bit NKRO bitmap covering HID usages 0x00 to 0xFF
          */

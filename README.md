@@ -165,8 +165,9 @@ sudo python3 testHID.py
 ```
 3. on the machine connected to the rpi you should see
 > Hemiola
-> works
-in the editor that you left open.
+> worksabcdefg
+in the editor that you left open. The trailing `abcdefg` comes from the 7-key
+NKRO report step.
 
 ### NKRO report protocol
 
