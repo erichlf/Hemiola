@@ -28,6 +28,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace hemiola
 {
@@ -93,9 +94,9 @@ namespace hemiola
         /*!
          * @brief split chord into individual characters
          * @param chord the chord to split into characters
-         * @return a set representing the chord
+         * @return every candidate key code set representing the chord
          */
-        std::set<unsigned int> parseChord ( std::string chord );
+        std::vector<std::set<unsigned int>> parseChord ( std::string chord );
 
         /*!
          * map of chords to words
@@ -107,6 +108,11 @@ namespace hemiola
          * Configured key codes for dup, plural and past, in that order
          */
         std::array<unsigned int, 3> m_SpecialKeys;
+
+        /*!
+         * Configured marker strings for dup, plural and past, in that order
+         */
+        std::array<std::string, 3> m_SpecialMarkers;
 
         /*!
          * Object holding the key table

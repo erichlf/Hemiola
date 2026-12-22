@@ -28,8 +28,8 @@ To build the deb locally instead, see [Building Hemiola](docs/building.md).
 
 ## Documentation
 
-- [Building Hemiola](docs/building.md): build dependencies, native, Debian
-  package, sanitizer, Valgrind, and Docker builds.
+- [Building Hemiola](docs/building.md): build dependencies, formatting, native,
+  Debian package, sanitizer, Valgrind, and Docker builds.
 - [Cross-compiling for Raspberry Pi](docs/cross-compiling.md): cross builds for
   64-bit Raspberry Pi OS and the Pi Zero.
 - [Setting Up HID and Running Hemiola](docs/hid.md): HID setup, deb install,
