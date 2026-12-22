@@ -17,8 +17,8 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "Logger.h"
 #include "LogLevel.h"
+#include "Logger.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>
@@ -294,8 +294,8 @@ TEST ( LoggerTest, settingsUnknownLogLevelWarnsAndUsesInfo )
 
 TEST ( LoggerTest, settingsNonScalarLogLevelWarnsAndUsesInfo )
 {
-    for ( const auto* yaml : { "log_level: null\n", "log_level: [debug]\n",
-                               "log_level: {level: debug}\n" } ) {
+    for ( const auto* yaml :
+          { "log_level: null\n", "log_level: [debug]\n", "log_level: {level: debug}\n" } ) {
         SCOPED_TRACE ( yaml );
         const auto log = logWithSettings ( yaml );
         EXPECT_TRUE ( containsMessage ( log, "Invalid log_level" ) );
