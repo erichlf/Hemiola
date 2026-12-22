@@ -25,6 +25,7 @@
 #include "Logger.h"
 #include "Utils.h"
 
+#include <algorithm>
 #include <bitset>
 #include <cassert>
 #include <sstream>
@@ -32,16 +33,131 @@
 
 using namespace hemiola;
 
-hemiola::KeyTable::KeyTable()
-    : m_KeyCodeMap {}
+namespace
 {
-    // build our key code map
+    const std::unordered_map<unsigned int, std::string>& specialCharKeys()
+    {
+        static const std::unordered_map<unsigned int, std::string> placeholders = {
+            { KEY_ENTER, "<ENTER/>" },          // Keyboard Return (ENTER)
+            { KEY_ESC, "<ESC/>" },              // Keyboard ESCAPE
+            { KEY_BACKSPACE, "<BACKSPACE/>" },  // Keyboard DELETE (Backspace)
+            { KEY_TAB, "<TAB/>" },              // Keyboard Tab
+            { KEY_SPACE, "<SPACE/>" },          // Keyboard Spacebar
+            { KEY_CAPSLOCK, "<CAPSLOCK/>" },    // Keyboard Caps Lock
+            { KEY_DELETE, "<DELETE/>" },        // Keyboard Delete Forward
+        };
+        return placeholders;
+    }
+}  // namespace
+
+const hemiola::CharMap& hemiola::KeyTable::defaultCharKeys()
+{
+    static const CharMap charKeys = [] {
+        CharMap table = {
+            { KEY_A, "a" },  // Keyboard a and A
+            { KEY_B, "b" },  // Keyboard b and B
+            { KEY_C, "c" },  // Keyboard c and C
+            { KEY_D, "d" },  // Keyboard d and D
+            { KEY_E, "e" },  // Keyboard e and E
+            { KEY_F, "f" },  // Keyboard f and F
+            { KEY_G, "g" },  // Keyboard g and G
+            { KEY_H, "h" },  // Keyboard h and H
+            { KEY_I, "i" },  // Keyboard i and I
+            { KEY_J, "j" },  // Keyboard j and J
+            { KEY_K, "k" },  // Keyboard k and K
+            { KEY_L, "l" },  // Keyboard l and L
+            { KEY_M, "m" },  // Keyboard m and M
+            { KEY_N, "n" },  // Keyboard n and N
+            { KEY_O, "o" },  // Keyboard o and O
+            { KEY_P, "p" },  // Keyboard p and P
+            { KEY_Q, "q" },  // Keyboard q and Q
+            { KEY_R, "r" },  // Keyboard r and R
+            { KEY_S, "s" },  // Keyboard s and S
+            { KEY_T, "t" },  // Keyboard t and T
+            { KEY_U, "u" },  // Keyboard u and U
+            { KEY_V, "v" },  // Keyboard v and V
+            { KEY_W, "w" },  // Keyboard w and W
+            { KEY_X, "x" },  // Keyboard x and X
+            { KEY_Y, "y" },  // Keyboard y and Y
+            { KEY_Z, "z" },  // Keyboard z and Z
+
+            { KEY_1, "1" },  // Keyboard 1 and !
+            { KEY_2, "2" },  // Keyboard 2 and @
+            { KEY_3, "3" },  // Keyboard 3 and #
+            { KEY_4, "4" },  // Keyboard 4 and $
+            { KEY_5, "5" },  // Keyboard 5 and %
+            { KEY_6, "6" },  // Keyboard 6 and ^
+            { KEY_7, "7" },  // Keyboard 7 and &
+            { KEY_8, "8" },  // Keyboard 8 and *
+            { KEY_9, "9" },  // Keyboard 9 and (
+            { KEY_0, "0" },  // Keyboard 0 and )
+
+            { KEY_MINUS, "-" },       // Keyboard - and _
+            { KEY_EQUAL, "=" },       // Keyboard = and +
+            { KEY_LEFTBRACE, "[" },   // Keyboard [ and {
+            { KEY_RIGHTBRACE, "]" },  // Keyboard ] and }
+            { KEY_BACKSLASH, "\\" },  // Keyboard \ and |
+            { KEY_SEMICOLON, ";" },   // Keyboard ; and :
+            { KEY_APOSTROPHE, "'" },  // Keyboard ' and "
+            { KEY_GRAVE, "`" },       // Keyboard ` and ~
+            { KEY_COMMA, "," },       // Keyboard , and <
+            { KEY_DOT, "." },         // Keyboard . and >
+            { KEY_SLASH, "/" },       // Keyboard / and ?
+        };
+
+        for ( const auto& [key, placeholder] : specialCharKeys() ) {
+            table [key] = placeholder;
+        }
+        return table;
+    }();
+    return charKeys;
+}
+
+bool hemiola::KeyTable::isSpecialCharKey ( const unsigned int key )
+{
+    return specialCharKeys().count ( key ) > 0;
+}
+
+bool hemiola::KeyTable::isPrintableCharKey ( const unsigned int key )
+{
+    return defaultCharKeys().count ( key ) > 0 && !isSpecialCharKey ( key );
+}
+
+hemiola::KeyTable::KeyTable()
+    : m_CharKeys { defaultCharKeys() }
+    , m_KeyCodeMap {}
+{
+    buildKeyCodeMap();
+}
+
+hemiola::KeyTable::KeyTable ( const CharMap& charMap )
+    : m_CharKeys { defaultCharKeys() }
+    , m_KeyCodeMap {}
+{
+    for ( const auto& [key, keyRep] : charMap ) {
+        if ( isPrintableCharKey ( key ) ) {
+            m_CharKeys [key] = keyRep;
+        }
+    }
+
+    buildKeyCodeMap();
+}
+
+void hemiola::KeyTable::buildKeyCodeMap()
+{
+    m_KeyCodeMap.clear();
     for ( const auto& [key, keyRep] : m_CharKeys ) {
-        m_KeyCodeMap [keyRep] = key;
+        m_KeyCodeMap [keyRep].push_back ( key );
     }
 
     for ( const auto& [key, keyRep] : m_ModKeys ) {
-        m_KeyCodeMap [keyRep] = key;
+        m_KeyCodeMap [keyRep].push_back ( key );
+    }
+
+    for ( auto& entry : m_KeyCodeMap ) {
+        auto& keyCodes = entry.second;
+        std::sort ( keyCodes.begin(), keyCodes.end() );
+        keyCodes.erase ( std::unique ( keyCodes.begin(), keyCodes.end() ), keyCodes.end() );
     }
 }
 
@@ -112,11 +228,12 @@ uint8_t hemiola::KeyTable::modToHex ( const unsigned int code ) const
 
 unsigned int hemiola::KeyTable::getKeyCode ( const std::string& keyRep ) const
 {
-    unsigned int keyCode = KEY_RESERVED;
+    const auto keyCodes = getKeyCodes ( keyRep );
+    return keyCodes.empty() ? KEY_RESERVED : keyCodes.front();
+}
 
-    if ( m_KeyCodeMap.count ( keyRep ) > 0 ) {
-        keyCode = m_KeyCodeMap.at ( keyRep );
-    }
-
-    return keyCode;
+std::vector<unsigned int> hemiola::KeyTable::getKeyCodes ( const std::string& keyRep ) const
+{
+    const auto it = m_KeyCodeMap.find ( keyRep );
+    return it == m_KeyCodeMap.end() ? std::vector<unsigned int> {} : it->second;
 }

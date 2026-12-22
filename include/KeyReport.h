@@ -48,6 +48,9 @@ namespace hemiola
         void setKey ( const uint8_t scanHex )
         {
             bitmap [scanHex >> 3] |= static_cast<uint8_t> ( 1u << ( scanHex & 7u ) );
+            if ( scanHex >= 0xE0 && scanHex <= 0xE7 ) {
+                modifiers |= static_cast<uint8_t> ( 1u << ( scanHex - 0xE0 ) );
+            }
         }
 
         /*!
@@ -56,6 +59,9 @@ namespace hemiola
         void unsetKey ( const uint8_t scanHex )
         {
             bitmap [scanHex >> 3] &= static_cast<uint8_t> ( ~( 1u << ( scanHex & 7u ) ) );
+            if ( scanHex >= 0xE0 && scanHex <= 0xE7 ) {
+                modifiers &= static_cast<uint8_t> ( ~( 1u << ( scanHex - 0xE0 ) ) );
+            }
         }
 
         /*!
@@ -71,9 +77,25 @@ namespace hemiola
          */
         const std::array<uint8_t, 32>& bytes() const { return bitmap; }
 
-        void setModifier ( const uint8_t scanHex ) { modifiers |= scanHex; }
+        void setModifier ( const uint8_t scanHex )
+        {
+            modifiers |= scanHex;
+            for ( uint8_t bit = 0; bit < 8; ++bit ) {
+                if ( ( scanHex & ( 1u << bit ) ) != 0 ) {
+                    setKey ( static_cast<uint8_t> ( 0xE0 + bit ) );
+                }
+            }
+        }
 
-        void unsetModifier ( const uint8_t scanHex ) { modifiers &= ~scanHex; }
+        void unsetModifier ( const uint8_t scanHex )
+        {
+            modifiers &= static_cast<uint8_t> ( ~scanHex );
+            for ( uint8_t bit = 0; bit < 8; ++bit ) {
+                if ( ( scanHex & ( 1u << bit ) ) != 0 ) {
+                    unsetKey ( static_cast<uint8_t> ( 0xE0 + bit ) );
+                }
+            }
+        }
     };
 
     /*!

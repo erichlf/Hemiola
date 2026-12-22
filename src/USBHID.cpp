@@ -48,8 +48,16 @@ hemiola::USBHID::USBHID ( const std::string& device )
 
 hemiola::USBHID::~USBHID()
 {
+    if ( !m_Opened ) {
+        return;
+    }
+
     // make sure all key presses are released
-    write ( KeyReport {} );
+    try {
+        write ( KeyReport {} );
+    } catch ( ... ) {
+        LOG ( ERROR, "Unable to release keys on output device" );
+    }
 }
 
 void hemiola::USBHID::write ( const KeyReport& report ) const
@@ -59,7 +67,8 @@ void hemiola::USBHID::write ( const KeyReport& report ) const
     const auto data = serialize ( report );
     LOG ( DEBUG, "Sending Report: {}", fmt::join ( data, ", " ) );
 
-    if ( ::write ( m_HIDId, data.data(), data.size() ) <= 0 ) {
+    const auto written = ::write ( m_HIDId, data.data(), data.size() );
+    if ( written < 0 || static_cast<std::size_t> ( written ) != data.size() ) {
         throw IoException ( "Unable to write to output device", errno );
     }
 }

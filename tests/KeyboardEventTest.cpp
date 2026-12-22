@@ -32,9 +32,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <condition_variable>
 #include <exception>
+#include <future>
 #include <initializer_list>
 #include <iostream>
+#include <memory>
+#include <mutex>
 #include <new>
 #include <queue>
 #include <string>
@@ -44,12 +49,15 @@ using namespace hemiola;
 KeyReport makeReport ( uint8_t modifiers, std::initializer_list<uint8_t> keys = {} )
 {
     KeyReport report {};
-    report.modifiers = modifiers;
+    report.setModifier ( modifiers );
     for ( const auto key : keys ) {
         report.setKey ( key );
     }
     return report;
 }
+
+// Bound for a helper thread to finish, so a regression fails the test instead of hanging.
+static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
 
 /*!
  * @brief test class for simulating key presses
@@ -92,6 +100,7 @@ public:
     {
         auto device = std::make_shared<FakeInputHID>();
         device->setData ( m_Data );
+        device->setDisconnect ( true );
 
         auto keyTable = std::make_shared<KeyTable>();
 
@@ -237,6 +246,44 @@ TEST ( KeyReportTest, BitmapSetClearAndQuery )
     EXPECT_TRUE ( report.isKeySet ( 0xE7 ) );
 }
 
+TEST ( KeyReportTest, SameByteUsagesStayIndependent )
+{
+    KeyReport report {};
+    report.setKey ( 0x04 );
+    report.setKey ( 0x06 );
+    EXPECT_TRUE ( report.isKeySet ( 0x04 ) );
+    EXPECT_TRUE ( report.isKeySet ( 0x06 ) );
+    EXPECT_EQ ( report.bytes() [0], 0x50 );
+
+    report.unsetKey ( 0x04 );
+    EXPECT_FALSE ( report.isKeySet ( 0x04 ) );
+    EXPECT_TRUE ( report.isKeySet ( 0x06 ) );
+    EXPECT_EQ ( report.bytes() [0], 0x40 );
+}
+
+TEST ( KeyReportTest, ModifiersMirrorIntoBitmap )
+{
+    KeyReport report {};
+    report.setModifier ( 0x05 );
+    EXPECT_EQ ( report.modifiers, 0x05 );
+    EXPECT_TRUE ( report.isKeySet ( 0xE0 ) );
+    EXPECT_FALSE ( report.isKeySet ( 0xE1 ) );
+    EXPECT_TRUE ( report.isKeySet ( 0xE2 ) );
+    EXPECT_EQ ( report.bytes() [0xE0 >> 3], 0x05 );
+
+    report.unsetModifier ( 0x01 );
+    EXPECT_EQ ( report.modifiers, 0x04 );
+    EXPECT_FALSE ( report.isKeySet ( 0xE0 ) );
+    EXPECT_TRUE ( report.isKeySet ( 0xE2 ) );
+
+    report.setKey ( 0xE7 );
+    EXPECT_EQ ( report.modifiers, 0x84 );
+    EXPECT_TRUE ( report.isKeySet ( 0xE7 ) );
+    report.unsetKey ( 0xE7 );
+    EXPECT_EQ ( report.modifiers, 0x04 );
+    EXPECT_FALSE ( report.isKeySet ( 0xE7 ) );
+}
+
 TEST ( KeyReportTest, Equality )
 {
     KeyReport a {};
@@ -285,11 +332,128 @@ TEST ( KeyReportTest, SerializeReport )
     ASSERT_EQ ( data.size(), 33u );
 
     std::array<uint8_t, 33> expected {};
-    expected [0] = 0x05;
-    expected [1 + ( 0x04 >> 3 )] = static_cast<uint8_t> ( 1u << ( 0x04 & 7 ) );
-    expected [1 + ( 0x22 >> 3 )] = static_cast<uint8_t> ( 1u << ( 0x22 & 7 ) );
-    expected [1 + ( 0xE7 >> 3 )] = static_cast<uint8_t> ( 1u << ( 0xE7 & 7 ) );
+    expected [0] = 0x85;
+    expected [1 + ( 0x04 >> 3 )] |= static_cast<uint8_t> ( 1u << ( 0x04 & 7 ) );
+    expected [1 + ( 0x22 >> 3 )] |= static_cast<uint8_t> ( 1u << ( 0x22 & 7 ) );
+    expected [1 + ( 0xE0 >> 3 )] |= static_cast<uint8_t> ( 1u << ( 0xE0 & 7 ) );
+    expected [1 + ( 0xE2 >> 3 )] |= static_cast<uint8_t> ( 1u << ( 0xE2 & 7 ) );
+    expected [1 + ( 0xE7 >> 3 )] |= static_cast<uint8_t> ( 1u << ( 0xE7 & 7 ) );
     EXPECT_EQ ( data, expected );
+}
+
+TEST_F ( KeyboardEventTest, StopStopsCaptureWithoutError )
+{
+    auto device = std::make_shared<FakeInputHID>();
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    std::exception_ptr error;
+    int events = 0;
+    auto onEvent = [&events] ( KeyReport, unsigned int ) { ++events; };
+    auto onError = [&error] ( std::exception_ptr exc ) { error = exc; };
+
+    auto capture = std::async ( std::launch::async, [&] { keys.capture ( onEvent, onError ); } );
+
+    keys.stop();
+
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    capture.get();
+    EXPECT_EQ ( error, nullptr );
+    EXPECT_EQ ( events, 0 );
+}
+
+TEST_F ( KeyboardEventTest, StopInOnEventEndsCaptureWithoutError )
+{
+    auto device = std::make_shared<FakeInputHID>();
+    std::queue<input_event> data;
+    data.push ( input_event { .type = EV_KEY, .code = KEY_5, .value = EV_MAKE } );
+    data.push ( input_event { .type = EV_KEY, .code = KEY_M, .value = EV_MAKE } );
+    device->setData ( data );
+
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    unsigned int events = 0;
+    bool errored = false;
+    auto onEvent = [&events, &keys] ( KeyReport, unsigned int ) {
+        ++events;
+        keys.stop();
+    };
+    auto onError = [&errored] ( std::exception_ptr ) { errored = true; };
+
+    keys.capture ( onEvent, onError );
+
+    EXPECT_EQ ( events, 1u );
+    EXPECT_FALSE ( errored );
+}
+
+TEST_F ( KeyboardEventTest, StopDuringReadDropsReturnedEvent )
+{
+    class BlockingInputHID : public hemiola::InputHID
+    {
+    public:
+        void open() override {}
+        void close() override {}
+
+        bool read ( input_event& event ) override
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_ReadStarted = true;
+            m_Cv.notify_all();
+            m_Cv.wait ( lock, [this] { return m_Release; } );
+            event = input_event { .type = EV_KEY, .code = KEY_A, .value = EV_MAKE };
+            return true;
+        }
+
+        void waitForRead()
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_Cv.wait ( lock, [this] { return m_ReadStarted; } );
+        }
+
+        void release()
+        {
+            std::lock_guard<std::mutex> lock ( m_Mutex );
+            m_Release = true;
+            m_Cv.notify_all();
+        }
+
+    private:
+        std::mutex m_Mutex;
+        std::condition_variable m_Cv;
+        bool m_ReadStarted { false };
+        bool m_Release { false };
+    };
+
+    auto device = std::make_shared<BlockingInputHID>();
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    std::exception_ptr error;
+    int events = 0;
+    auto capture = std::async ( std::launch::async, [&] {
+        keys.capture ( [&events] ( KeyReport, unsigned int ) { ++events; },
+                       [&error] ( std::exception_ptr exc ) { error = exc; } );
+    } );
+
+    device->waitForRead();
+    keys.stop();
+    device->release();
+
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
+    capture.get();
+    EXPECT_EQ ( events, 0 );
+    EXPECT_EQ ( error, nullptr );
+}
+
+TEST_F ( KeyboardEventTest, DisconnectCallsOnError )
+{
+    this->press ( KEY_A, makeReport ( 0x00, { 0x04 } ) );
+    this->release ( KEY_A, makeReport ( 0x00 ) );
+
+    this->run();
+    this->checkException();
+    this->checkData();
 }
 
 TEST_F ( KeyboardEventTest, InvalidKeyCodeTest )

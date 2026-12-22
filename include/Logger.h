@@ -22,7 +22,23 @@
 #define SPDLOG_FMT_EXTERNAL
 #include <spdlog/spdlog.h>
 
+#include <functional>
 #include <memory>
+#include <optional>
+#include <string_view>
+
+namespace spdlog
+{
+    namespace sinks
+    {
+        class sink;
+    }
+}
+
+namespace YAML
+{
+    class Node;
+}
 
 using spdlog::source_loc;
 using spdlog::level::level_enum;
@@ -36,24 +52,46 @@ using spdlog::level::level_enum;
 
 namespace hemiola
 {
+    /*!
+     * @brief parse a case-insensitive spdlog level name
+     * @return the matching level, or an empty result when the name is unknown
+     */
+    std::optional<level_enum> logLevelFromName ( std::string_view name );
+
     /*
      * @brief simple log class that does the setup of spdlog
      */
     class Logger
     {
     public:
+        /*!
+         * @brief production constructor; logs to the systemd journal as the default logger hemiola
+         */
         Logger();
 
         /*!
          * @brief Logger CTOR
-         * @param logFile location of the log file
-         * @param maxSize the maximum size of log files in bytes
-         * @param maxFiles the maximum number of files to maintain
-         * @post creates a daily spdlogger that output to logFile
+         * @param sink sink that receives the pattern-formatted log line rather than the raw
+         * message; a throw from its sink_it_ triggers the stderr fallback
+         * @throws std::invalid_argument if sink is empty
          */
-        Logger ( const std::string& logFile,
-                 const std::size_t maxSize,
-                 const std::size_t maxFiles );
+        explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
+
+        /*!
+         * @brief test constructor that also applies a configured level name
+         * @param sink sink that receives the pattern-formatted log line
+         * @param levelName case-insensitive spdlog level name; invalid names log a warning
+         */
+        Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::string_view levelName );
+
+        /*!
+         * @brief constructor that applies log_level from settings returned by load
+         * @param sink sink that receives the pattern-formatted log line
+         * @param load loads the settings node; failures keep the default info level
+         */
+        Logger ( std::shared_ptr<spdlog::sinks::sink> sink,
+                 const std::function<YAML::Node()>& load );
+
         Logger ( const Logger& ) = delete;
         Logger ( Logger&& ) = delete;
         Logger& operator= ( const Logger& ) = delete;
@@ -62,14 +100,14 @@ namespace hemiola
 
     private:
         /*!
-         * @brief location of log file
-         */
-        std::string m_LogFile;
-
-        /*!
          * @brief our logger
          */
         std::shared_ptr<spdlog::logger> m_Log;
+
+        /*!
+         * @brief apply a level name, warning when it is unknown
+         */
+        void applyLevel ( std::string_view levelName );
     };
 
 }

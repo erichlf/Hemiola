@@ -23,10 +23,12 @@
 
 #include <linux/input.h>
 
+#include <array>
 #include <memory>
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace hemiola
 {
@@ -67,6 +69,21 @@ namespace hemiola
         void buildMap();
 
         /*!
+         * @brief Map a key code to the configured special entry name.
+         * @param key the key code to look up
+         * @return "dup", "plural" or "past" for a configured special key, otherwise "".
+         * @note If multiple specials share one physical key, this returns the first configured
+         *       name. Parse/match uses per-name special codes so shared-key chord names remain
+         *       distinct.
+         */
+        std::string specialName ( unsigned int key ) const;
+
+        /*!
+         * @brief True when key is configured as any special.
+         */
+        bool isSpecial ( unsigned int key ) const;
+
+        /*!
          * @brief Translate the given chord to a word
          * @param chord The chord to translate
          * @return The word corresponding to the chord
@@ -77,9 +94,9 @@ namespace hemiola
         /*!
          * @brief split chord into individual characters
          * @param chord the chord to split into characters
-         * @return a set representing the chord
+         * @return every candidate key code set representing the chord
          */
-        std::set<unsigned int> parseChord ( std::string chord );
+        std::vector<std::set<unsigned int>> parseChord ( std::string chord );
 
         /*!
          * map of chords to words
@@ -88,17 +105,14 @@ namespace hemiola
         ChordMap m_ChordMap;
 
         /*!
-         * Key representing the special input dup
+         * Configured key codes for dup, plural and past, in that order
          */
-        unsigned int m_Dup;
+        std::array<unsigned int, 3> m_SpecialKeys;
+
         /*!
-         * Key representing the special input plural
+         * Configured marker strings for dup, plural and past, in that order
          */
-        unsigned int m_Plural;
-        /*!
-         * Key representing the special input past
-         */
-        unsigned int m_Past;
+        std::array<std::string, 3> m_SpecialMarkers;
 
         /*!
          * Object holding the key table
