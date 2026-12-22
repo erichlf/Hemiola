@@ -66,8 +66,9 @@ namespace
         void waitUntilBlocked()
         {
             std::unique_lock<std::mutex> lock ( m_StateMutex );
-            const bool blocked = m_Cv.wait_for (
-                lock, std::chrono::seconds ( 5 ), [this] { return m_FirstEntrySeen; } );
+            const bool blocked = m_Cv.wait_for ( lock, std::chrono::seconds ( 5 ), [this] {
+                return m_FirstEntrySeen;
+            } );
             ASSERT_TRUE ( blocked );
         }
 
