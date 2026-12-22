@@ -128,13 +128,13 @@ jobs:
     - name: Configure, build, and package
       run: |
         umask 022
-        args="-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DHEMIOLA_INSTALL_STRIP=ON -DBUILD_TESTING=OFF"
+        args=(-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DHEMIOLA_INSTALL_STRIP=ON -DBUILD_TESTING=OFF)
         case "${{ matrix.arch }}" in
           amd64) ;;
-          arm64) args="$args -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" ;;
-          armhf) args="$args -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/armhf-raspberrypi.cmake" ;;
+          arm64) args+=("-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/aarch64-linux-gnu.cmake") ;;
+          armhf) args+=("-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/armhf-raspberrypi.cmake") ;;
         esac
-        cmake -B "build-${{ matrix.arch }}" $args .
+        cmake -B "build-${{ matrix.arch }}" "${args[@]}" .
         cmake --build "build-${{ matrix.arch }}"
         (cd "build-${{ matrix.arch }}" && cpack -G DEB)
 
