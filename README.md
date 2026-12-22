@@ -34,7 +34,7 @@ install, running as a service or in the foreground, and logs.
 
 ### Stopping hemiola
 
-Pressing Ctrl+C in the ssh terminal, running `kill -TERM <pid>`, or closing the ssh session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
+Pressing Ctrl+C in the SSH terminal, running `kill -TERM <pid>`, or closing the SSH session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
 
 Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
 

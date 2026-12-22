@@ -63,7 +63,7 @@ namespace hemiola
         /*!
          * @brief read key event
          * @param event the key event captured from the keyboard
-         * @return true if key event an event was captured succesfully
+         * @return true if key event an event was captured successfully
          * @throw IOError if an event was not able to be read from the keyboard
          */
         bool getEvent ( input_event& event ) const;

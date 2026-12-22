@@ -129,7 +129,7 @@ void hemiola::KeyboardEvents::updateKeyState ( const input_event& event )
     // we need to check if the key is a modifier first for this to work correctly
     if ( m_KeyTable->isModifier ( scanCode ) ) {
         LOG ( DEBUG,
-              "MAKE Modifer: {} -> {} -> {}",
+              "MAKE Modifier: {} -> {} -> {}",
               m_KeyTable->modKeys ( scanCode ),
               scanCode,
               m_KeyTable->modToHex ( scanCode ) );
