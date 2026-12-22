@@ -23,6 +23,7 @@
 
 #include <linux/input.h>
 
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -34,13 +35,29 @@
 namespace hemiola
 {
     /*!
+     * @brief map of linux key code to its character representation
+     */
+    using CharMap = std::unordered_map<unsigned int, std::string>;
+
+    /*!
      * @brief class which contains the system key map
      */
     class KeyTable
     {
     public:
         KeyTable();
+        explicit KeyTable ( const CharMap& charMap );
         ~KeyTable() = default;
+
+        /*!
+         * @brief access the hardcoded US character map
+         */
+        static const CharMap& defaultCharKeys();
+
+        /*!
+         * @brief check if the key uses one of the hardcoded special placeholders
+         */
+        static bool isSpecialCharKey ( unsigned int key );
 
         /*!
          * @brief convert a scan code (keyboard position) to the corresponding hex value
@@ -155,9 +172,16 @@ namespace hemiola
             std::function<std::string ( const unsigned int )> typePredicate ) const;
 
         /*!
+         * @brief rebuild the reverse lookup map from the current character and modifier maps
+         */
+        void buildKeyCodeMap();
+
+        /*!
          * @brief Character Keys
          */
-        std::unordered_map<unsigned int, std::string> m_CharKeys = {
+        static const CharMap& defaultTable()
+        {
+            static const CharMap charKeys = {
             { KEY_A, "a" },  // Keyboard a and A
             { KEY_B, "b" },  // Keyboard b and B
             { KEY_C, "c" },  // Keyboard c and C
@@ -215,7 +239,14 @@ namespace hemiola
             { KEY_CAPSLOCK, "<CAPSLOCK/>" },    // Keyboard Caps Lock
 
             { KEY_DELETE, "<DELETE/>" },  // Keyboard Delete Forward
-        };
+            };
+            return charKeys;
+        }
+
+        /*!
+         * @brief Character Keys
+         */
+        CharMap m_CharKeys;
 
         /*!
          * Reverse lookup for the character map;

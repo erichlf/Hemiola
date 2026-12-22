@@ -1,0 +1,21 @@
+bash: dumpkeys: command not found
+dumpkeys: /dev/console: Permission denied
+This is not a keymap file.
+keycode = 0x0061
+keycode abc = 0x0061
+keycode 16 0x0061
+keycode 16 =
+keycode
+keycodex 17 = 0x0062
+keycode 18 = 0x
+keycode 19 = 0x0061zz
+keycode 20 = 0x0000
+keycode 21 = 0x0009
+keycode 22 = 0x001f
+keycode 23 = 0x007f
+keycode 24 = 0x00e9
+keycode 25 = 0x0100
+keycode 26 = 0xffff
+shift keycode 27 = 0x0061
+altgr keycode 28 = 0x0062
+shift altgr keycode 29 = 0x0063

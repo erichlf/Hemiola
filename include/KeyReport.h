@@ -22,6 +22,7 @@
 #include <linux/input.h>
 
 #include <array>
+#include <cstdint>
 
 namespace hemiola
 {

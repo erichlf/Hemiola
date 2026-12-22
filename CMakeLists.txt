@@ -17,6 +17,7 @@ add_library(hemiolalib
     src/HID.cpp
     src/Keyboard.cpp
     src/KeyChords.cpp
+    src/KeyMapLoader.cpp
     src/KeyTable.cpp
     src/KeyboardEvents.cpp
     src/Logger.cpp

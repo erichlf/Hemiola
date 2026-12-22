@@ -32,10 +32,47 @@
 
 using namespace hemiola;
 
-hemiola::KeyTable::KeyTable()
-    : m_KeyCodeMap {}
+const hemiola::CharMap& hemiola::KeyTable::defaultCharKeys()
 {
-    // build our key code map
+    return defaultTable();
+}
+
+bool hemiola::KeyTable::isSpecialCharKey ( const unsigned int key )
+{
+    return key == KEY_ENTER || key == KEY_ESC || key == KEY_BACKSPACE || key == KEY_TAB
+           || key == KEY_SPACE || key == KEY_CAPSLOCK || key == KEY_DELETE;
+}
+
+hemiola::KeyTable::KeyTable()
+    : m_CharKeys { defaultCharKeys() }
+    , m_KeyCodeMap {}
+{
+    buildKeyCodeMap();
+}
+
+hemiola::KeyTable::KeyTable ( const CharMap& charMap )
+    : m_CharKeys {}
+    , m_KeyCodeMap {}
+{
+    const auto& defaults = defaultCharKeys();
+    for ( const auto& [key, keyRep] : defaults ) {
+        if ( isSpecialCharKey ( key ) ) {
+            m_CharKeys [key] = keyRep;
+        }
+    }
+
+    for ( const auto& [key, keyRep] : charMap ) {
+        if ( defaults.count ( key ) > 0 && !isSpecialCharKey ( key ) ) {
+            m_CharKeys [key] = keyRep;
+        }
+    }
+
+    buildKeyCodeMap();
+}
+
+void hemiola::KeyTable::buildKeyCodeMap()
+{
+    m_KeyCodeMap.clear();
     for ( const auto& [key, keyRep] : m_CharKeys ) {
         m_KeyCodeMap [keyRep] = key;
     }

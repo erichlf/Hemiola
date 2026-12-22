@@ -20,6 +20,7 @@
 #include "Hemiola.h"
 
 #include "Exceptions.h"
+#include "KeyMapLoader.h"
 #include "KeyTable.h"
 #include "Keyboard.h"
 #include "KeyboardEvents.h"
@@ -68,7 +69,9 @@ try {
 
     auto input = std::make_shared<Keyboard>();
     auto output = std::make_shared<USBHID>();
-    auto keys = std::make_shared<KeyTable>();
+    const auto keyMap = discoverKeyMap();
+    auto keys = keyMap ? std::make_shared<KeyTable> ( *keyMap )
+                       : std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
 
     // open devices so they can be used
