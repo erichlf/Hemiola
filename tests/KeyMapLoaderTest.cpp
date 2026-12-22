@@ -149,6 +149,21 @@ TEST_F ( KeyMapLoaderTest, preservesNonAsciiBaseSymbols )
     EXPECT_EQ ( parsed.at ( KEY_S ), "\xC3\xA9" );
 }
 
+TEST_F ( KeyMapLoaderTest, ignoresUnicodeControlCodepoints )
+{
+    const auto parsed = hemiola::parseDumpkeys (
+        "keycode 30 = 0x0100000a\n"
+        "keycode 31 = 0x0100001b\n"
+        "keycode 32 = 0x01000000\n"
+        "keycode 33 = 0x010000e9\n" );
+
+    EXPECT_EQ ( parsed.size(), 1u );
+    EXPECT_EQ ( parsed.count ( KEY_A ), 0u );
+    EXPECT_EQ ( parsed.count ( KEY_S ), 0u );
+    EXPECT_EQ ( parsed.count ( KEY_D ), 0u );
+    EXPECT_EQ ( parsed.at ( KEY_F ), "\xC3\xA9" );
+}
+
 TEST_F ( KeyMapLoaderTest, ignoresOverflowingKeycodeInEitherOrder )
 {
     const std::string overflow = "keycode 4294967326 = 0x007a\n";
@@ -362,6 +377,16 @@ TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackOnFailedPipeline )
 {
     const auto result = hemiola::discoverKeyMap ( "printf 'keycode 30 = 0x0067\\n'; exit 1",
                                                   std::chrono::milliseconds ( 1000 ) );
+
+    EXPECT_FALSE ( result.has_value() );
+    EXPECT_TRUE ( hasFallbackLog ( { "Failed to execute dumpkeys", "code 1", "(entries: 0)" } ) );
+}
+
+TEST_F ( KeyMapLoaderTest, discoverKeyMapFallsBackWhenPipelineStageFails )
+{
+    const std::string command = "(/bin/cat " + std::string ( TEST_FIXTURE_DIR )
+                                + "/dumpkeys_us.txt; exit 1) | /bin/grep '^keycode'";
+    const auto result = hemiola::discoverKeyMap ( command, std::chrono::milliseconds ( 1000 ) );
 
     EXPECT_FALSE ( result.has_value() );
     EXPECT_TRUE ( hasFallbackLog ( { "Failed to execute dumpkeys", "code 1", "(entries: 0)" } ) );

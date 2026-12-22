@@ -30,7 +30,7 @@ namespace hemiola
     /*!
      * @brief parse base level printable entries from dumpkeys -n output
      * @param output the output of dumpkeys -n
-     * @return map of key code to one character string
+     * @return map of key code to one character string; non-ASCII symbols are preserved as UTF-8
      */
     CharMap parseDumpkeys ( const std::string& output );
 

@@ -44,6 +44,14 @@ namespace
     // cleared before reading the ASCII value (matching the logkeys parser note).
     constexpr unsigned long kKeysymMarker = 0x0B00ul;
 
+    // Linux keysyms encode printable ASCII (0x20..0x7e) and Latin-1 (0xa0..0xff) directly;
+    // 0x01000000..0x0110ffff carry a Unicode codepoint in the low 24 bits.
+    constexpr unsigned long kUnicodeKeysymMin = 0x01000000ul;
+    constexpr unsigned long kUnicodeKeysymMax = 0x0110fffful;
+    constexpr unsigned long kCodepointMax = 0x10fffful;
+    constexpr unsigned long kSurrogateMin = 0xd800ul;
+    constexpr unsigned long kSurrogateMax = 0xdffful;
+
     constexpr std::size_t kMinPrintableEntries = 30;
     constexpr std::chrono::milliseconds kDiscoveryTimeout { 5000 };
 
@@ -66,7 +74,7 @@ namespace
     std::optional<std::string> keysymToUtf8 ( unsigned long value )
     {
         unsigned long codepoint = 0;
-        if ( value >= 0x01000000ul && value <= 0x0110fffful ) {
+        if ( value >= kUnicodeKeysymMin && value <= kUnicodeKeysymMax ) {
             codepoint = value & 0x00fffffful;
         } else {
             if ( ( value & kKeysymMarker ) == kKeysymMarker ) {
@@ -81,7 +89,12 @@ namespace
             }
         }
 
-        if ( codepoint > 0x10fffful || ( codepoint >= 0xd800ul && codepoint <= 0xdffful ) ) {
+        // Reject C0 and C1 control characters on every branch.
+        if ( codepoint < 0x20ul || ( codepoint >= 0x7ful && codepoint <= 0x9ful ) ) {
+            return std::nullopt;
+        }
+        if ( codepoint > kCodepointMax
+             || ( codepoint >= kSurrogateMin && codepoint <= kSurrogateMax ) ) {
             return std::nullopt;
         }
 

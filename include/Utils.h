@@ -110,7 +110,14 @@ namespace hemiola
                 _exit ( 127 );
             }
             ( void )close ( pipeFds [1] );
-            execl ( "/bin/sh", "sh", "-c", cmd.c_str(), static_cast<char*> ( nullptr ) );
+            // Use bash with pipefail so any stage failure fails the whole command.
+            execl ( "/bin/bash",
+                    "bash",
+                    "-o",
+                    "pipefail",
+                    "-c",
+                    cmd.c_str(),
+                    static_cast<char*> ( nullptr ) );
             _exit ( 127 );
         }
 
@@ -134,24 +141,29 @@ namespace hemiola
 
         const bool hasTimeout = timeout.count() > 0;
         const auto deadline = std::chrono::steady_clock::now() + timeout;
+        // Milliseconds until the deadline, clamped to poll's int range; -1 when no timeout.
+        const auto remainingMillis = [&]() -> int {
+            if ( !hasTimeout ) {
+                return -1;
+            }
+            const auto now = std::chrono::steady_clock::now();
+            if ( now >= deadline ) {
+                return 0;
+            }
+            const auto millis
+                = std::chrono::duration_cast<std::chrono::milliseconds> ( deadline - now ).count();
+            return millis > std::numeric_limits<int>::max() ? std::numeric_limits<int>::max()
+                                                            : static_cast<int> ( millis );
+        };
         std::string result;
         bool timedOut = false;
         char buffer [4096];
 
         while ( true ) {
-            int remaining = -1;
-            if ( hasTimeout ) {
-                const auto now = std::chrono::steady_clock::now();
-                if ( now >= deadline ) {
-                    timedOut = true;
-                    break;
-                }
-                const auto millis
-                    = std::chrono::duration_cast<std::chrono::milliseconds> ( deadline - now )
-                          .count();
-                remaining = millis > std::numeric_limits<int>::max()
-                                ? std::numeric_limits<int>::max()
-                                : static_cast<int> ( millis );
+            const int remaining = remainingMillis();
+            if ( remaining == 0 ) {
+                timedOut = true;
+                break;
             }
 
             pollfd fd { pipeFds [0], POLLIN, 0 };
@@ -202,17 +214,18 @@ namespace hemiola
                 if ( errno == EINTR ) {
                     continue;
                 }
-                throw ExecutionException ( "waitpid error", errno );
+                const int code = errno;
+                terminateChild();
+                throw ExecutionException ( "waitpid error", code );
             }
-            if ( !hasTimeout || std::chrono::steady_clock::now() >= deadline ) {
+            const int remaining = remainingMillis();
+            if ( remaining == 0 ) {
                 terminateChild();
                 throw ExecutionException ( "command timed out", ETIMEDOUT );
             }
+            // poll with no descriptors sleeps until the deadline (at least 1 ms).
             pollfd idle { -1, 0, 0 };
-            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds> (
-                                       deadline - std::chrono::steady_clock::now() )
-                                       .count();
-            ( void )poll ( &idle, 0, remaining > 0 ? static_cast<int> ( remaining ) : 1 );
+            ( void )poll ( &idle, 0, remaining > 0 ? remaining : 1 );
         }
 
         if ( WIFEXITED ( status ) ) {

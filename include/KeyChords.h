@@ -112,7 +112,7 @@ namespace hemiola
         /*!
          * Configured marker strings for dup, plural and past, in that order
          */
-        std::array<std::string, 3> m_SpecialMarkers { "=", ";", "," };
+        std::array<std::string, 3> m_SpecialMarkers;
 
         /*!
          * Object holding the key table
