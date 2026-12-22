@@ -1,4 +1,6 @@
 ---
+# Log level: trace, debug, info, warn, error, critical, or off (case-insensitive).
+# Defaults to info when missing, unreadable, or invalid.
 log_level: info
 chord_threshold_ms: 100
 dup: "="

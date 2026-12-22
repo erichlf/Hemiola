@@ -19,6 +19,7 @@
 */
 #include "Logger.h"
 
+#include "LogLevel.h"
 #include "Settings.h"
 
 #include <spdlog/async.h>
@@ -106,23 +107,39 @@ std::optional<level_enum> hemiola::logLevelFromName ( std::string_view name )
     return found->second;
 }
 
-Logger::Logger()
-    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>() )
+void hemiola::applyLogLevelName ( std::string_view name, spdlog::logger& logger )
+{
+    const auto level = logLevelFromName ( name );
+    if ( !level ) {
+        logger.warn ( "Invalid log_level \"{}\"; using info", std::string ( name ) );
+        return;
+    }
+    logger.set_level ( *level );
+}
+
+void hemiola::applyLogLevelFromSettings ( spdlog::logger& logger,
+                                          const std::function<YAML::Node()>& load )
 {
     try {
-        const auto config = settings::load();
+        const auto config = load();
         const auto node = config ["log_level"];
         if ( !node ) {
             return;
         }
         if ( !node.IsScalar() ) {
-            LOG ( WARN, "Invalid log_level; using info" );
+            logger.warn ( "Invalid log_level; using info" );
             return;
         }
-        applyLevel ( node.as<std::string>() );
+        applyLogLevelName ( node.as<std::string>(), logger );
     } catch ( ... ) {
-        // Unreadable settings keep the default info level; this runs before main's try block.
+        // Unreadable or malformed settings keep the default info level.
     }
+}
+
+Logger::Logger()
+    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>() )
+{
+    applyLogLevelFromSettings ( *m_Log, settings::load );
 }
 
 Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink )
@@ -153,12 +170,7 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::string_view lev
 
 void Logger::applyLevel ( std::string_view levelName )
 {
-    const auto level = logLevelFromName ( levelName );
-    if ( !level ) {
-        LOG ( WARN, "Invalid log_level \"{}\"; using info", std::string ( levelName ) );
-        return;
-    }
-    m_Log->set_level ( *level );
+    applyLogLevelName ( levelName, *m_Log );
 }
 
 Logger::~Logger()
