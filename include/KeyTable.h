@@ -182,63 +182,63 @@ namespace hemiola
         static const CharMap& defaultTable()
         {
             static const CharMap charKeys = {
-            { KEY_A, "a" },  // Keyboard a and A
-            { KEY_B, "b" },  // Keyboard b and B
-            { KEY_C, "c" },  // Keyboard c and C
-            { KEY_D, "d" },  // Keyboard d and D
-            { KEY_E, "e" },  // Keyboard e and E
-            { KEY_F, "f" },  // Keyboard f and F
-            { KEY_G, "g" },  // Keyboard g and G
-            { KEY_H, "h" },  // Keyboard h and H
-            { KEY_I, "i" },  // Keyboard i and I
-            { KEY_J, "j" },  // Keyboard j and J
-            { KEY_K, "k" },  // Keyboard k and K
-            { KEY_L, "l" },  // Keyboard l and L
-            { KEY_M, "m" },  // Keyboard m and M
-            { KEY_N, "n" },  // Keyboard n and N
-            { KEY_O, "o" },  // Keyboard o and O
-            { KEY_P, "p" },  // Keyboard p and P
-            { KEY_Q, "q" },  // Keyboard q and Q
-            { KEY_R, "r" },  // Keyboard r and R
-            { KEY_S, "s" },  // Keyboard s and S
-            { KEY_T, "t" },  // Keyboard t and T
-            { KEY_U, "u" },  // Keyboard u and U
-            { KEY_V, "v" },  // Keyboard v and V
-            { KEY_W, "w" },  // Keyboard w and W
-            { KEY_X, "x" },  // Keyboard x and X
-            { KEY_Y, "y" },  // Keyboard y and Y
-            { KEY_Z, "z" },  // Keyboard z and Z
+                { KEY_A, "a" },  // Keyboard a and A
+                { KEY_B, "b" },  // Keyboard b and B
+                { KEY_C, "c" },  // Keyboard c and C
+                { KEY_D, "d" },  // Keyboard d and D
+                { KEY_E, "e" },  // Keyboard e and E
+                { KEY_F, "f" },  // Keyboard f and F
+                { KEY_G, "g" },  // Keyboard g and G
+                { KEY_H, "h" },  // Keyboard h and H
+                { KEY_I, "i" },  // Keyboard i and I
+                { KEY_J, "j" },  // Keyboard j and J
+                { KEY_K, "k" },  // Keyboard k and K
+                { KEY_L, "l" },  // Keyboard l and L
+                { KEY_M, "m" },  // Keyboard m and M
+                { KEY_N, "n" },  // Keyboard n and N
+                { KEY_O, "o" },  // Keyboard o and O
+                { KEY_P, "p" },  // Keyboard p and P
+                { KEY_Q, "q" },  // Keyboard q and Q
+                { KEY_R, "r" },  // Keyboard r and R
+                { KEY_S, "s" },  // Keyboard s and S
+                { KEY_T, "t" },  // Keyboard t and T
+                { KEY_U, "u" },  // Keyboard u and U
+                { KEY_V, "v" },  // Keyboard v and V
+                { KEY_W, "w" },  // Keyboard w and W
+                { KEY_X, "x" },  // Keyboard x and X
+                { KEY_Y, "y" },  // Keyboard y and Y
+                { KEY_Z, "z" },  // Keyboard z and Z
 
-            { KEY_1, "1" },  // Keyboard 1 and !
-            { KEY_2, "2" },  // Keyboard 2 and @
-            { KEY_3, "3" },  // Keyboard 3 and #
-            { KEY_4, "4" },  // Keyboard 4 and $
-            { KEY_5, "5" },  // Keyboard 5 and %
-            { KEY_6, "6" },  // Keyboard 6 and ^
-            { KEY_7, "7" },  // Keyboard 7 and &
-            { KEY_8, "8" },  // Keyboard 8 and *
-            { KEY_9, "9" },  // Keyboard 9 and (
-            { KEY_0, "0" },  // Keyboard 0 and )
+                { KEY_1, "1" },  // Keyboard 1 and !
+                { KEY_2, "2" },  // Keyboard 2 and @
+                { KEY_3, "3" },  // Keyboard 3 and #
+                { KEY_4, "4" },  // Keyboard 4 and $
+                { KEY_5, "5" },  // Keyboard 5 and %
+                { KEY_6, "6" },  // Keyboard 6 and ^
+                { KEY_7, "7" },  // Keyboard 7 and &
+                { KEY_8, "8" },  // Keyboard 8 and *
+                { KEY_9, "9" },  // Keyboard 9 and (
+                { KEY_0, "0" },  // Keyboard 0 and )
 
-            { KEY_ENTER, "<ENTER/>" },          // Keyboard Return (ENTER)
-            { KEY_ESC, "<ESC/>" },              // Keyboard ESCAPE
-            { KEY_BACKSPACE, "<BACKSPACE/>" },  // Keyboard DELETE (Backspace)
-            { KEY_TAB, "<TAB/>" },              // Keyboard Tab
-            { KEY_SPACE, "<SPACE/>" },          // Keyboard Spacebar
-            { KEY_MINUS, "-" },                 // Keyboard - and _
-            { KEY_EQUAL, "=" },                 // Keyboard = and +
-            { KEY_LEFTBRACE, "[" },             // Keyboard [ and {
-            { KEY_RIGHTBRACE, "]" },            // Keyboard ] and }
-            { KEY_BACKSLASH, "\\" },            // Keyboard \ and |
-            { KEY_SEMICOLON, ";" },             // Keyboard ; and :
-            { KEY_APOSTROPHE, "'" },            // Keyboard ' and "
-            { KEY_GRAVE, "`" },                 // Keyboard ` and ~
-            { KEY_COMMA, "," },                 // Keyboard , and <
-            { KEY_DOT, "." },                   // Keyboard . and >
-            { KEY_SLASH, "/" },                 // Keyboard / and ?
-            { KEY_CAPSLOCK, "<CAPSLOCK/>" },    // Keyboard Caps Lock
+                { KEY_ENTER, "<ENTER/>" },          // Keyboard Return (ENTER)
+                { KEY_ESC, "<ESC/>" },              // Keyboard ESCAPE
+                { KEY_BACKSPACE, "<BACKSPACE/>" },  // Keyboard DELETE (Backspace)
+                { KEY_TAB, "<TAB/>" },              // Keyboard Tab
+                { KEY_SPACE, "<SPACE/>" },          // Keyboard Spacebar
+                { KEY_MINUS, "-" },                 // Keyboard - and _
+                { KEY_EQUAL, "=" },                 // Keyboard = and +
+                { KEY_LEFTBRACE, "[" },             // Keyboard [ and {
+                { KEY_RIGHTBRACE, "]" },            // Keyboard ] and }
+                { KEY_BACKSLASH, "\\" },            // Keyboard \ and |
+                { KEY_SEMICOLON, ";" },             // Keyboard ; and :
+                { KEY_APOSTROPHE, "'" },            // Keyboard ' and "
+                { KEY_GRAVE, "`" },                 // Keyboard ` and ~
+                { KEY_COMMA, "," },                 // Keyboard , and <
+                { KEY_DOT, "." },                   // Keyboard . and >
+                { KEY_SLASH, "/" },                 // Keyboard / and ?
+                { KEY_CAPSLOCK, "<CAPSLOCK/>" },    // Keyboard Caps Lock
 
-            { KEY_DELETE, "<DELETE/>" },  // Keyboard Delete Forward
+                { KEY_DELETE, "<DELETE/>" },  // Keyboard Delete Forward
             };
             return charKeys;
         }

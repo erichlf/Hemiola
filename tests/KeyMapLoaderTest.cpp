@@ -23,8 +23,8 @@
 
 #include <gtest/gtest.h>
 #include <linux/input-event-codes.h>
-#include <spdlog/spdlog.h>
 #include <spdlog/sinks/ringbuffer_sink.h>
+#include <spdlog/spdlog.h>
 
 #include <fstream>
 #include <iterator>
@@ -98,21 +98,23 @@ TEST_F ( KeyMapLoaderTest, ignoresPrefixedMalformedAndNonPrintableLines )
     const auto garbage = hemiola::parseDumpkeys ( readFixture ( "dumpkeys_garbage.txt" ) );
     EXPECT_TRUE ( garbage.empty() );
 
-    const auto mixed = hemiola::parseDumpkeys ( "keycode 30 = 0x0061 0x0041\n"
-                                                "shift keycode 30 = 0x0041\n"
-                                                "keycodex 31 = 0x0073\n"
-                                                "keycode 31 = 0x0073zz\n"
-                                                "keycode 32 = 0x007f\n"
-                                                "keycode 33 = 0x00e9\n" );
+    const auto mixed = hemiola::parseDumpkeys (
+        "keycode 30 = 0x0061 0x0041\n"
+        "shift keycode 30 = 0x0041\n"
+        "keycodex 31 = 0x0073\n"
+        "keycode 31 = 0x0073zz\n"
+        "keycode 32 = 0x007f\n"
+        "keycode 33 = 0x00e9\n" );
     EXPECT_EQ ( mixed.size(), 1u );
     EXPECT_EQ ( mixed.at ( KEY_A ), "a" );
 }
 
 TEST_F ( KeyMapLoaderTest, acceptsPlusPrefixAndClearsMarker )
 {
-    const auto parsed = hemiola::parseDumpkeys ( "keycode 30 = +0x0061\n"
-                                                 "keycode 31 = 0x0b73\n"
-                                                 "keycode 32 = 0x0b00\n" );
+    const auto parsed = hemiola::parseDumpkeys (
+        "keycode 30 = +0x0061\n"
+        "keycode 31 = 0x0b73\n"
+        "keycode 32 = 0x0b00\n" );
 
     EXPECT_EQ ( parsed.size(), 2u );
     EXPECT_EQ ( parsed.at ( KEY_A ), "a" );
@@ -159,9 +161,8 @@ TEST_F ( KeyMapLoaderTest, azertyAndDvorakChangeCharactersAndReverseMap )
 TEST_F ( KeyMapLoaderTest, specialKeysKeepPlaceholdersForDiscoveredTable )
 {
     const std::vector<std::pair<unsigned int, std::string>> specialKeys = {
-        { KEY_ENTER, "<ENTER/>" },         { KEY_ESC, "<ESC/>" },
-        { KEY_BACKSPACE, "<BACKSPACE/>" }, { KEY_TAB, "<TAB/>" },
-        { KEY_SPACE, "<SPACE/>" },         { KEY_CAPSLOCK, "<CAPSLOCK/>" },
+        { KEY_ENTER, "<ENTER/>" },   { KEY_ESC, "<ESC/>" },     { KEY_BACKSPACE, "<BACKSPACE/>" },
+        { KEY_TAB, "<TAB/>" },       { KEY_SPACE, "<SPACE/>" }, { KEY_CAPSLOCK, "<CAPSLOCK/>" },
         { KEY_DELETE, "<DELETE/>" },
     };
 
@@ -239,8 +240,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsEmptyInput )
     EXPECT_FALSE ( result.has_value() );
     EXPECT_TRUE ( hasLog ( spdlog::level::warn, "no base" )
                   || hasLog ( spdlog::level::err, "no base" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" )
-                  || hasLog ( spdlog::level::err, "0" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" ) || hasLog ( spdlog::level::err, "0" ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsGarbageInput )
@@ -250,8 +250,7 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsGarbageInput )
     EXPECT_FALSE ( result.has_value() );
     EXPECT_TRUE ( hasLog ( spdlog::level::warn, "no base" )
                   || hasLog ( spdlog::level::err, "no base" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" )
-                  || hasLog ( spdlog::level::err, "0" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "0" ) || hasLog ( spdlog::level::err, "0" ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsShortInput )
@@ -259,10 +258,8 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsShortInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_short.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "29" )
-                  || hasLog ( spdlog::level::err, "29" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "30" )
-                  || hasLog ( spdlog::level::err, "30" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "29" ) || hasLog ( spdlog::level::err, "29" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "30" ) || hasLog ( spdlog::level::err, "30" ) );
 }
 
 TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsMissingLetterInput )
@@ -270,8 +267,6 @@ TEST_F ( KeyMapLoaderTest, buildKeyMapRejectsMissingLetterInput )
     const auto result = hemiola::buildKeyMap ( readFixture ( "dumpkeys_missing_letter.txt" ) );
 
     EXPECT_FALSE ( result.has_value() );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "46" )
-                  || hasLog ( spdlog::level::err, "46" ) );
-    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "z" )
-                  || hasLog ( spdlog::level::err, "z" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "46" ) || hasLog ( spdlog::level::err, "46" ) );
+    EXPECT_TRUE ( hasLog ( spdlog::level::warn, "z" ) || hasLog ( spdlog::level::err, "z" ) );
 }

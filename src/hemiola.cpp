@@ -70,8 +70,7 @@ try {
     auto input = std::make_shared<Keyboard>();
     auto output = std::make_shared<USBHID>();
     const auto keyMap = discoverKeyMap();
-    auto keys = keyMap ? std::make_shared<KeyTable> ( *keyMap )
-                       : std::make_shared<KeyTable>();
+    auto keys = keyMap ? std::make_shared<KeyTable> ( *keyMap ) : std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
 
     // open devices so they can be used

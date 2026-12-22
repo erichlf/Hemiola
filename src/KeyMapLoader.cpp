@@ -42,7 +42,7 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
         }
 
         if ( line.compare ( 0, 7, "keycode" ) != 0 || line.size() <= 7
-             || std::isspace ( static_cast<unsigned char>( line [7] ) ) == 0 ) {
+             || std::isspace ( static_cast<unsigned char> ( line [7] ) ) == 0 ) {
             continue;
         }
 
@@ -109,7 +109,8 @@ CharMap hemiola::parseDumpkeys ( const std::string& output )
             continue;
         }
 
-        result [static_cast<unsigned int>( keyValue )] = std::string ( 1, static_cast<char>( value ) );
+        result [static_cast<unsigned int> ( keyValue )]
+            = std::string ( 1, static_cast<char> ( value ) );
     }
 
     return result;
@@ -141,11 +142,10 @@ std::optional<CharMap> hemiola::buildKeyMap ( const std::string& output )
 
     std::string missingLetters;
     for ( char letter = 'a'; letter <= 'z'; ++letter ) {
-        const bool found = std::any_of ( filtered.begin(), filtered.end(),
-                                         [letter] ( const auto& entry ) {
-                                             return entry.second.size() == 1
-                                                    && entry.second [0] == letter;
-                                         } );
+        const bool found
+            = std::any_of ( filtered.begin(), filtered.end(), [letter] ( const auto& entry ) {
+                  return entry.second.size() == 1 && entry.second [0] == letter;
+              } );
         if ( !found ) {
             missingLetters += letter;
         }
