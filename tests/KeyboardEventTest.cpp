@@ -142,17 +142,19 @@ public:
      */
     inline void checkData()
     {
-        EXPECT_EQ ( m_ReceivedReports.size(), m_ExpectedReports.size() );
+        ASSERT_EQ ( m_ReceivedReports.size(), m_ExpectedReports.size() );
 
-        for ( int i = 0; i < m_ExpectedReports.size(); ++i ) {
+        const auto reportCount = m_ExpectedReports.size();
+        for ( std::size_t i = 0; i < reportCount; ++i ) {
             EXPECT_EQ ( m_ReceivedReports.front(), m_ExpectedReports.front() );
             m_ReceivedReports.pop();
             m_ExpectedReports.pop();
         }
 
-        EXPECT_EQ ( m_ReceivedKeys.size(), m_ExpectedKeys.size() );
+        ASSERT_EQ ( m_ReceivedKeys.size(), m_ExpectedKeys.size() );
 
-        for ( int i = 0; i < m_ExpectedKeys.size(); ++i ) {
+        const auto keyCount = m_ExpectedKeys.size();
+        for ( std::size_t i = 0; i < keyCount; ++i ) {
             EXPECT_EQ ( m_ReceivedKeys.front(), m_ExpectedKeys.front() );
             m_ReceivedKeys.pop();
             m_ExpectedKeys.pop();
@@ -265,22 +267,22 @@ TEST ( KeyReportTest, ModifiersMirrorIntoBitmap )
 {
     KeyReport report {};
     report.setModifier ( 0x05 );
-    EXPECT_EQ ( report.modifiers, 0x05 );
+    EXPECT_EQ ( report.modifiers(), 0x05 );
     EXPECT_TRUE ( report.isKeySet ( 0xE0 ) );
     EXPECT_FALSE ( report.isKeySet ( 0xE1 ) );
     EXPECT_TRUE ( report.isKeySet ( 0xE2 ) );
     EXPECT_EQ ( report.bytes() [0xE0 >> 3], 0x05 );
 
     report.unsetModifier ( 0x01 );
-    EXPECT_EQ ( report.modifiers, 0x04 );
+    EXPECT_EQ ( report.modifiers(), 0x04 );
     EXPECT_FALSE ( report.isKeySet ( 0xE0 ) );
     EXPECT_TRUE ( report.isKeySet ( 0xE2 ) );
 
     report.setKey ( 0xE7 );
-    EXPECT_EQ ( report.modifiers, 0x84 );
+    EXPECT_EQ ( report.modifiers(), 0x84 );
     EXPECT_TRUE ( report.isKeySet ( 0xE7 ) );
     report.unsetKey ( 0xE7 );
-    EXPECT_EQ ( report.modifiers, 0x04 );
+    EXPECT_EQ ( report.modifiers(), 0x04 );
     EXPECT_FALSE ( report.isKeySet ( 0xE7 ) );
 }
 

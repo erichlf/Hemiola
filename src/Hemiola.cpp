@@ -76,7 +76,7 @@ bool hemiola::Hemiola::isRelease ( const KeyReport& report, unsigned int key ) c
 {
     if ( m_KeyTable->isModifier ( key ) ) {
         const auto mod = m_KeyTable->modToHex ( key );
-        return mod != 0 && ( report.modifiers & mod ) == 0;
+        return mod != 0 && ( report.modifiers() & mod ) == 0;
     }
     const auto hex = m_KeyTable->scanToHex ( key );
     if ( hex == 0 ) {
@@ -261,7 +261,7 @@ void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
         return;
     }
 
-    captureKey ( key, out.modifiers );
+    captureKey ( key, out.modifiers() );
 }
 
 void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )

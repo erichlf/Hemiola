@@ -26,7 +26,9 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
+#include <cerrno>
 #include <csignal>
 #include <cstdio>
 #include <fstream>
@@ -73,14 +75,22 @@ TEST ( USBHIDTest, destructorReleasesKeys )
 
 TEST ( USBHIDTest, writeTreatsShortWriteAsFailure )
 {
+    struct rlimit oldLimit {};
+    ASSERT_EQ ( getrlimit ( RLIMIT_FSIZE, &oldLimit ), 0 );
+    constexpr rlim_t shortWriteLimit = 10;
+    const rlim_t limitValue = oldLimit.rlim_max == RLIM_INFINITY
+                                  ? shortWriteLimit
+                                  : std::min ( oldLimit.rlim_max, shortWriteLimit );
+    if ( limitValue == 0 ) {
+        GTEST_SKIP() << "RLIMIT_FSIZE hard limit does not allow a positive short write";
+    }
+
     char pathTemplate [] = "/tmp/hemiolaUSBHIDShortWriteXXXXXX";
     int fd = mkstemp ( pathTemplate );
     ASSERT_NE ( fd, -1 );
     close ( fd );
     std::string path { pathTemplate };
 
-    struct rlimit oldLimit {};
-    ASSERT_EQ ( getrlimit ( RLIMIT_FSIZE, &oldLimit ), 0 );
     struct sigaction ignore {};
     struct sigaction oldAction {};
     ignore.sa_handler = SIG_IGN;
@@ -88,7 +98,7 @@ TEST ( USBHIDTest, writeTreatsShortWriteAsFailure )
     ignore.sa_flags = 0;
     ASSERT_EQ ( sigaction ( SIGXFSZ, &ignore, &oldAction ), 0 );
     struct rlimit limit = oldLimit;
-    limit.rlim_cur = 10;
+    limit.rlim_cur = limitValue;
     ASSERT_EQ ( setrlimit ( RLIMIT_FSIZE, &limit ), 0 );
 
     {
@@ -96,7 +106,15 @@ TEST ( USBHIDTest, writeTreatsShortWriteAsFailure )
         device.open();
         hemiola::KeyReport report {};
         report.setKey ( 0x04 );
-        EXPECT_THROW ( device.write ( report ), hemiola::IoException );
+        errno = EAGAIN;
+        bool threw = false;
+        try {
+            device.write ( report );
+        } catch ( const hemiola::IoException& ex ) {
+            threw = true;
+            EXPECT_EQ ( ex.code(), EIO );
+        }
+        EXPECT_TRUE ( threw );
     }
 
     setrlimit ( RLIMIT_FSIZE, &oldLimit );

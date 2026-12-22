@@ -392,7 +392,7 @@ TEST_F ( HemiolaTest, runReplacesRawChordWithWord )
             keys.push_back ( key );
         }
         // release reports must clear modifiers
-        EXPECT_EQ ( report.modifiers, 0 );
+        EXPECT_EQ ( report.modifiers(), 0 );
     }
     const std::vector<uint8_t> expected {
         h.keyTable->scanToHex ( KEY_BACKSPACE ), h.keyTable->scanToHex ( KEY_BACKSPACE ),
@@ -418,7 +418,7 @@ TEST_F ( HemiolaTest, runEmitsSpecialCharacterForUnmatchedChord )
         if ( const auto key = firstKey ( report ); key != 0 ) {
             keys.push_back ( key );
         }
-        EXPECT_EQ ( report.modifiers, 0 );
+        EXPECT_EQ ( report.modifiers(), 0 );
     }
     const std::vector<uint8_t> expected {
         h.keyTable->scanToHex ( KEY_BACKSPACE ),
@@ -509,10 +509,10 @@ TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
     ASSERT_GE ( h.output->reports().size(), 4u );
     // backspace press+release, then replay press+release
     EXPECT_EQ ( firstKey ( h.output->reports() [0] ), h.keyTable->scanToHex ( KEY_BACKSPACE ) );
-    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
+    EXPECT_EQ ( h.output->reports() [0].modifiers(), 0 );
     EXPECT_EQ ( firstKey ( h.output->reports() [2] ), h.keyTable->scanToHex ( KEY_B ) );
-    EXPECT_EQ ( h.output->reports() [2].modifiers, shift );
-    EXPECT_EQ ( h.output->reports() [3].modifiers, 0 );
+    EXPECT_EQ ( h.output->reports() [2].modifiers(), shift );
+    EXPECT_EQ ( h.output->reports() [3].modifiers(), 0 );
 }
 
 TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
@@ -656,7 +656,7 @@ TEST_F ( HemiolaTest, suppressedModifierSpecialIsStrippedFromForwardedReports )
 
     ASSERT_EQ ( h.output->reports().size(), 1u );
     EXPECT_EQ ( firstKey ( h.output->reports() [0] ), h.keyTable->scanToHex ( KEY_A ) );
-    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
+    EXPECT_EQ ( h.output->reports() [0].modifiers(), 0 );
     EXPECT_FALSE ( h.output->reports() [0].isKeySet ( 0xE6 ) );
 }
 

@@ -30,13 +30,14 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cerrno>
 
 using namespace hemiola;
 
 std::array<uint8_t, 33> hemiola::USBHID::serialize ( const KeyReport& report )
 {
     std::array<uint8_t, 33> data {};
-    data [0] = report.modifiers;
+    data [0] = report.modifiers();
     const auto& bitmap = report.bytes();
     std::copy ( bitmap.begin(), bitmap.end(), data.begin() + 1 );
     return data;
@@ -68,7 +69,10 @@ void hemiola::USBHID::write ( const KeyReport& report ) const
     LOG ( DEBUG, "Sending Report: {}", fmt::join ( data, ", " ) );
 
     const auto written = ::write ( m_HIDId, data.data(), data.size() );
-    if ( written < 0 || static_cast<std::size_t> ( written ) != data.size() ) {
+    if ( written < 0 ) {
         throw IoException ( "Unable to write to output device", errno );
+    }
+    if ( static_cast<std::size_t> ( written ) != data.size() ) {
+        throw IoException ( "Unable to write to output device", EIO );
     }
 }
