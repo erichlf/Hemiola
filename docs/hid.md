@@ -76,9 +76,10 @@ sudo python3 testHID.py
 3. On the machine connected to the Raspberry Pi you should see
 
 > Hemiola
-> works
+> worksabcdefg
 
-in the editor that you left open.
+in the editor that you left open. The trailing `abcdefg` comes from the 7-key
+NKRO report step.
 
 ## Installing the Debian Package
 

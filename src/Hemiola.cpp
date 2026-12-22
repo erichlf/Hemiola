@@ -76,18 +76,13 @@ bool hemiola::Hemiola::isRelease ( const KeyReport& report, unsigned int key ) c
 {
     if ( m_KeyTable->isModifier ( key ) ) {
         const auto mod = m_KeyTable->modToHex ( key );
-        return mod != 0 && ( report.modifiers & mod ) == 0;
+        return mod != 0 && ( report.modifiers() & mod ) == 0;
     }
     const auto hex = m_KeyTable->scanToHex ( key );
     if ( hex == 0 ) {
         return false;
     }
-    for ( const auto code : report.keys ) {
-        if ( code == hex ) {
-            return false;
-        }
-    }
-    return true;
+    return !report.isKeySet ( hex );
 }
 
 bool hemiola::Hemiola::shouldSuppress ( unsigned int key ) const
@@ -243,7 +238,7 @@ void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
     }
 
     KeyReport out = report;
-    out.modifiers &= static_cast<uint8_t> ( ~mask );
+    out.unsetModifier ( mask );
 
     std::exception_ptr writeError;
     if ( !suppress ) {
@@ -266,7 +261,7 @@ void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
         return;
     }
 
-    captureKey ( key, out.modifiers );
+    captureKey ( key, out.modifiers() );
 }
 
 void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
@@ -287,7 +282,7 @@ void hemiola::Hemiola::emitKey ( unsigned int keyCode, uint8_t modifiers ) const
         return;
     }
     KeyReport report {};
-    report.modifiers = modifiers;
+    report.setModifier ( modifiers );
     report.setKey ( keyHex );
     m_Output->write ( report );
     report = {};

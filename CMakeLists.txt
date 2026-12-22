@@ -88,7 +88,7 @@ set_target_properties(hemiolalib
     PROPERTIES
     CXX_STANDARD 17
     VERSION ${PROJECT_VERSION}
-    SOVERSION 0
+    SOVERSION 1
     LINK_FLAGS "${HEMIOLA_HARDENING_LINK_FLAGS}"
     )
 target_compile_options(hemiolalib PRIVATE

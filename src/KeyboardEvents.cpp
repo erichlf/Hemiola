@@ -143,8 +143,7 @@ void hemiola::KeyboardEvents::updateKeyState ( const input_event& event )
               m_KeyTable->charKeys ( scanCode ),
               scanCode,
               scanHex );
-        if ( !m_KeyReport.setKey ( scanHex ) ) {
-            m_KeyRep = scanCode;
-        }
+        m_KeyReport.setKey ( scanHex );
+        m_KeyRep = scanCode;
     }
 }

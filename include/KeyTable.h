@@ -214,24 +214,10 @@ namespace hemiola
         };
 
         /*!
-         * @brief map of key code to hex value for key reports
+         * @brief map of key code to HID usage for key reports
          */
-        // TODO: update this from key map
+        // Usages index the 256-bit NKRO bitmap in KeyReport: byte usage >> 3, bit usage & 7.
         std::unordered_map<unsigned int, uint8_t> m_HexValues = {
-            /**
-             * Scan codes - last N slots in the HID report (usually 6).
-             * 0x00 if no key pressed.
-             *
-             * If more than N keys are pressed, the HID reports
-             * KEY_ERR_OVF in all slots to indicate this condition.
-             */
-
-            // { KEY_NONE, "NONE" },     // No key pressed
-            // { KEY_ERR_OVF, "ERR_OVF" },  //  Keyboard Error Roll Over - used for all slots if too
-            // many
-            //  keys are pressed ("Phantom key")
-            // 0x02 //  Keyboard POST Fail
-            // 0x03 //  Keyboard Error Undefined
             { KEY_A, 0x04 },  // Keyboard a and A
             { KEY_B, 0x05 },  // Keyboard b and B
             { KEY_C, 0x06 },  // Keyboard c and C

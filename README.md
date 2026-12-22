@@ -26,6 +26,19 @@ sudo reboot
 
 To build the deb locally instead, see [Building Hemiola](docs/building.md).
 
+## NKRO report protocol
+
+Hemiola sends a 33-byte NKRO keyboard report: one modifier byte followed by a
+256-bit key bitmap covering HID usages 0x00 to 0xFF. Any number of keys can be
+held at once. The gadget uses the HID report protocol (`protocol=0`,
+`subclass=0`) and `report_length=33`. Boot protocol compatibility is out of
+scope, so the device is not a BIOS/UEFI boot keyboard.
+
+To verify on a Pi Zero manually, run `sudo python3 testHID.py` as described in
+[Setting Up HID and Running Hemiola](docs/hid.md). It types "Hemiola" and
+"works", then sends a single 33-byte report holding seven keys (A through G)
+at once and releases them, to confirm NKRO works.
+
 ## Running Hemiola
 
 See [Setting Up HID and Running Hemiola](docs/hid.md) for HID setup, deb

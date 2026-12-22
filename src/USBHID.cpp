@@ -28,10 +28,20 @@
 #include <linux/input.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cassert>
-#include <vector>
+#include <cerrno>
 
 using namespace hemiola;
+
+std::array<uint8_t, 33> hemiola::USBHID::serialize ( const KeyReport& report )
+{
+    std::array<uint8_t, 33> data {};
+    data [0] = report.modifiers();
+    const auto& bitmap = report.bytes();
+    std::copy ( bitmap.begin(), bitmap.end(), data.begin() + 1 );
+    return data;
+}
 
 hemiola::USBHID::USBHID ( const std::string& device )
     : OutputHID ( device )
@@ -55,13 +65,14 @@ void hemiola::USBHID::write ( const KeyReport& report ) const
 {
     assert ( m_Opened );
 
-    LOG ( DEBUG, "Sending Report: {}, ({})", report.modifiers, fmt::join ( report.keys, ", " ) );
-    const auto data = std::vector<uint8_t> { report.modifiers, 0x00,
-                                             report.keys [0],  report.keys [1],
-                                             report.keys [2],  report.keys [3],
-                                             report.keys [4],  report.keys [5] };
+    const auto data = serialize ( report );
+    LOG ( DEBUG, "Sending Report: {}", fmt::join ( data, ", " ) );
 
-    if ( ::write ( m_HIDId, data.data(), sizeof ( uint8_t ) * data.size() ) <= 0 ) {
+    const auto written = ::write ( m_HIDId, data.data(), data.size() );
+    if ( written < 0 ) {
         throw IoException ( "Unable to write to output device", errno );
+    }
+    if ( static_cast<std::size_t> ( written ) != data.size() ) {
+        throw IoException ( "Unable to write to output device", EIO );
     }
 }

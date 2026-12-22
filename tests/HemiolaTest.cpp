@@ -100,12 +100,25 @@ struct HemiolaHarness
     }
 };
 
+static uint8_t firstKey ( const hemiola::KeyReport& report )
+{
+    for ( uint16_t usage = 0; usage < 256; ++usage ) {
+        if ( usage >= 0xE0 && usage <= 0xE7 ) {
+            continue;
+        }
+        if ( report.isKeySet ( static_cast<uint8_t> ( usage ) ) ) {
+            return static_cast<uint8_t> ( usage );
+        }
+    }
+    return 0;
+}
+
 static std::vector<uint8_t> pressedKeys ( const TestOutputHID& output )
 {
     std::vector<uint8_t> keys;
     for ( const auto& report : output.reports() ) {
-        if ( report.keys [0] != 0 ) {
-            keys.push_back ( report.keys [0] );
+        if ( const auto key = firstKey ( report ); key != 0 ) {
+            keys.push_back ( key );
         }
     }
     return keys;
@@ -268,8 +281,8 @@ TEST_F ( HemiolaTest, handleEventForwardsPrintableConfiguredSpecialOutput )
     h.hemiola->handleEvent ( comma, KEY_COMMA );
 
     ASSERT_EQ ( h.output->reports().size(), 2u );
-    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_B ) );
-    EXPECT_EQ ( h.output->reports() [1].keys [0], h.keyTable->scanToHex ( KEY_COMMA ) );
+    EXPECT_EQ ( firstKey ( h.output->reports() [0] ), h.keyTable->scanToHex ( KEY_B ) );
+    EXPECT_EQ ( firstKey ( h.output->reports() [1] ), h.keyTable->scanToHex ( KEY_COMMA ) );
     EXPECT_EQ ( h.hemiola->captured().count ( KEY_COMMA ), 1u );
 }
 
@@ -375,11 +388,11 @@ TEST_F ( HemiolaTest, runReplacesRawChordWithWord )
 
     std::vector<uint8_t> keys;
     for ( const auto& report : h.output->reports() ) {
-        if ( report.keys [0] != 0 ) {
-            keys.push_back ( report.keys [0] );
+        if ( const auto key = firstKey ( report ); key != 0 ) {
+            keys.push_back ( key );
         }
         // release reports must clear modifiers
-        EXPECT_EQ ( report.modifiers, 0 );
+        EXPECT_EQ ( report.modifiers(), 0 );
     }
     const std::vector<uint8_t> expected {
         h.keyTable->scanToHex ( KEY_BACKSPACE ), h.keyTable->scanToHex ( KEY_BACKSPACE ),
@@ -402,10 +415,10 @@ TEST_F ( HemiolaTest, runEmitsSpecialCharacterForUnmatchedChord )
 
     std::vector<uint8_t> keys;
     for ( const auto& report : h.output->reports() ) {
-        if ( report.keys [0] != 0 ) {
-            keys.push_back ( report.keys [0] );
+        if ( const auto key = firstKey ( report ); key != 0 ) {
+            keys.push_back ( key );
         }
-        EXPECT_EQ ( report.modifiers, 0 );
+        EXPECT_EQ ( report.modifiers(), 0 );
     }
     const std::vector<uint8_t> expected {
         h.keyTable->scanToHex ( KEY_BACKSPACE ),
@@ -470,8 +483,8 @@ TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
 
     std::vector<uint8_t> keys;
     for ( const auto& report : h.output->reports() ) {
-        if ( report.keys [0] != 0 ) {
-            keys.push_back ( report.keys [0] );
+        if ( const auto key = firstKey ( report ); key != 0 ) {
+            keys.push_back ( key );
         }
     }
     const std::vector<uint8_t> expected {
@@ -495,11 +508,11 @@ TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
 
     ASSERT_GE ( h.output->reports().size(), 4u );
     // backspace press+release, then replay press+release
-    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_BACKSPACE ) );
-    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
-    EXPECT_EQ ( h.output->reports() [2].keys [0], h.keyTable->scanToHex ( KEY_B ) );
-    EXPECT_EQ ( h.output->reports() [2].modifiers, shift );
-    EXPECT_EQ ( h.output->reports() [3].modifiers, 0 );
+    EXPECT_EQ ( firstKey ( h.output->reports() [0] ), h.keyTable->scanToHex ( KEY_BACKSPACE ) );
+    EXPECT_EQ ( h.output->reports() [0].modifiers(), 0 );
+    EXPECT_EQ ( firstKey ( h.output->reports() [2] ), h.keyTable->scanToHex ( KEY_B ) );
+    EXPECT_EQ ( h.output->reports() [2].modifiers(), shift );
+    EXPECT_EQ ( h.output->reports() [3].modifiers(), 0 );
 }
 
 TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
@@ -642,8 +655,9 @@ TEST_F ( HemiolaTest, suppressedModifierSpecialIsStrippedFromForwardedReports )
     h.hemiola->handleEvent ( key, KEY_A );
 
     ASSERT_EQ ( h.output->reports().size(), 1u );
-    EXPECT_EQ ( h.output->reports() [0].keys [0], h.keyTable->scanToHex ( KEY_A ) );
-    EXPECT_EQ ( h.output->reports() [0].modifiers, 0 );
+    EXPECT_EQ ( firstKey ( h.output->reports() [0] ), h.keyTable->scanToHex ( KEY_A ) );
+    EXPECT_EQ ( h.output->reports() [0].modifiers(), 0 );
+    EXPECT_FALSE ( h.output->reports() [0].isKeySet ( 0xE6 ) );
 }
 
 TEST_F ( HemiolaTest, expiredBatchDefersWhileNewerPendingKeyTrails )

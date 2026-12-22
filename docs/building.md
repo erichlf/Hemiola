@@ -72,7 +72,7 @@ configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
 existing `settings.yml`, so local edits are preserved.
 
 This installs the `hemiola` binary, `hemiola_usb`, the shared library to
-`${libdir}/hemiola` as `libhemiolalib.so.0.0.1` with `libhemiolalib.so.0` and
+`${libdir}/hemiola` as `libhemiolalib.so.0.0.1` with `libhemiolalib.so.1` and
 `libhemiolalib.so` symlinks, the public headers to `${prefix}/include`,
 `settings.yml` to the configured sysconfdir path above, the systemd units to
 `/lib/systemd/system` for a `/usr` prefix (or `${prefix}/lib/systemd/system`
