@@ -44,7 +44,8 @@
 #include <unordered_map>
 #include <vector>
 
-// Injected 300 ms test threshold plus margin for the timer thread to wake and emit.
+// Injected test threshold plus margin for the timer thread to wake and emit.
+static constexpr auto kTestTimeThreshold = std::chrono::milliseconds ( 300 );
 static constexpr auto kExpiryWait = std::chrono::milliseconds ( 450 );
 
 class TestOutputHID : public hemiola::OutputHID
@@ -88,7 +89,7 @@ struct HemiolaHarness
         hemiola = std::make_shared<hemiola::Hemiola> ( keyTable,
                                                        chords,
                                                        output,
-                                                       std::chrono::milliseconds ( 300 ) );
+                                                       kTestTimeThreshold );
     }
 };
 
@@ -130,7 +131,7 @@ protected:
         m_Hemiola = std::make_shared<hemiola::Hemiola> ( m_KeyTable,
                                                          m_KeyChords,
                                                          m_Output,
-                                                         std::chrono::milliseconds ( 300 ) );
+                                                         kTestTimeThreshold );
     }
 
 public:
@@ -511,7 +512,7 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     std::weak_ptr<std::atomic<int>> weak = calls;
     // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
-        hemiola::Hemiola hemiola ( keyTable, keyChords, output, std::chrono::milliseconds ( 300 ) );
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output, kTestTimeThreshold );
         hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
 
         hemiola.addKey ( KEY_B );
@@ -562,12 +563,9 @@ TEST_F ( HemiolaTest, reportsExplicitTimeThreshold )
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
     auto output = std::make_shared<TestOutputHID>();
-    const hemiola::Hemiola hemiola ( keyTable,
-                                     keyChords,
-                                     output,
-                                     std::chrono::milliseconds ( 300 ) );
+    const hemiola::Hemiola hemiola ( keyTable, keyChords, output, kTestTimeThreshold );
 
-    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 300 ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), kTestTimeThreshold );
 }
 
 TEST_F ( HemiolaTest, pressReleasePairIsCapturedOnce )
