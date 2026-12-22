@@ -59,11 +59,6 @@ hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
     , m_OnError { std::move ( onError ) }
 {}
 
-void hemiola::Hemiola::setOnError ( std::function<void ( std::exception_ptr )> onError )
-{
-    m_OnError = std::move ( onError );
-}
-
 hemiola::Hemiola::~Hemiola()
 {
     stop();

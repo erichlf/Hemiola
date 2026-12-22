@@ -89,15 +89,15 @@ try {
     // The exception that will be thrown by keys or the timer thread.
     std::exception_ptr e;
     std::mutex errorMutex;
-    std::atomic<bool> captureDone { false };
-    auto onError = [&e, &errorMutex, &captureDone] ( std::exception_ptr exc ) {
+    std::atomic<bool> mainDone { false };
+    auto onError = [&e, &errorMutex, &mainDone] ( std::exception_ptr exc ) {
         {
             std::lock_guard<std::mutex> errorLock ( errorMutex );
             if ( !e ) {
                 e = exc;
             }
         }
-        captureDone = true;
+        mainDone = true;
         cv.notify_all();
     };
 
@@ -124,14 +124,14 @@ try {
         hemiola.handleEvent ( report, keyRep );
     };
 
-    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &captureDone] {
+    auto captureThread = std::thread ( [&eventHandler, &onEvent, &onError, &mainDone] {
         eventHandler.capture ( std::ref ( onEvent ), std::ref ( onError ) );
-        captureDone = true;
+        mainDone = true;
         cv.notify_all();
     } );
 
     // run until a signal or error is caught
-    while ( !shutdownState.requested() && !captureDone.load() ) {
+    while ( !shutdownState.requested() && !mainDone.load() ) {
         {
             std::lock_guard<std::mutex> errorLock ( errorMutex );
             if ( e != nullptr ) {

@@ -70,13 +70,6 @@ namespace hemiola
         void handleEvent ( const KeyReport& report, unsigned int key );
 
         /*!
-         * @brief Set callback for output/timer errors.
-         * @note Invoked from the input or timer thread. The callback and everything it
-         *       references must outlive this Hemiola; exceptions from it are swallowed.
-         */
-        void setOnError ( std::function<void ( std::exception_ptr )> onError );
-
-        /*!
          * @brief State of one captured key code.
          */
         struct Capture

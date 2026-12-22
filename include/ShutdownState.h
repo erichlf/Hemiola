@@ -21,6 +21,9 @@
 
 #include <atomic>
 
+static_assert ( std::atomic<int>::is_always_lock_free,
+                "ShutdownState atomics must be lock-free for the signal handler" );
+
 namespace hemiola
 {
     /*!
@@ -42,25 +45,27 @@ namespace hemiola
          */
         RequestResult request ( int sig )
         {
-            if ( m_Released.load() ) {
+            if ( m_Released.load() != 0 ) {
                 return RequestResult::ForceDefault;
             }
             m_Signal.store ( sig );
-            m_Requested.store ( true );
+            m_Requested.store ( 1 );
             return RequestResult::Recorded;
         }
 
-        bool requested() const { return m_Requested.load(); }
+        bool requested() const { return m_Requested.load() != 0; }
 
         int signal() const { return m_Signal.load(); }
 
-        void markReleased() { m_Released.store ( true ); }
+        void markReleased() { m_Released.store ( 1 ); }
 
-        bool released() const { return m_Released.load(); }
+        bool released() const { return m_Released.load() != 0; }
 
     private:
+        // The signal handler touches these, so they must stay lock-free; `int` rather than `bool`
+        // because `std::atomic<bool>` is not always lock-free on the ARMv6 (Pi Zero) target.
         std::atomic<int> m_Signal { 0 };
-        std::atomic<bool> m_Requested { false };
-        std::atomic<bool> m_Released { false };
+        std::atomic<int> m_Requested { 0 };
+        std::atomic<int> m_Released { 0 };
     };
 }  // namespace hemiola

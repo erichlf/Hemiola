@@ -512,8 +512,8 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     std::weak_ptr<std::atomic<int>> weak = calls;
     // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
-        hemiola::Hemiola hemiola ( keyTable, keyChords, output );
-        hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output,
+                                   [calls] ( std::exception_ptr ) { ++*calls; } );
 
         hemiola.addKey ( KEY_B );
         hemiola.addKey ( KEY_G );
