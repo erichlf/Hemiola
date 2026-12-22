@@ -88,8 +88,8 @@ namespace
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
             std::unique_lock<std::mutex> lock ( m_Mutex );
-            m_Entries.push_back ( Entry { std::string ( msg.payload.data(), msg.payload.size() ),
-                                          msg.level } );
+            m_Entries.push_back (
+                Entry { std::string ( msg.payload.data(), msg.payload.size() ), msg.level } );
             if ( !m_Blocked ) {
                 m_Blocked = true;
                 m_Cv.notify_all();
@@ -322,6 +322,6 @@ TEST ( LoggerTest, queueOverflowReportsDropSummary )
         }
     }
     ASSERT_EQ ( summaries.size(), 1u );
-    EXPECT_NE ( summaries[0].message.find ( "Logger queue overflow" ), std::string::npos );
-    EXPECT_NE ( summaries[0].message.find ( "2 record(s)" ), std::string::npos );
+    EXPECT_NE ( summaries [0].message.find ( "Logger queue overflow" ), std::string::npos );
+    EXPECT_NE ( summaries [0].message.find ( "2 record(s)" ), std::string::npos );
 }

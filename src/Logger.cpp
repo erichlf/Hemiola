@@ -64,9 +64,9 @@ namespace
                     return;
                 }
                 const auto dropped = overrun - m_LastOverrun;
-                const std::string text
-                    = "Logger queue overflow: overrun_oldest dropped " + std::to_string ( dropped )
-                      + " record(s) since last report";
+                const std::string text = "Logger queue overflow: overrun_oldest dropped "
+                                         + std::to_string ( dropped )
+                                         + " record(s) since last report";
                 spdlog::details::log_msg report (
                     spdlog::source_loc {},
                     spdlog::string_view_t ( "hemiola", 7 ),
@@ -117,7 +117,8 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSiz
         throw std::invalid_argument ( "Logger requires a non-zero queue size" );
     }
     spdlog::init_thread_pool ( queueSize, 1 );
-    auto wrapped = std::make_shared<FallbackSink> ( std::move ( sink ), spdlog::thread_pool().get() );
+    auto wrapped
+        = std::make_shared<FallbackSink> ( std::move ( sink ), spdlog::thread_pool().get() );
     wrapped->set_pattern ( "[%t] %v" );
     m_Log
         = std::make_shared<spdlog::async_logger> ( "hemiola",
