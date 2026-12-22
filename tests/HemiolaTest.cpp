@@ -159,7 +159,10 @@ public:
 
     std::unique_ptr<hemiola::Hemiola> createHemiola()
     {
-        return std::make_unique<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
+        return std::make_unique<hemiola::Hemiola> ( m_KeyTable,
+                                                     m_KeyChords,
+                                                     m_Output,
+                                                     kTestTimeThreshold );
     }
 
     std::string getWord ( const std::string& chord ) { return m_KeyChords->getWord ( chord ); }
