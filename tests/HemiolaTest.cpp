@@ -78,6 +78,8 @@ public:
         return std::make_unique<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
     }
 
+    std::string getWord ( const std::string& chord ) { return m_KeyChords->getWord ( chord ); }
+
 private:
     std::shared_ptr<hemiola::KeyTable> m_KeyTable;
     std::shared_ptr<hemiola::KeyChords> m_KeyChords;
@@ -173,6 +175,12 @@ TEST_F ( HemiolaTest, destroyWithoutStopEndsTimerThread )
     } );
     EXPECT_EQ ( destroyFuture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
     destroyFuture.get();
+}
+
+TEST_F ( HemiolaTest, getWordWithoutSeparatorTest )
+{
+    EXPECT_EQ ( this->getWord ( "a" ), "a" );
+    EXPECT_EQ ( this->getWord ( "" ), "" );
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to
