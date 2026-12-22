@@ -46,7 +46,8 @@ namespace hemiola
 
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
-                  std::shared_ptr<OutputHID> output );
+                  std::shared_ptr<OutputHID> output,
+                  std::chrono::milliseconds timeThreshold = std::chrono::milliseconds ( 50 ) );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;
         Hemiola& operator= ( const Hemiola& ) = delete;
@@ -90,6 +91,12 @@ namespace hemiola
          * @note Intended for tests; callers must not race the input/timer threads.
          */
         const std::unordered_map<unsigned int, Capture>& captured() const { return m_Captured; };
+
+        /*!
+         * @brief Return the chord expiry threshold.
+         * @note Intended for tests.
+         */
+        std::chrono::milliseconds timeThreshold() const { return m_TimeThreshold; }
 
         /*!
          * @brief Function which runs the timer and grabs keychords

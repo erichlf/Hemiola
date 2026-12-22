@@ -2,7 +2,9 @@
 # Log level: trace, debug, info, warn, error, critical, or off (case-insensitive).
 # Defaults to info when missing, unreadable, or invalid.
 log_level: info
-chord_threshold_ms: 100
+# Chord threshold in milliseconds: positive integer.
+# Defaults to 50 when missing, unreadable, or invalid.
+chord_threshold_ms: 50
 dup: "="
 plural: ";"
 past: ","

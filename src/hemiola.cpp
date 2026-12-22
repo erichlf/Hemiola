@@ -25,6 +25,7 @@
 #include "Keyboard.h"
 #include "KeyboardEvents.h"
 #include "Logger.h"
+#include "Settings.h"
 #include "USBHID.h"
 #include "Utils.h"
 
@@ -99,7 +100,8 @@ try {
     std::exception_ptr e;
     std::atomic<bool> captureDone { false };
     std::mutex errMutex;
-    Hemiola hemiola ( keys, chords, output );
+    Hemiola hemiola (
+        keys, chords, output, chordThresholdFromSettings ( settings::load ) );
 
     KeyboardEvents eventHandler ( keys, input );
 
