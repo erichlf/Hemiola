@@ -22,8 +22,6 @@
 #include "KeyReport.h"
 #include "Logger.h"
 
-#include <fmt/ranges.h>
-
 #include <algorithm>
 #include <functional>
 #include <utility>
@@ -267,7 +265,6 @@ void hemiola::Hemiola::handleEvent ( const KeyReport& report, unsigned int key )
 
 void hemiola::Hemiola::addKey ( const unsigned int key, uint8_t modifiers )
 {
-    LOG ( DEBUG, "KEY: {}", key );
     if ( key == m_KeyTable->keyRelease() ) {
         return;
     }

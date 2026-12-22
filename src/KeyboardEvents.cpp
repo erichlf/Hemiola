@@ -84,11 +84,6 @@ bool hemiola::KeyboardEvents::getEvent ( input_event& event ) const
     if ( !read ) {
         return false;
     }
-    LOG ( DEBUG,
-          "(event.type, event.value, event.code) = ({}, {}, {})",
-          event.type,
-          event.value,
-          event.code );
 
     return true;
 }
@@ -128,21 +123,11 @@ void hemiola::KeyboardEvents::updateKeyState ( const input_event& event )
 
     // we need to check if the key is a modifier first for this to work correctly
     if ( m_KeyTable->isModifier ( scanCode ) ) {
-        LOG ( DEBUG,
-              "MAKE Modifier: {} -> {} -> {}",
-              m_KeyTable->modKeys ( scanCode ),
-              scanCode,
-              m_KeyTable->modToHex ( scanCode ) );
         const auto scanHex { m_KeyTable->modToHex ( scanCode ) };
         m_KeyReport.setModifier ( scanHex );
         m_KeyRep = scanCode;
     } else if ( m_KeyTable->isKeyValid ( scanCode ) ) {
         const auto scanHex { m_KeyTable->scanToHex ( scanCode ) };
-        LOG ( DEBUG,
-              "MAKE key: \"{}\" -> {} -> {}",
-              m_KeyTable->charKeys ( scanCode ),
-              scanCode,
-              scanHex );
         m_KeyReport.setKey ( scanHex );
         m_KeyRep = scanCode;
     }

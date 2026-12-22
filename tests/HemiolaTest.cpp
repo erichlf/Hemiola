@@ -23,6 +23,7 @@
 #include "KeyReport.h"
 #include "KeyTable.h"
 #include "KeyboardEvents.h"
+#include "Logger.h"
 #include "OutputHID.h"
 #include "TempConfig.h"
 #include "Utils.h"
@@ -32,18 +33,48 @@
 #include <gtest/gtest.h>
 #include <linux/input-event-codes.h>
 #include <linux/input.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/sinks/null_sink.h>
+#include <spdlog/spdlog.h>
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <queue>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
 #include <vector>
+
+namespace
+{
+    class RecordingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        const std::vector<std::string>& messages() const { return m_Messages; }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            m_Messages.emplace_back ( msg.payload.data(), msg.payload.size() );
+        }
+
+        void flush_() override {}
+
+    private:
+        std::vector<std::string> m_Messages;
+    };
+
+    std::string messageBody ( const std::string& formatted )
+    {
+        const auto marker = formatted.find ( "] " );
+        return marker == std::string::npos ? formatted : formatted.substr ( marker + 2 );
+    }
+}  // namespace
 
 // Injected test threshold plus margin for the timer thread to wake and emit.
 static constexpr auto kTestTimeThreshold = std::chrono::milliseconds ( 300 );
@@ -218,6 +249,34 @@ TEST_F ( HemiolaTest, addKeyTest )
     this->addKey ( KEY_A );
     EXPECT_EQ ( this->captured().size(), 1u );
     EXPECT_EQ ( this->captured().count ( KEY_A ), 1u );
+}
+
+TEST_F ( HemiolaTest, traceLoggingDoesNotExposeKeyCodes )
+{
+    std::vector<std::string> messages;
+    {
+        auto sink = std::make_shared<RecordingSink>();
+        hemiola::Logger logger ( sink, "trace" );
+        HemiolaHarness h { "past: \",\"\nchords:\n  x: x\n" };
+
+        h.hemiola->addKey ( KEY_Q );
+        hemiola::KeyReport press {};
+        press.setKey ( h.keyTable->scanToHex ( KEY_Q ) );
+        h.hemiola->handleEvent ( press, KEY_Q );
+
+        spdlog::default_logger()->flush();
+        spdlog::shutdown();
+        messages = sink->messages();
+    }
+    spdlog::set_default_logger (
+        std::make_shared<spdlog::logger> ( "", std::make_shared<spdlog::sinks::null_sink_mt>() ) );
+
+    const auto scanCode = std::to_string ( KEY_Q );
+    for ( const auto& formatted : messages ) {
+        const auto body = messageBody ( formatted );
+        EXPECT_EQ ( body.find ( "KEY:" ), std::string::npos ) << formatted;
+        EXPECT_EQ ( body.find ( scanCode ), std::string::npos ) << formatted;
+    }
 }
 
 TEST_F ( HemiolaTest, backspaceKeyTest )
