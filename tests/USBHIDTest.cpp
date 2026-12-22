@@ -23,6 +23,7 @@
 
 #include <gtest/gtest.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include <array>
@@ -31,7 +32,6 @@
 #include <fstream>
 #include <memory>
 #include <string>
-#include <sys/resource.h>
 
 TEST ( USBHIDTest, destructorReleasesKeys )
 {
