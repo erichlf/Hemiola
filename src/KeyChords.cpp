@@ -20,22 +20,13 @@
 #include "KeyChords.h"
 
 #include "Logger.h"
+#include "Settings.h"
 
 #include <yaml-cpp/yaml.h>
 
-#include <fstream>
 #include <queue>
 
 using namespace hemiola;
-
-static std::string configPath()
-{
-    std::ifstream installed { HEMIOLA_CONFIG_PATH };
-    if ( installed.good() ) {
-        return HEMIOLA_CONFIG_PATH;
-    }
-    return "config/settings.yml";
-}
 
 const static char DEFAULT_DUP { '=' };
 const static char DEFAULT_PLURAL { ';' };
@@ -52,7 +43,7 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 
 void hemiola::KeyChords::buildMap()
 {
-    auto config = YAML::LoadFile ( configPath() );
+    auto config = settings::load();
 
     if ( config ["dup"] ) {
         m_Dup = m_KeyTable->getKeyCode ( config ["dup"].as<std::string>() );

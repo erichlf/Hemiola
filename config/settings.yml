@@ -1,4 +1,5 @@
 ---
+log_level: info
 chord_threshold_ms: 100
 dup: "="
 plural: ";"

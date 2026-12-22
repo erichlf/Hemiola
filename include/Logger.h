@@ -23,6 +23,8 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 namespace spdlog
 {
@@ -44,6 +46,12 @@ using spdlog::level::level_enum;
 
 namespace hemiola
 {
+    /*!
+     * @brief parse a case-insensitive spdlog level name
+     * @return the matching level, or an empty result when the name is unknown
+     */
+    std::optional<level_enum> logLevelFromName ( std::string_view name );
+
     /*
      * @brief simple log class that does the setup of spdlog
      */
@@ -62,6 +70,14 @@ namespace hemiola
          * @throws std::invalid_argument if sink is empty
          */
         explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
+
+        /*!
+         * @brief test constructor that also applies a configured level name
+         * @param sink sink that receives the pattern-formatted log line
+         * @param levelName case-insensitive spdlog level name; invalid names log a warning
+         */
+        Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::string_view levelName );
+
         Logger ( const Logger& ) = delete;
         Logger ( Logger&& ) = delete;
         Logger& operator= ( const Logger& ) = delete;
@@ -73,6 +89,11 @@ namespace hemiola
          * @brief our logger
          */
         std::shared_ptr<spdlog::logger> m_Log;
+
+        /*!
+         * @brief apply a level name, warning when it is unknown
+         */
+        void applyLevel ( std::string_view levelName );
     };
 
 }

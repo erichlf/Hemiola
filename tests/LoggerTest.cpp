@@ -26,6 +26,7 @@
 
 #include <cstdio>
 #include <mutex>
+#include <optional>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -139,6 +140,34 @@ namespace
     };
 }
 
+TEST ( LoggerTest, parsesLevelNames )
+{
+    EXPECT_EQ ( hemiola::logLevelFromName ( "trace" ), spdlog::level::trace );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "debug" ), spdlog::level::debug );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "info" ), spdlog::level::info );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "warn" ), spdlog::level::warn );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "error" ), spdlog::level::err );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "critical" ), spdlog::level::critical );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "off" ), spdlog::level::off );
+}
+
+TEST ( LoggerTest, parsesLevelNamesCaseInsensitive )
+{
+    EXPECT_EQ ( hemiola::logLevelFromName ( "TrAcE" ), spdlog::level::trace );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "DEBUG" ), spdlog::level::debug );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "Info" ), spdlog::level::info );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "WaRn" ), spdlog::level::warn );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "ERROR" ), spdlog::level::err );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "Critical" ), spdlog::level::critical );
+    EXPECT_EQ ( hemiola::logLevelFromName ( "OFF" ), spdlog::level::off );
+}
+
+TEST ( LoggerTest, unknownLevelNameIsEmpty )
+{
+    EXPECT_FALSE ( hemiola::logLevelFromName ( "bogus" ).has_value() );
+    EXPECT_FALSE ( hemiola::logLevelFromName ( "" ).has_value() );
+}
+
 TEST ( LoggerTest, defaultLoggerName )
 {
     hemiola::Logger logger;
@@ -162,6 +191,52 @@ TEST ( LoggerTest, messageFormat )
     ASSERT_EQ ( sink->messages().size(), 1u );
     EXPECT_TRUE (
         std::regex_match ( sink->messages() [0], std::regex ( R"(\[[0-9]+\] hello\s*)" ) ) );
+}
+
+TEST ( LoggerTest, defaultLevelIsInfo )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink );
+    LOG ( DEBUG, "debug-hidden" );
+    LOG ( INFO, "info-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_NE ( sink->messages() [0].find ( "] info-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, configuredLevelFilters )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink, "warn" );
+    LOG ( INFO, "info-hidden" );
+    LOG ( WARN, "warn-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    ASSERT_EQ ( sink->messages().size(), 1u );
+    EXPECT_NE ( sink->messages() [0].find ( "] warn-shown" ), std::string::npos );
+}
+
+TEST ( LoggerTest, invalidLevelWarnsAndUsesInfo )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( sink, "bogus" );
+    LOG ( DEBUG, "debug-hidden" );
+    LOG ( INFO, "info-shown" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    bool warned = false;
+    bool info = false;
+    bool debug = false;
+    for ( const auto& message : sink->messages() ) {
+        warned = warned || message.find ( "Invalid log_level" ) != std::string::npos;
+        info = info || message.find ( "info-shown" ) != std::string::npos;
+        debug = debug || message.find ( "debug-hidden" ) != std::string::npos;
+    }
+    EXPECT_TRUE ( warned );
+    EXPECT_TRUE ( info );
+    EXPECT_FALSE ( debug );
 }
 
 TEST ( LoggerTest, levelFilter )

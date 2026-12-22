@@ -18,6 +18,27 @@ user and group, with supplementary access to the input devices and the HID
 gadget. Log messages are sent to the systemd journal, tagged with the
 identifier
 .BR hemiola .
+.SH CONFIGURATION
+The top-level
+.B log_level
+key in
+.I /etc/hemiola/settings.yml
+sets the log level. Accepted values are
+.BR trace ,
+.BR debug ,
+.BR info ,
+.BR warn ,
+.BR error ,
+.BR critical ,
+and
+.BR off ,
+in any letter case. The default is
+.B info
+when the key is missing or the file cannot be read. An unknown value uses
+.B info
+and logs a warning. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
 .SH FILES
 .TP
 .I /etc/hemiola/settings.yml
