@@ -115,6 +115,7 @@ static void feedEvents ( const std::shared_ptr<hemiola::KeyTable>& keyTable,
 {
     auto device = std::make_shared<hemiola::FakeInputHID>();
     device->setData ( events );
+    device->setDisconnect ( true );
     hemiola::KeyboardEvents keyboardEvents ( keyTable, device );
     keyboardEvents.capture (
         [&hemiola] ( hemiola::KeyReport report, unsigned int key ) {
