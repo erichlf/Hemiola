@@ -42,12 +42,13 @@ struct SpecialDef
     const char* name;
     unsigned int code;
     unsigned int defaultKey;
+    const char* defaultMarker;
 };
 
 static const std::array<SpecialDef, 3> SPECIALS { {
-    { "dup", SPECIAL_DUP, KEY_EQUAL },
-    { "plural", SPECIAL_PLURAL, KEY_SEMICOLON },
-    { "past", SPECIAL_PAST, KEY_COMMA },
+    { "dup", SPECIAL_DUP, KEY_EQUAL, "=" },
+    { "plural", SPECIAL_PLURAL, KEY_SEMICOLON, ";" },
+    { "past", SPECIAL_PAST, KEY_COMMA, "," },
 } };
 
 static unsigned int specialCodeForName ( const std::string& name )
@@ -72,10 +73,14 @@ void hemiola::KeyChords::buildMap()
 
     for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
         const auto& special = SPECIALS [i];
+        m_SpecialMarkers [i] = special.defaultMarker;
         if ( config [special.name] ) {
-            m_SpecialKeys [i] = m_KeyTable->getKeyCode ( config [special.name].as<std::string>() );
-        }
-        if ( m_SpecialKeys [i] == KEY_RESERVED ) {
+            m_SpecialMarkers [i] = config [special.name].as<std::string>();
+            m_SpecialKeys [i] = m_KeyTable->getKeyCode ( m_SpecialMarkers [i] );
+            if ( m_SpecialKeys [i] == KEY_RESERVED ) {
+                m_SpecialKeys [i] = special.code;
+            }
+        } else {
             LOG ( DEBUG, "Using default {} key", special.name );
             m_SpecialKeys [i] = special.defaultKey;
         }
@@ -87,14 +92,16 @@ void hemiola::KeyChords::buildMap()
             const auto value = it->second;
             if ( key.Type() == YAML::NodeType::Scalar && value.Type() == YAML::NodeType::Scalar ) {
                 // TODO parse the value
-                auto chord = parseChord ( value.as<std::string>() );
-                if ( !chord.empty() && m_ChordMap.count ( chord ) == 0 ) {
-                    m_ChordMap [chord] = key.as<std::string>();
-                } else if ( !chord.empty() ) {
-                    LOG ( WARN,
-                          "The provided chord ({}) clashes with another chord ({}).",
-                          key.as<std::string>(),
-                          m_ChordMap.at ( chord ) );
+                const auto chords = parseChord ( value.as<std::string>() );
+                for ( const auto& chord : chords ) {
+                    if ( !chord.empty() && m_ChordMap.count ( chord ) == 0 ) {
+                        m_ChordMap [chord] = key.as<std::string>();
+                    } else if ( !chord.empty() ) {
+                        LOG ( WARN,
+                              "The provided chord ({}) clashes with another chord ({}).",
+                              key.as<std::string>(),
+                              m_ChordMap.at ( chord ) );
+                    }
                 }
             } else {
                 LOG ( WARN, "Nested chords are not supported." );
@@ -103,7 +110,7 @@ void hemiola::KeyChords::buildMap()
     }
 }
 
-std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
+std::vector<std::set<unsigned int>> hemiola::KeyChords::parseChord ( std::string chord )
 {
     // remove all white space
     chord.erase ( std::remove_if ( chord.begin(), chord.end(), ::isspace ), chord.end() );
@@ -117,22 +124,57 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
     }
     segments.push_back ( chord.substr ( start ) );
 
-    std::set<unsigned int> chordSet;
+    auto codesForChar = [this] ( const std::string& token ) {
+        std::vector<unsigned int> codes;
+        const auto keys = m_KeyTable->getKeyCodes ( token );
+        if ( !keys.empty() ) {
+            for ( const auto key : keys ) {
+                unsigned int code = key;
+                // only convert to special code when this key maps to exactly one configured
+                // special
+                unsigned int matches = 0;
+                for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+                    if ( m_SpecialKeys [i] != KEY_RESERVED && key == m_SpecialKeys [i] ) {
+                        code = SPECIALS [i].code;
+                        ++matches;
+                    }
+                }
+                codes.push_back ( matches == 1 ? code : key );
+            }
+        } else {
+            unsigned int code = KEY_RESERVED;
+            unsigned int matches = 0;
+            for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+                if ( !m_SpecialMarkers [i].empty() && token == m_SpecialMarkers [i] ) {
+                    code = SPECIALS [i].code;
+                    ++matches;
+                }
+            }
+            codes.push_back ( matches == 1 ? code : KEY_RESERVED );
+        }
+        std::sort ( codes.begin(), codes.end() );
+        codes.erase ( std::unique ( codes.begin(), codes.end() ), codes.end() );
+        return codes;
+    };
+
+    std::vector<std::set<unsigned int>> candidates { std::set<unsigned int> {} };
     // empty spaces have been removed so don't worry about them
     for ( auto c : segments.front() ) {
-        const auto key = m_KeyTable->getKeyCode ( std::string { c } );
-        unsigned int code = key;
-        // only convert to special code when this key maps to exactly one configured special
-        unsigned int matches = 0;
-        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
-            if ( m_SpecialKeys [i] != KEY_RESERVED && key == m_SpecialKeys [i] ) {
-                code = SPECIALS [i].code;
-                ++matches;
+        const auto codes = codesForChar ( std::string { c } );
+        std::vector<std::set<unsigned int>> next;
+        for ( const auto& existing : candidates ) {
+            for ( const auto code : codes ) {
+                auto expanded = existing;
+                expanded.insert ( code );
+                next.push_back ( std::move ( expanded ) );
             }
         }
-        chordSet.insert ( matches == 1 ? code : key );
+        std::sort ( next.begin(), next.end() );
+        next.erase ( std::unique ( next.begin(), next.end() ), next.end() );
+        candidates = std::move ( next );
     }
 
+    std::set<unsigned int> specialCodes;
     for ( std::size_t i = 1; i < segments.size(); ++i ) {
         auto special = segments [i];
         std::transform ( special.begin(), special.end(), special.begin(), [] ( unsigned char c ) {
@@ -141,13 +183,17 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
 
         const auto code = specialCodeForName ( special );
         if ( code != 0 ) {
-            chordSet.insert ( code );
+            specialCodes.insert ( code );
         } else {
             LOG ( WARN, "Unknown special in chord: {}", segments [i] );
         }
     }
 
-    return chordSet;
+    for ( auto& candidate : candidates ) {
+        candidate.insert ( specialCodes.begin(), specialCodes.end() );
+    }
+
+    return candidates;
 }
 
 std::string hemiola::KeyChords::specialName ( unsigned int key ) const
@@ -169,7 +215,15 @@ bool hemiola::KeyChords::isSpecial ( unsigned int key ) const
 
 std::string hemiola::KeyChords::getWord ( const std::string& chord )
 {
-    auto chordSet = parseChord ( chord );
-    return ( chordSet.empty() || m_ChordMap.count ( chordSet ) > 0 ) ? m_ChordMap [chordSet]
-                                                                     : chord;
+    const auto candidates = parseChord ( chord );
+    for ( const auto& chordSet : candidates ) {
+        const auto it = m_ChordMap.find ( chordSet );
+        if ( it != m_ChordMap.end() ) {
+            return it->second;
+        }
+    }
+    if ( candidates.empty() || candidates.front().empty() ) {
+        return "";
+    }
+    return chord;
 }
