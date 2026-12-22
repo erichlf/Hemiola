@@ -1,3 +1,4 @@
+# checkov:skip=CKV_DOCKER_2: Development container image; no long-running service to health check.
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive

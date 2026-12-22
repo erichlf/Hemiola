@@ -1,4 +1,5 @@
 # Hemiola
+
 ## About Hemiola
 
 Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.
@@ -8,7 +9,9 @@ in order. The only physical requirements are a usb keyboard and a
 Raspberry Pi Zero.
 
 ## Building Hemiola
+
 ### Build Dependencies
+
 - C++17 compiler, GCC >= v8, Clang >= v7, MSVC >= 2017
 - CMake >= v3.12
 - ICU4C
@@ -346,7 +349,9 @@ ARMv6 hard-float binaries built with Debian Bullseye GCC 10, and run on 32-bit
 Raspberry Pi OS Bullseye and newer.
 
 ## Setting Up HID
+
 ### Dependencies
+
 - Raspberry Pi Zero Running Raspberry Pi OS
 - Micro USB Cable
 
@@ -368,20 +373,25 @@ sudo shutdown
 ```
 
 Now plug your raspberry pi into your computer. To test that things are working:
+
 1. on the machine connected to the rpi open a text editor and let it sit open
 2. on a separate machine from the one that is connected to your rpi
+
 ```bash
 ssh pi@<ip-address-of-rpi>
 
 cd hemiola/hid
 sudo python3 testHID.py
 ```
+
 3. on the machine connected to the rpi you should see
+
 > Hemiola
 > works
-in the editor that you left open.
+> in the editor that you left open.
 
 ## Running Hemiola as a Service
+
 After installing the Debian package (see Debian package above), reboot once so
 the boot settings take effect and the enabled services start. The manual steps
 below are only for source installs with `cmake --install`:
@@ -409,11 +419,13 @@ sudo systemctl enable --now hemiola-gadget.service hemiola.service
 - A failed run is restarted after 5 seconds by `Restart=on-failure`.
 
 To run hemiola in the foreground instead, execute:
+
 ```bash
 sudo ./hemiola/build/hemiola
 ```
 
 ## Logs
+
 Hemiola logs to the systemd journal. To view the logs:
 
 ```bash
