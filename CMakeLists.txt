@@ -167,7 +167,10 @@ install(CODE "
 ")
 # Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
 # (/etc, not /usr/etc, when the prefix is /usr). Migrate an untouched pre-50 ms
-# file on reinstall; keep local edits.
+# file on reinstall; keep local edits. The hash below is the SHA256 of the
+# pre-change shipped config/settings.yml, preserved byte-for-byte as
+# tests/fixtures/settings-pre-50ms.yml. On a future default change, hash the
+# previously shipped fixture with sha256sum and update the hash below.
 install(CODE "
     set(settings_dir \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_SYSCONFDIR}/hemiola\")
     set(settings_file \"\${settings_dir}/settings.yml\")
@@ -189,14 +192,8 @@ install(CODE "
             string(REGEX MATCH \"^[0-9a-f]+\" settings_hash \"\${settings_hash_output}\")
         endif()
         if(settings_hash STREQUAL \"7a0ddc5e78096e63bf273c22588d1e0aa35e716fd6604e3e34c412b93c94903b\")
-            execute_process(
-                COMMAND cat \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\"
-                OUTPUT_VARIABLE settings_content
-                RESULT_VARIABLE settings_read_result
-                ERROR_QUIET)
-            if(settings_read_result EQUAL 0)
-                file(WRITE \"\${settings_file}\" \"\${settings_content}\")
-            endif()
+            file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\" settings_content)
+            file(WRITE \"\${settings_file}\" \"\${settings_content}\")
         endif()
     endif()
 ")

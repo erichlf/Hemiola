@@ -112,12 +112,12 @@ protected:
         m_KeyChords->buildMap();
     }
 
-    void expectDefaultState()
+    void expectDefaultState ( hemiola::KeyChords& chords )
     {
-        EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
-        EXPECT_EQ ( m_KeyChords->specialName ( KEY_SEMICOLON ), "plural" );
-        EXPECT_EQ ( m_KeyChords->specialName ( KEY_COMMA ), "past" );
-        EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "bg" );
+        EXPECT_EQ ( chords.specialName ( KEY_EQUAL ), "dup" );
+        EXPECT_EQ ( chords.specialName ( KEY_SEMICOLON ), "plural" );
+        EXPECT_EQ ( chords.specialName ( KEY_COMMA ), "past" );
+        EXPECT_EQ ( chords.getWord ( "bg" ), "bg" );
     }
 
     std::unique_ptr<TempConfig> m_Config;
@@ -220,7 +220,7 @@ TEST_F ( KeyChordsTest, malformedYamlUsesDefaultsAndWarns )
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
-    expectDefaultState();
+    expectDefaultState ( *m_KeyChords );
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
@@ -252,7 +252,7 @@ TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
-    expectDefaultState();
+    expectDefaultState ( *m_KeyChords );
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
@@ -262,7 +262,7 @@ TEST_F ( KeyChordsTest, nonScalarSpecialUsesDefaultsAndWarns )
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
-    expectDefaultState();
+    expectDefaultState ( *m_KeyChords );
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
@@ -272,7 +272,7 @@ TEST_F ( KeyChordsTest, nonMapChordsUsesDefaults )
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
-    expectDefaultState();
+    expectDefaultState ( *m_KeyChords );
     EXPECT_FALSE ( hasWarn ( entries ) );
 }
 
@@ -282,7 +282,7 @@ TEST_F ( KeyChordsTest, nonScalarChordValueWarnsAndUsesDefaults )
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
-    expectDefaultState();
+    expectDefaultState ( *m_KeyChords );
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
@@ -299,10 +299,7 @@ TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
     TempConfig malformed { "chord_threshold_ms: [unclosed\n" };
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
-    EXPECT_EQ ( chords->specialName ( KEY_EQUAL ), "dup" );
-    EXPECT_EQ ( chords->specialName ( KEY_SEMICOLON ), "plural" );
-    EXPECT_EQ ( chords->specialName ( KEY_COMMA ), "past" );
-    EXPECT_EQ ( chords->getWord ( "bg" ), "bg" );
+    expectDefaultState ( *chords );
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
