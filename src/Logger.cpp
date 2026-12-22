@@ -94,12 +94,9 @@ namespace
 std::optional<level_enum> hemiola::logLevelFromName ( std::string_view name )
 {
     static const std::map<std::string, level_enum> levels {
-        { "trace", level_enum::trace },
-        { "debug", level_enum::debug },
-        { "info", level_enum::info },
-        { "warn", level_enum::warn },
-        { "error", level_enum::err },
-        { "critical", level_enum::critical },
+        { "trace", level_enum::trace }, { "debug", level_enum::debug },
+        { "info", level_enum::info },   { "warn", level_enum::warn },
+        { "error", level_enum::err },   { "critical", level_enum::critical },
         { "off", level_enum::off },
     };
     const auto found = levels.find ( toLower ( name ) );
