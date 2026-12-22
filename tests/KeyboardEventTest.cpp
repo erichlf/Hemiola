@@ -31,6 +31,7 @@
 
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <queue>
 #include <string>
 
@@ -194,6 +195,32 @@ private:
      */
     std::queue<input_event> m_Data;
 };
+
+TEST_F ( KeyboardEventTest, StopRequestEndsCaptureWithoutError )
+{
+    auto device = std::make_shared<FakeInputHID>();
+    std::queue<input_event> data;
+    data.push ( input_event { .type = EV_KEY, .code = KEY_5, .value = EV_MAKE } );
+    data.push ( input_event { .type = EV_KEY, .code = KEY_M, .value = EV_MAKE } );
+    device->setData ( data );
+
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    unsigned int events = 0;
+    bool errored = false;
+    auto onEvent = [&events] ( KeyReport, unsigned int ) {
+        ++events;
+        hemiola::stopRequested = 1;
+    };
+    auto onError = [&errored] ( std::exception_ptr ) { errored = true; };
+
+    keys.capture ( onEvent, onError );
+    hemiola::stopRequested = 0;
+
+    EXPECT_EQ ( events, 1u );
+    EXPECT_FALSE ( errored );
+}
 
 TEST_F ( KeyboardEventTest, InvalidKeyCodeTest )
 {

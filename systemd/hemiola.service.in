@@ -1,0 +1,16 @@
+[Unit]
+Description=Hemiola chorded keyboard service
+After=hemiola-gadget.service
+Requires=hemiola-gadget.service
+
+[Service]
+Type=simple
+User=hemiola
+Group=hemiola
+SupplementaryGroups=input
+ExecStart=@HEMIOLA_INSTALL_FULL_BINDIR@/hemiola
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
