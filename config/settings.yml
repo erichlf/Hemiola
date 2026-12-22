@@ -8,6 +8,8 @@ chord_threshold_ms: 50
 dup: "="
 plural: ";"
 past: ","
+# Each chord must resolve to at least two distinct keys.
+# Entries below that minimum are skipped with a warning at startup.
 chords:
   about: abou
   above: abov
