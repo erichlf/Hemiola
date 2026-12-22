@@ -94,16 +94,30 @@ void hemiola::KeyChords::buildMap()
                 if ( key.Type() == YAML::NodeType::Scalar
                      && value.Type() == YAML::NodeType::Scalar ) {
                     // TODO parse the value
-                    const auto chords = parseChord ( value.as<std::string>() );
+                    const auto word = key.as<std::string>();
+                    const auto chordValue = value.as<std::string>();
+                    const auto chords = parseChord ( chordValue );
+                    bool dropped = false;
                     for ( const auto& chord : chords ) {
-                        if ( !chord.empty() && m_ChordMap.count ( chord ) == 0 ) {
-                            m_ChordMap [chord] = key.as<std::string>();
-                        } else if ( !chord.empty() ) {
+                        if ( chord.size() < 2 ) {
+                            dropped = true;
+                            continue;
+                        }
+                        if ( m_ChordMap.count ( chord ) == 0 ) {
+                            m_ChordMap [chord] = word;
+                        } else {
                             LOG ( WARN,
                                   "The provided chord ({}) clashes with another chord ({}).",
-                                  key.as<std::string>(),
+                                  word,
                                   m_ChordMap.at ( chord ) );
                         }
+                    }
+                    if ( dropped ) {
+                        LOG ( WARN,
+                              "Chord \"{}\" for word \"{}\" resolves to fewer than two distinct "
+                              "keys and will be skipped.",
+                              chordValue,
+                              word );
                     }
                 } else {
                     LOG ( WARN, "Nested chords are not supported." );

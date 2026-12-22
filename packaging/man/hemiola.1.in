@@ -51,6 +51,14 @@ settings file from before the 50 ms default migrates on upgrade, while an
 edited file is preserved. Restart the service with
 .B systemctl restart hemiola.service
 to apply a change.
+.PP
+Each chord value in the
+.B chords
+map in the same file must resolve to at least two distinct keys. An entry
+whose chord resolves to fewer than two distinct keys is skipped with a warning
+at startup. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
 .SH FILES
 .TP
 .I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
