@@ -25,14 +25,14 @@
 #include "USBHID.h"
 #include "Utils.h"
 
-#include <array>
 #include <gtest/gtest.h>
-#include <initializer_list>
 #include <linux/input-event-codes.h>
 #include <linux/input.h>
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <exception>
+#include <initializer_list>
 #include <iostream>
 #include <queue>
 #include <string>
@@ -376,9 +376,7 @@ TEST_F ( KeyboardEventTest, NKROTest )
     this->press ( KEY_D, makeReport ( 0x04, { 0x04, 0x05, 0x06, 0x07 } ) );
     this->press ( KEY_E, makeReport ( 0x04, { 0x04, 0x05, 0x06, 0x07, 0x08 } ) );
     this->press ( KEY_F, makeReport ( 0x04, { 0x04, 0x05, 0x06, 0x07, 0x08, 0x09 } ) );
-    this->press (
-        KEY_G,
-        makeReport ( 0x04, { 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a } ) );
+    this->press ( KEY_G, makeReport ( 0x04, { 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a } ) );
     // now release our keys
     this->release ( KEY_A, makeReport ( 0x04, { 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a } ) );
     this->release ( KEY_B, makeReport ( 0x04, { 0x06, 0x07, 0x08, 0x09, 0x0a } ) );
