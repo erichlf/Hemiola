@@ -89,7 +89,7 @@ namespace
     }
 
     std::vector<std::string> warningsContaining ( const std::vector<LogEntry>& entries,
-                                                   const std::string& text )
+                                                  const std::string& text )
     {
         std::vector<std::string> matches;
         for ( const auto& entry : entries ) {
