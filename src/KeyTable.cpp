@@ -91,17 +91,17 @@ const hemiola::CharMap& hemiola::KeyTable::defaultCharKeys()
             { KEY_9, "9" },  // Keyboard 9 and (
             { KEY_0, "0" },  // Keyboard 0 and )
 
-            { KEY_MINUS, "-" },          // Keyboard - and _
-            { KEY_EQUAL, "=" },          // Keyboard = and +
-            { KEY_LEFTBRACE, "[" },      // Keyboard [ and {
-            { KEY_RIGHTBRACE, "]" },     // Keyboard ] and }
-            { KEY_BACKSLASH, "\\" },     // Keyboard \ and |
-            { KEY_SEMICOLON, ";" },      // Keyboard ; and :
-            { KEY_APOSTROPHE, "'" },     // Keyboard ' and "
-            { KEY_GRAVE, "`" },          // Keyboard ` and ~
-            { KEY_COMMA, "," },          // Keyboard , and <
-            { KEY_DOT, "." },            // Keyboard . and >
-            { KEY_SLASH, "/" },          // Keyboard / and ?
+            { KEY_MINUS, "-" },       // Keyboard - and _
+            { KEY_EQUAL, "=" },       // Keyboard = and +
+            { KEY_LEFTBRACE, "[" },   // Keyboard [ and {
+            { KEY_RIGHTBRACE, "]" },  // Keyboard ] and }
+            { KEY_BACKSLASH, "\\" },  // Keyboard \ and |
+            { KEY_SEMICOLON, ";" },   // Keyboard ; and :
+            { KEY_APOSTROPHE, "'" },  // Keyboard ' and "
+            { KEY_GRAVE, "`" },       // Keyboard ` and ~
+            { KEY_COMMA, "," },       // Keyboard , and <
+            { KEY_DOT, "." },         // Keyboard . and >
+            { KEY_SLASH, "/" },       // Keyboard / and ?
         };
 
         for ( const auto& [key, placeholder] : specialCharKeys() ) {

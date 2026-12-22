@@ -61,8 +61,7 @@ namespace
 
         void TearDown() override { spdlog::set_default_logger ( m_Previous ); }
 
-        bool hasLog ( spdlog::level::level_enum level,
-                      const std::vector<std::string>& fragments )
+        bool hasLog ( spdlog::level::level_enum level, const std::vector<std::string>& fragments )
         {
             for ( const auto& entry : m_Sink->last_raw() ) {
                 if ( entry.level != level ) {
