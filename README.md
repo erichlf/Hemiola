@@ -10,14 +10,14 @@ Raspberry Pi Zero.
 
 ## Quick Start
 
-Download the deb artifact for your target architecture from the latest
+Download the deb artifact for your Raspberry Pi target from the latest
 successful `CMake` workflow run on `main`:
 
-- `hemiola-amd64-deb` for x86_64
 - `hemiola-arm64-deb` for 64-bit Raspberry Pi OS
 - `hemiola-armhf-deb` for 32-bit Raspberry Pi OS and Pi Zero
+- `hemiola-amd64-deb` for x86_64 (CI install check only)
 
-Unzip the artifact, install it with apt, and reboot:
+Unzip the Raspberry Pi artifact, install it with apt, and reboot:
 
 ```bash
 unzip hemiola-<arch>-deb.zip
