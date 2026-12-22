@@ -43,9 +43,7 @@ public:
 
     ~TestOutputHID() = default;
 
-    void open() override
-    { /* no opt */
-    }
+    void open() override { /* no opt */ }
 
     void write ( const hemiola::KeyReport& /*report*/ ) const override { ++m_Writes; }
 
