@@ -109,9 +109,7 @@ std::set<unsigned int> hemiola::KeyChords::parseChord ( std::string chord )
 
     // we assume chords are written with letters first and then special characters
     std::size_t end = seps.empty() ? chord.size() : seps.front() + 1;
-    if ( !seps.empty() ) {
-        seps.pop();
-    }
+    seps.pop();
 
     std::set<unsigned int> chordSet;
     // empty spaces have been removed so don't worry about them
