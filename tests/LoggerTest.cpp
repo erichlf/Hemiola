@@ -20,15 +20,19 @@
 #include "Logger.h"
 
 #include <gtest/gtest.h>
+#include <spdlog/async.h>
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/spdlog.h>
 #include <unistd.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <mutex>
 #include <regex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -48,6 +52,59 @@ namespace
 
     private:
         std::vector<std::string> m_Messages;
+    };
+
+    class BlockingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        struct Entry
+        {
+            std::string message;
+            spdlog::level::level_enum level;
+        };
+
+        void waitUntilBlocked()
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_Cv.wait ( lock, [this] { return m_Blocked; } );
+        }
+
+        void release()
+        {
+            {
+                std::lock_guard<std::mutex> lock ( m_Mutex );
+                m_Released = true;
+            }
+            m_Cv.notify_all();
+        }
+
+        std::vector<Entry> entries() const
+        {
+            std::lock_guard<std::mutex> lock ( m_Mutex );
+            return m_Entries;
+        }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            std::unique_lock<std::mutex> lock ( m_Mutex );
+            m_Entries.push_back ( Entry { std::string ( msg.payload.data(), msg.payload.size() ),
+                                          msg.level } );
+            if ( !m_Blocked ) {
+                m_Blocked = true;
+                m_Cv.notify_all();
+                m_Cv.wait ( lock, [this] { return m_Released; } );
+            }
+        }
+
+        void flush_() override {}
+
+    private:
+        mutable std::mutex m_Mutex;
+        std::condition_variable m_Cv;
+        bool m_Blocked = false;
+        bool m_Released = false;
+        std::vector<Entry> m_Entries;
     };
 
     class ThrowingSink : public spdlog::sinks::base_sink<std::mutex>
@@ -152,6 +209,12 @@ TEST ( LoggerTest, nullSinkThrows )
     EXPECT_THROW ( hemiola::Logger logger ( sink ), std::invalid_argument );
 }
 
+TEST ( LoggerTest, zeroQueueSizeThrows )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    EXPECT_THROW ( hemiola::Logger logger ( sink, 0 ), std::invalid_argument );
+}
+
 TEST ( LoggerTest, messageFormat )
 {
     auto sink = std::make_shared<RecordingSink>();
@@ -231,4 +294,34 @@ TEST ( LoggerTest, flushFailureDoesNotEscape )
     spdlog::default_logger()->flush();
     spdlog::shutdown();
     EXPECT_TRUE ( sink->flushAttempted() );
+}
+
+TEST ( LoggerTest, queueOverflowReportsDropSummary )
+{
+    auto sink = std::make_shared<BlockingSink>();
+    hemiola::Logger logger ( sink, 4 );
+    LOG ( INFO, "first" );
+    sink->waitUntilBlocked();
+    for ( int i = 0; i < 6; ++i ) {
+        LOG ( INFO, "queued" );
+    }
+    sink->release();
+    while ( spdlog::thread_pool()->queue_size() != 0 ) {
+        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
+    }
+    spdlog::set_level ( spdlog::level::off );
+    spdlog::default_logger()->flush();
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    spdlog::set_level ( spdlog::level::info );
+
+    std::vector<BlockingSink::Entry> summaries;
+    for ( const auto& entry : sink->entries() ) {
+        if ( entry.level == spdlog::level::warn ) {
+            summaries.push_back ( entry );
+        }
+    }
+    ASSERT_EQ ( summaries.size(), 1u );
+    EXPECT_NE ( summaries[0].message.find ( "Logger queue overflow" ), std::string::npos );
+    EXPECT_NE ( summaries[0].message.find ( "2 record(s)" ), std::string::npos );
 }

@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 using namespace hemiola;
@@ -36,12 +37,50 @@ namespace
     class FallbackSink : public spdlog::sinks::base_sink<std::mutex>
     {
     public:
-        explicit FallbackSink ( std::shared_ptr<spdlog::sinks::sink> inner )
+        explicit FallbackSink ( std::shared_ptr<spdlog::sinks::sink> inner,
+                                spdlog::details::thread_pool* pool )
             : m_Inner ( std::move ( inner ) )
+            , m_Pool ( pool )
         {}
 
     protected:
-        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override { writeToInner ( msg ); }
+
+        void flush_() override
+        {
+            try {
+                m_Inner->flush();
+            } catch ( ... ) {
+                // Logging must never crash Hemiola.
+            }
+            try {
+                // m_Pool is non-owning: owning the pool on the worker thread would let a
+                // concurrent shutdown destroy it on that thread instead of the caller's.
+                if ( !m_Pool ) {
+                    return;
+                }
+                const auto overrun = m_Pool->overrun_counter();
+                if ( overrun <= m_LastOverrun ) {
+                    return;
+                }
+                const auto dropped = overrun - m_LastOverrun;
+                const std::string text
+                    = "Logger queue overflow: overrun_oldest dropped " + std::to_string ( dropped )
+                      + " record(s) since last report";
+                spdlog::details::log_msg report (
+                    spdlog::source_loc {},
+                    spdlog::string_view_t ( "hemiola", 7 ),
+                    spdlog::level::warn,
+                    spdlog::string_view_t ( text.data(), text.size() ) );
+                writeToInner ( report );
+                m_LastOverrun = overrun;
+            } catch ( ... ) {
+                // Logging must never crash Hemiola.
+            }
+        }
+
+    private:
+        void writeToInner ( const spdlog::details::log_msg& msg )
         {
             spdlog::memory_buf_t formatted;
             try {
@@ -59,17 +98,9 @@ namespace
             }
         }
 
-        void flush_() override
-        {
-            try {
-                m_Inner->flush();
-            } catch ( ... ) {
-                // Logging must never crash Hemiola.
-            }
-        }
-
-    private:
         std::shared_ptr<spdlog::sinks::sink> m_Inner;
+        spdlog::details::thread_pool* m_Pool;
+        std::size_t m_LastOverrun = 0;
     };
 }
 
@@ -77,14 +108,17 @@ Logger::Logger()
     : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>() )
 {}
 
-Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink )
+Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSize )
 {
     if ( !sink ) {
         throw std::invalid_argument ( "Logger requires a sink" );
     }
-    auto wrapped = std::make_shared<FallbackSink> ( std::move ( sink ) );
+    if ( queueSize == 0 ) {
+        throw std::invalid_argument ( "Logger requires a non-zero queue size" );
+    }
+    spdlog::init_thread_pool ( queueSize, 1 );
+    auto wrapped = std::make_shared<FallbackSink> ( std::move ( sink ), spdlog::thread_pool().get() );
     wrapped->set_pattern ( "[%t] %v" );
-    spdlog::init_thread_pool ( 8192, 1 );
     m_Log
         = std::make_shared<spdlog::async_logger> ( "hemiola",
                                                    wrapped,
