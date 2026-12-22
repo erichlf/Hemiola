@@ -79,10 +79,7 @@ class ThrowingOutputHID : public hemiola::OutputHID
 public:
     void open() override {}
 
-    void write ( const hemiola::KeyReport& ) const override
-    {
-        throw std::runtime_error ( "boom" );
-    }
+    void write ( const hemiola::KeyReport& ) const override { throw std::runtime_error ( "boom" ); }
 };
 
 struct HemiolaHarness
