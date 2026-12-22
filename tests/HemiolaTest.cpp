@@ -85,8 +85,10 @@ struct HemiolaHarness
         : config ( yaml )
     {
         chords->buildMap();
-        hemiola = std::make_shared<hemiola::Hemiola> (
-            keyTable, chords, output, std::chrono::milliseconds ( 300 ) );
+        hemiola = std::make_shared<hemiola::Hemiola> ( keyTable,
+                                                       chords,
+                                                       output,
+                                                       std::chrono::milliseconds ( 300 ) );
     }
 };
 
@@ -125,8 +127,10 @@ protected:
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
         m_Output = std::make_shared<TestOutputHID>();
 
-        m_Hemiola = std::make_shared<hemiola::Hemiola> (
-            m_KeyTable, m_KeyChords, m_Output, std::chrono::milliseconds ( 300 ) );
+        m_Hemiola = std::make_shared<hemiola::Hemiola> ( m_KeyTable,
+                                                         m_KeyChords,
+                                                         m_Output,
+                                                         std::chrono::milliseconds ( 300 ) );
     }
 
 public:
@@ -507,8 +511,7 @@ TEST_F ( HemiolaTest, timerOutputFailureRoutesToOnError )
     std::weak_ptr<std::atomic<int>> weak = calls;
     // Keep the callback's state alive until this scoped Hemiola is destroyed.
     {
-        hemiola::Hemiola hemiola (
-            keyTable, keyChords, output, std::chrono::milliseconds ( 300 ) );
+        hemiola::Hemiola hemiola ( keyTable, keyChords, output, std::chrono::milliseconds ( 300 ) );
         hemiola.setOnError ( [calls] ( std::exception_ptr ) { ++*calls; } );
 
         hemiola.addKey ( KEY_B );
@@ -559,8 +562,10 @@ TEST_F ( HemiolaTest, reportsExplicitTimeThreshold )
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     auto keyChords = std::make_shared<hemiola::KeyChords> ( keyTable );
     auto output = std::make_shared<TestOutputHID>();
-    const hemiola::Hemiola hemiola (
-        keyTable, keyChords, output, std::chrono::milliseconds ( 300 ) );
+    const hemiola::Hemiola hemiola ( keyTable,
+                                     keyChords,
+                                     output,
+                                     std::chrono::milliseconds ( 300 ) );
 
     EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 300 ) );
 }

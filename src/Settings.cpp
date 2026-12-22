@@ -38,8 +38,8 @@ YAML::Node hemiola::settings::load()
     return YAML::LoadFile ( path() );
 }
 
-std::chrono::milliseconds
-hemiola::chordThresholdFromSettings ( const std::function<YAML::Node()>& load )
+std::chrono::milliseconds hemiola::chordThresholdFromSettings (
+    const std::function<YAML::Node()>& load )
 {
     constexpr auto defaultThreshold = std::chrono::milliseconds ( 50 );
     try {

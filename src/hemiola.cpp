@@ -100,8 +100,7 @@ try {
     std::exception_ptr e;
     std::atomic<bool> captureDone { false };
     std::mutex errMutex;
-    Hemiola hemiola (
-        keys, chords, output, chordThresholdFromSettings ( settings::load ) );
+    Hemiola hemiola ( keys, chords, output, chordThresholdFromSettings ( settings::load ) );
 
     KeyboardEvents eventHandler ( keys, input );
 

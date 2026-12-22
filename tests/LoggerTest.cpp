@@ -17,9 +17,8 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "Logger.h"
-
 #include "../src/Settings.h"
+#include "Logger.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>

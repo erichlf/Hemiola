@@ -37,6 +37,6 @@ namespace hemiola
      * @brief read chord_threshold_ms from settings, warning and using 50 ms when invalid
      * @param load returns the loaded settings node; failures keep the 50 ms default
      */
-    std::chrono::milliseconds
-    chordThresholdFromSettings ( const std::function<YAML::Node()>& load );
+    std::chrono::milliseconds chordThresholdFromSettings (
+        const std::function<YAML::Node()>& load );
 }
