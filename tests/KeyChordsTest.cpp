@@ -32,13 +32,14 @@ class KeyChordsTest : public ::testing::Test
 protected:
     void SetUp() override { rebuild(); }
 
-    void rebuild ( const std::string& yaml = "" )
+    void rebuild ( const std::string& yaml = "",
+                   const std::shared_ptr<hemiola::KeyTable>& keyTable = nullptr )
     {
         m_Config.reset();
         if ( !yaml.empty() ) {
             m_Config = std::make_unique<TempConfig> ( yaml );
         }
-        m_KeyTable = std::make_shared<hemiola::KeyTable>();
+        m_KeyTable = keyTable ? keyTable : std::make_shared<hemiola::KeyTable>();
         m_KeyChords = std::make_shared<hemiola::KeyChords> ( m_KeyTable );
         m_KeyChords->buildMap();
     }
@@ -108,6 +109,33 @@ TEST_F ( KeyChordsTest, rebuildReplacesTemporaryConfig )
     rebuild ( "past: \",\"\nchords:\n  begin: bg\n  begun: \"bg+past\"\n" );
 
     EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "begun" );
+}
+
+TEST_F ( KeyChordsTest, unresolvedMarkerResolvesWithoutAsciiKeyCode )
+{
+    hemiola::CharMap layout;
+    layout [KEY_COMMA] = ";";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+    ASSERT_EQ ( keyTable->getKeyCode ( "," ), KEY_RESERVED );
+
+    rebuild ( "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n", keyTable );
+
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg," ), "began" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "began" );
+    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_Z ).empty() );
+    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_COMMA ).empty() );
+}
+
+TEST_F ( KeyChordsTest, chordMatchingChecksEveryKeyCodeForDuplicateSymbol )
+{
+    hemiola::CharMap layout;
+    layout [KEY_A] = "q";
+    layout [KEY_Q] = "q";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+
+    rebuild ( "chords:\n  begin: qb\n", keyTable );
+
+    EXPECT_EQ ( m_KeyChords->getWord ( "qb" ), "begin" );
 }
 
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )

@@ -20,6 +20,7 @@
 #include "Hemiola.h"
 
 #include "Exceptions.h"
+#include "KeyMapLoader.h"
 #include "KeyReport.h"
 #include "KeyTable.h"
 #include "Keyboard.h"
@@ -102,7 +103,8 @@ try {
     };
 
     auto input = std::make_shared<Keyboard>();
-    auto keys = std::make_shared<KeyTable>();
+    const auto keyMap = discoverKeyMap();
+    auto keys = keyMap ? std::make_shared<KeyTable> ( *keyMap ) : std::make_shared<KeyTable>();
     auto chords = std::make_shared<KeyChords> ( keys );
 
     // build the chord map before creating the output device so a bad config
