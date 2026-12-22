@@ -25,3 +25,19 @@ set_target_properties(HemiolaTest
     PROPERTIES
     CXX_STANDARD 17
     )
+
+add_executable(ShutdownStateTest ShutdownStateTest.cpp)
+target_link_libraries(ShutdownStateTest fakes hemiolalib GTest::GTest GTest::Main -no-pie)
+gtest_add_tests(TARGET ShutdownStateTest)
+set_target_properties(ShutdownStateTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
+add_executable(USBHIDTest USBHIDTest.cpp)
+target_link_libraries(USBHIDTest fakes hemiolalib GTest::GTest GTest::Main -no-pie)
+gtest_add_tests(TARGET USBHIDTest)
+set_target_properties(USBHIDTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )

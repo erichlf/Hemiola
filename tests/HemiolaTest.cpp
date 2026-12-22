@@ -26,6 +26,9 @@
 #include <fmt/ranges.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <future>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -68,6 +71,11 @@ public:
     const std::unordered_map<unsigned int, hemiola::Hemiola::TimePoint>& captured()
     {
         return m_Hemiola->captured();
+    }
+
+    std::unique_ptr<hemiola::Hemiola> createHemiola()
+    {
+        return std::make_unique<hemiola::Hemiola> ( m_KeyTable, m_KeyChords, m_Output );
     }
 
 private:
@@ -143,6 +151,28 @@ TEST_F ( HemiolaTest, backspaceKeyTest )
 
     this->addKey ( KEY_BACKSPACE );
     EXPECT_EQ ( this->captured().empty(), true );
+}
+
+TEST_F ( HemiolaTest, stopEndsTimerThread )
+{
+    auto hemiola = this->createHemiola();
+    hemiola->run();
+
+    auto stopFuture = std::async ( std::launch::async, [&hemiola] { hemiola->stop(); } );
+    EXPECT_EQ ( stopFuture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    stopFuture.get();
+
+    EXPECT_NO_THROW ( hemiola->stop() );
+}
+
+TEST_F ( HemiolaTest, destroyWithoutStopEndsTimerThread )
+{
+    auto destroyFuture = std::async ( std::launch::async, [this] {
+        auto hemiola = this->createHemiola();
+        hemiola->run();
+    } );
+    EXPECT_EQ ( destroyFuture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    destroyFuture.get();
 }
 
 // TODO: add mock test to be sure other functionality is working like calls to

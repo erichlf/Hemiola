@@ -48,21 +48,33 @@ void hemiola::KeyboardEvents::capture ( std::function<void ( KeyReport, unsigned
 {
     try {
         input_event event {};
-        while ( getEvent ( event ) ) {
+        while ( !m_Stop.load() ) {
+            if ( !getEvent ( event ) ) {
+                continue;
+            }
             updateKeyState ( event );           // process the captured event
             onEvent ( m_KeyReport, m_KeyRep );  // send the scan code directly to the output
         }
     } catch ( ... ) {
         LOG ( ERROR, "An error occurred while reading keyboard event" );
         m_InputHID->close();
-        onError ( std::current_exception() );
+        if ( !m_Stop.load() ) {
+            onError ( std::current_exception() );
+        }
     }
+}
+
+void hemiola::KeyboardEvents::stop()
+{
+    m_Stop.store ( true );
 }
 
 bool hemiola::KeyboardEvents::getEvent ( input_event& event ) const
 {
     try {
-        m_InputHID->read ( event );
+        if ( !m_InputHID->read ( event ) ) {
+            return false;
+        }
     } catch ( ... ) {
         LOG ( ERROR, "Connection to keyboard seems to have been lost while updating key state" );
         throw;

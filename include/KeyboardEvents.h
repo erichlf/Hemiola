@@ -25,6 +25,7 @@
 
 #include <linux/input.h>
 
+#include <atomic>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -51,6 +52,12 @@ namespace hemiola
          */
         void capture ( std::function<void ( KeyReport, unsigned int )> onEvent,
                        std::function<void ( std::exception_ptr )> onError );
+
+        /*!
+         * @brief request capture to stop
+         * @post capture returns without calling onError on future errors
+         */
+        void stop();
 
     private:
         /*!
@@ -87,5 +94,10 @@ namespace hemiola
          * @brief input device we are capturing keys from
          */
         std::shared_ptr<InputHID> m_InputHID;
+
+        /*!
+         * @brief flag indicating capture should stop
+         */
+        std::atomic<bool> m_Stop { false };
     };
 }  // namespace hemiola

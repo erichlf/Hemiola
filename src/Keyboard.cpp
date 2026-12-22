@@ -25,6 +25,7 @@
 
 #include <fcntl.h>
 #include <linux/input.h>
+#include <poll.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -144,11 +145,29 @@ std::string hemiola::Keyboard::getKeyboard()
     return devices.top().first;
 }
 
-void hemiola::Keyboard::read ( input_event& event )
+bool hemiola::Keyboard::read ( input_event& event )
 {
     assert ( m_Opened );
 
-    if ( ::read ( m_HIDId, &event, sizeof ( struct input_event ) ) <= 0 ) {
+    pollfd descriptor { m_HIDId, POLLIN, 0 };
+    int pollResult = ::poll ( &descriptor, 1, 100 );
+    if ( pollResult == 0 ) {
+        return false;
+    }
+    if ( pollResult < 0 ) {
+        if ( errno == EINTR ) {
+            return false;
+        }
+        throw IoException ( "Unable to poll input device", errno );
+    }
+
+    ssize_t readResult = ::read ( m_HIDId, &event, sizeof ( struct input_event ) );
+    if ( readResult <= 0 ) {
+        if ( readResult < 0 && errno == EINTR ) {
+            return false;
+        }
         throw IoException ( "Unable to read from input device", errno );
     }
+
+    return true;
 }

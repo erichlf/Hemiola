@@ -29,7 +29,9 @@
 #include <linux/input.h>
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <exception>
+#include <future>
 #include <iostream>
 #include <queue>
 #include <string>
@@ -77,6 +79,7 @@ public:
     {
         auto device = std::make_shared<FakeInputHID>();
         device->setData ( m_Data );
+        device->setDisconnect ( true );
 
         auto keyTable = std::make_shared<KeyTable>();
 
@@ -194,6 +197,41 @@ private:
      */
     std::queue<input_event> m_Data;
 };
+
+TEST_F ( KeyboardEventTest, StopStopsCaptureWithoutError )
+{
+    auto device = std::make_shared<FakeInputHID>();
+    auto keyTable = std::make_shared<KeyTable>();
+    KeyboardEvents keys ( keyTable, device );
+
+    std::exception_ptr error;
+    int events = 0;
+    auto onEvent = [&events] ( KeyReport, unsigned int ) { ++events; };
+    auto onError = [&error] ( std::exception_ptr exc ) { error = exc; };
+
+    auto capture = std::async ( std::launch::async, [&] {
+        keys.capture ( onEvent, onError );
+    } );
+
+    keys.stop();
+
+    EXPECT_EQ ( capture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    capture.get();
+    EXPECT_EQ ( error, nullptr );
+    EXPECT_EQ ( events, 0 );
+}
+
+TEST_F ( KeyboardEventTest, DisconnectCallsOnError )
+{
+    this->press (
+        KEY_A,
+        KeyReport { .modifiers = 0x00, .keys = KeyArray { 0x04, 0x00, 0x00, 0x00, 0x00, 0x00 } } );
+    this->release ( KEY_A, KeyReport {} );
+
+    this->run();
+    this->checkException();
+    this->checkData();
+}
 
 TEST_F ( KeyboardEventTest, InvalidKeyCodeTest )
 {

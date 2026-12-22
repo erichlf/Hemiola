@@ -20,12 +20,15 @@
 #include "Hemiola.h"
 
 #include "Exceptions.h"
+#include "KeyReport.h"
 #include "KeyTable.h"
 #include "Keyboard.h"
 #include "KeyboardEvents.h"
 #include "Logger.h"
+#include "ShutdownState.h"
 #include "USBHID.h"
 
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <exception>
@@ -40,6 +43,16 @@ std::mutex mutex;
 
 // setup logging here so that the logger works in try catch block
 auto logger = hemiola::Logger();
+
+static hemiola::ShutdownState shutdownState;
+
+static void gracefulSignalHandler ( int sig )
+{
+    if ( shutdownState.request ( sig ) == hemiola::ShutdownState::RequestResult::ForceDefault ) {
+        signal ( sig, SIG_DFL );
+        raise ( sig );
+    }
+}
 
 static void signalHandler ( int sig )
 {
@@ -62,9 +75,19 @@ try {
     signal ( SIGILL, signalHandler );
     signal ( SIGABRT, signalHandler );
     signal ( SIGFPE, signalHandler );
+    signal ( SIGINT, gracefulSignalHandler );
+    signal ( SIGTERM, gracefulSignalHandler );
+    signal ( SIGHUP, gracefulSignalHandler );
 
     using namespace hemiola;
     std::unique_lock lock ( mutex );
+
+    // the exception that will be thrown by keys
+    std::exception_ptr e;
+    auto onError = [&e] ( std::exception_ptr exc ) {
+        e = exc;
+        cv.notify_all();
+    };
 
     auto input = std::make_shared<Keyboard>();
     auto output = std::make_shared<USBHID>();
@@ -75,17 +98,10 @@ try {
     input->open();
     output->open();
 
-    Hemiola hemiola ( keys, chords, output );
+    Hemiola hemiola ( keys, chords, output, onError );
     hemiola.run();
 
     KeyboardEvents eventHandler ( keys, input );
-
-    // the exception that will be thrown by keys
-    std::exception_ptr e;
-    auto onError = [&e] ( std::exception_ptr exc ) {
-        e = exc;
-        cv.notify_all();
-    };
 
     auto onEvent = [&hemiola, &onError, &output] ( KeyReport report, unsigned int keyRep ) {
         LOG ( DEBUG, keyRep );
@@ -102,9 +118,27 @@ try {
         cv.notify_all();
     } );
 
-    // run until a signal is caught
-    cv.wait ( lock );
-    captureThread.join();
+    // run until a signal or error is caught
+    while ( !shutdownState.requested() && e == nullptr ) {
+        cv.wait_for ( lock, std::chrono::milliseconds ( 100 ) );
+    }
+
+    if ( shutdownState.requested() ) {
+        LOG ( ERROR, "Caught signal: {}", shutdownState.signal() );
+    }
+
+    eventHandler.stop();
+    hemiola.stop();
+    if ( captureThread.joinable() ) {
+        captureThread.join();
+    }
+
+    try {
+        output->write ( KeyReport {} );
+    } catch ( ... ) {
+        LOG ( ERROR, "Unable to release keys on output device" );
+    }
+    shutdownState.markReleased();
 
     if ( e != nullptr ) {
         std::rethrow_exception ( e );

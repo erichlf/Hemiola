@@ -87,3 +87,11 @@ sudo ./hemiola/build/hemiola
 ```
 
 Currently logging is output to `/var/log/hemiola/hemiola.log`
+
+### Stopping hemiola
+
+Pressing Ctrl+C in the ssh terminal, running `kill -TERM <pid>`, or closing the ssh session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
+
+Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
+
+SIGQUIT, SIGKILL and fatal crashes give no release guarantee.

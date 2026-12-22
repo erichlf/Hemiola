@@ -22,7 +22,10 @@
 #include "KeyTable.h"
 #include "OutputHID.h"
 
+#include <atomic>
 #include <chrono>
+#include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -43,7 +46,8 @@ namespace hemiola
 
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
-                  std::shared_ptr<OutputHID> output );
+                  std::shared_ptr<OutputHID> output,
+                  std::function<void ( std::exception_ptr )> onError = {} );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;
         Hemiola& operator= ( const Hemiola& ) = delete;
@@ -68,6 +72,12 @@ namespace hemiola
          * @brief Function which runs the timer and grabs keychords
          */
         void run();
+
+        /*!
+         * @brief stop the timer thread
+         * @post the timer thread is joined if it was joinable
+         */
+        void stop();
 
     private:
         /*!
@@ -103,6 +113,12 @@ namespace hemiola
 
         // Time threshold for outputting the key codes
         std::chrono::milliseconds m_TimeThreshold;
+
+        // Callback reported when the timer thread fails
+        std::function<void ( std::exception_ptr )> m_OnError;
+
+        // Flag indicating the timer thread should stop
+        std::atomic<bool> m_Stop { false };
 
         // Thread that runs the timer loop
         std::thread m_TimerThread;

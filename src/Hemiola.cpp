@@ -30,17 +30,25 @@ using namespace hemiola;
 
 hemiola::Hemiola::Hemiola ( std::shared_ptr<KeyTable> keyTable,
                             std::shared_ptr<KeyChords> keyChords,
-                            std::shared_ptr<OutputHID> output )
+                            std::shared_ptr<OutputHID> output,
+                            std::function<void ( std::exception_ptr )> onError )
     : m_Captured {}
     , m_KeyTable { std::move ( keyTable ) }
     , m_KeyChords { std::move ( keyChords ) }
     , m_Output { output }
     , m_ModSequence {}
     , m_TimeThreshold { 300 }
+    , m_OnError { std::move ( onError ) }
 {}
 
 hemiola::Hemiola::~Hemiola()
 {
+    stop();
+}
+
+void hemiola::Hemiola::stop()
+{
+    m_Stop.store ( true );
     if ( m_TimerThread.joinable() ) {
         m_TimerThread.join();
     }
@@ -100,34 +108,42 @@ void hemiola::Hemiola::run()
 {
     // Create a thread that runs the timer loop
     m_TimerThread = std::thread ( [&] {
-        while ( true ) {
-            // Lock the mutex to access the shared data structures
-            std::lock_guard<std::mutex> lock ( m_Mutex );
-            // Iterate over the key codes in the combination
-            std::string chord;
-            for ( const auto& [keyCode, timestamp] : m_Captured ) {
-                // Check if the time threshold has passed since the key code was added
-                if ( std::chrono::steady_clock::now() - timestamp >= m_TimeThreshold ) {
-                    // add the key code to the chord if the time threshold has passed
-                    chord += m_KeyTable->charKeys ( keyCode );
-                    // Remove the key code from the combination
-                    m_Captured.erase ( keyCode );
+        try {
+            while ( !m_Stop.load() ) {
+                // Lock the mutex to access the shared data structures
+                std::lock_guard<std::mutex> lock ( m_Mutex );
+                // Iterate over the key codes in the combination
+                std::string chord;
+                for ( const auto& [keyCode, timestamp] : m_Captured ) {
+                    // Check if the time threshold has passed since the key code was added
+                    if ( std::chrono::steady_clock::now() - timestamp >= m_TimeThreshold ) {
+                        // add the key code to the chord if the time threshold has passed
+                        chord += m_KeyTable->charKeys ( keyCode );
+                        // Remove the key code from the combination
+                        m_Captured.erase ( keyCode );
+                    }
                 }
-            }
-            // TODO: delete chord before sending word to output
+                // TODO: delete chord before sending word to output
 
-            // loop over word and send it to output
-            for ( const auto& charKey : m_KeyChords->getWord ( chord ) ) {
-                KeyReport report;
-                auto keyCode = m_KeyTable->getKeyCode ( std::string ( 1, charKey ) );
-                auto keyHex = m_KeyTable->scanToHex ( keyCode );
-                report.setKey ( keyHex );
-                m_Output->write ( report );
-                report.unsetKey ( keyHex );
-            }
+                // loop over word and send it to output
+                for ( const auto& charKey : m_KeyChords->getWord ( chord ) ) {
+                    KeyReport report;
+                    auto keyCode = m_KeyTable->getKeyCode ( std::string ( 1, charKey ) );
+                    auto keyHex = m_KeyTable->scanToHex ( keyCode );
+                    report.setKey ( keyHex );
+                    m_Output->write ( report );
+                    report.unsetKey ( keyHex );
+                }
 
-            // Sleep for a short time before checking the timestamps again
-            std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
+                // Sleep for a short time before checking the timestamps again
+                std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
+            }
+        } catch ( ... ) {
+            LOG ( ERROR, "Exception caught in timer thread" );
+            m_Stop.store ( true );
+            if ( m_OnError ) {
+                m_OnError ( std::current_exception() );
+            }
         }
     } );
 }
