@@ -1,6 +1,6 @@
 # Building Hemiola
 
-[Back to README](../README.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md) | [Setting Up HID and Running Hemiola](hid.md)
+[Back to readme](../README.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md) | [Setting Up HID and Running Hemiola](hid.md)
 
 ## Build Dependencies
 
