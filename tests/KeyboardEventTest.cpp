@@ -602,9 +602,9 @@ TEST_F ( KeyboardEventTest, TraceLoggingDoesNotExposeTypedKeys )
         std::make_shared<spdlog::logger> ( "", std::make_shared<spdlog::sinks::null_sink_mt>() ) );
 
     const std::vector<std::string> forbidden {
-        "MAKE key", "MAKE Modifier", "event.type", "\"q\"", "<ENTER/>", "LALT",
-        "-> 16",    "-> 28",        "-> 56",      "-> 20", "-> 40",   "-> 4",
-        "16",       "28",           "56",         "20",    "40",
+        "MAKE key", "MAKE Modifier", "event.type", "\"q\"", "<ENTER/>", "LALT", "-> 16", "-> 28",
+        "-> 56",    "-> 20",         "-> 40",      "-> 4",  "16",       "28",   "56",    "20",
+        "40",
     };
     for ( const auto& formatted : messages ) {
         const auto body = messageBody ( formatted );
