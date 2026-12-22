@@ -17,6 +17,23 @@ Raspberry Pi Zero.
 
 We also provide a container definition at `docker/Dockerfile` for convenience.
 
+### Formatting
+
+Hemiola requires clang-format 22.1.5, matching the Docker image and the
+LLVM 22 toolchain used in CI. Install it with:
+
+```bash
+python3 -m pip install clang-format==22.1.5
+```
+
+Check changed C++ files locally with:
+
+```bash
+clang-format --dry-run --Werror path/to/changed.cpp
+```
+
+Use `clang-format -i path/to/changed.cpp` to apply fixes.
+
 ### Building on GNU/Linux and Unixes
 
 We first need to download the dependencies. Some may already be

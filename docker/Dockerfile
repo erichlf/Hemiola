@@ -8,7 +8,6 @@ RUN apt-get update && \
     build-essential \
     ca-certificates \
     clang \
-    clang-format \
     clangd \
     cmake \
     curl \
@@ -20,9 +19,13 @@ RUN apt-get update && \
     libicu-dev \
     libsystemd-dev \
     pkg-config \
+    python3 \
+    python3-pip \
     valgrind \
     xz-utils && \
     rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir clang-format==22.1.5
 
 # ARMv6 toolchain for the Pi Zero, pinned and checksummed as in the CI cross job.
 RUN tmpdir="$(mktemp -d)" && \

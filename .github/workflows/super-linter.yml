@@ -2,7 +2,7 @@
 # used in your code base whenever you push a code or open a pull request.
 #
 # You can adjust the behavior by modifying this file. For more information,
-# see: https://github.com/github/super-linter
+# see: https://github.com/super-linter/super-linter
 ---
 name: Lint Code Base
 
@@ -11,6 +11,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: write
+
 jobs:
   run-lint:
     runs-on: ubuntu-latest
@@ -23,7 +29,7 @@ jobs:
           fetch-depth: 0
 
       - name: Lint Code Base
-        uses: github/super-linter@v5
+        uses: super-linter/super-linter@v9.0.0
         env:
           VALIDATE_ALL_CODEBASE: false
           VALIDATE_CPP: false  # disable cpp-lint
