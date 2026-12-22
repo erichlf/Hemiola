@@ -20,13 +20,15 @@ We also provide a container definition at `docker/Dockerfile` for convenience.
 ### Formatting
 
 Hemiola requires clang-format 22.1.5, matching the Docker image and the
-LLVM 22 toolchain used in CI. Install it with:
+LLVM 22 toolchain used in CI. Install it in a virtual environment:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install clang-format==22.1.5
 ```
 
-Check changed C++ files locally with:
+With the virtual environment active, check changed C++ files locally with:
 
 ```bash
 clang-format --dry-run --Werror path/to/changed.cpp
