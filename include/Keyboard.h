@@ -52,6 +52,8 @@ namespace hemiola
          * @return false if there is no data yet, true if an event was read
          * @throw IoException if a real read failure occurs
          * @assumption device has been opened for reading
+         * @note callers loop on false without sleeping, so an implementation must
+         *       wait or poll briefly before returning false instead of spinning
          */
         bool read ( input_event& event ) override;
 

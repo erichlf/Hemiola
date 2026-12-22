@@ -42,6 +42,8 @@ namespace hemiola
          * @brief record a shutdown signal
          * @param sig signal number received
          * @return ForceDefault if keys have already been released, otherwise Recorded
+         * @note before markReleased(), a second request overwrites the stored signal with the
+         *       latest number and still returns Recorded
          */
         RequestResult request ( int sig )
         {
@@ -53,12 +55,28 @@ namespace hemiola
             return RequestResult::Recorded;
         }
 
+        /*!
+         * @brief whether a shutdown signal has been recorded
+         * @return true after the first request
+         */
         bool requested() const { return m_Requested.load() != 0; }
 
+        /*!
+         * @brief signal number from the latest request
+         * @return signal number, or 0 before any request
+         */
         int signal() const { return m_Signal.load(); }
 
+        /*!
+         * @brief mark held keys as released, which arms the forced default action
+         * @note call after the release write; a later request then returns ForceDefault
+         */
         void markReleased() { m_Released.store ( 1 ); }
 
+        /*!
+         * @brief whether markReleased() has been called
+         * @note test-facing; production code uses the request result instead
+         */
         bool released() const { return m_Released.load() != 0; }
 
     private:

@@ -41,6 +41,9 @@
 
 using namespace hemiola;
 
+// Bound for a helper thread to finish, so a regression fails the test instead of hanging.
+static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
+
 /*!
  * @brief test class for simulating key presses
  */
@@ -216,7 +219,7 @@ TEST_F ( KeyboardEventTest, StopStopsCaptureWithoutError )
 
     keys.stop();
 
-    EXPECT_EQ ( capture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
     capture.get();
     EXPECT_EQ ( error, nullptr );
     EXPECT_EQ ( events, 0 );
@@ -300,7 +303,7 @@ TEST_F ( KeyboardEventTest, StopDuringReadDropsReturnedEvent )
     keys.stop();
     device->release();
 
-    ASSERT_EQ ( capture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    ASSERT_EQ ( capture.wait_for ( kThreadTimeout ), std::future_status::ready );
     capture.get();
     EXPECT_EQ ( events, 0 );
     EXPECT_EQ ( error, nullptr );

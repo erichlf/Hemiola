@@ -47,6 +47,8 @@
 
 // 300ms threshold in Hemiola plus margin for the timer thread to wake and emit.
 static constexpr auto kExpiryWait = std::chrono::milliseconds ( 450 );
+// Bound for a helper thread to finish, so a regression fails the test instead of hanging.
+static constexpr auto kThreadTimeout = std::chrono::seconds ( 2 );
 
 class TestOutputHID : public hemiola::OutputHID
 {
@@ -666,7 +668,7 @@ TEST_F ( HemiolaTest, stopEndsTimerThread )
     hemiola->run();
 
     auto stopFuture = std::async ( std::launch::async, [&hemiola] { hemiola->stop(); } );
-    EXPECT_EQ ( stopFuture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    ASSERT_EQ ( stopFuture.wait_for ( kThreadTimeout ), std::future_status::ready );
     stopFuture.get();
 
     EXPECT_NO_THROW ( hemiola->stop() );
@@ -678,7 +680,7 @@ TEST_F ( HemiolaTest, destroyWithoutStopEndsTimerThread )
         auto hemiola = this->createHemiola();
         hemiola->run();
     } );
-    EXPECT_EQ ( destroyFuture.wait_for ( std::chrono::seconds ( 2 ) ), std::future_status::ready );
+    ASSERT_EQ ( destroyFuture.wait_for ( kThreadTimeout ), std::future_status::ready );
     destroyFuture.get();
 }
 

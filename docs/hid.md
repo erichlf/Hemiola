@@ -103,14 +103,6 @@ To run hemiola in the foreground instead, execute:
 sudo ./hemiola/build/hemiola
 ```
 
-### Stopping hemiola
-
-Pressing Ctrl+C in the SSH terminal, running `kill -TERM <pid>`, or closing the SSH session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
-
-Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
-
-SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
-
 ## Logs
 
 Hemiola logs to the systemd journal.
