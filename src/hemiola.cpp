@@ -125,6 +125,17 @@ try {
                       onError );
     hemiola.run();
 
+    SettingsWatcher watcher ( [&hemiola, &keys] ( const YAML::Node& node ) {
+        auto newChords = std::make_shared<KeyChords> ( keys );
+        if ( !newChords->buildMap ( node ) ) {
+            return false;
+        }
+        const auto threshold = chordThresholdFromSettings ( [&node] { return node; } );
+        hemiola.swapSettings ( threshold, newChords );
+        return true;
+    } );
+    watcher.start();
+
     KeyboardEvents eventHandler ( keys, input );
 
     auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
@@ -152,6 +163,7 @@ try {
         LOG ( ERROR, "Caught signal: {}", shutdownState.signal() );
     }
 
+    watcher.stop();
     eventHandler.stop();
     hemiola.stop();
     if ( captureThread.joinable() ) {

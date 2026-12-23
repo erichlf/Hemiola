@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the Debian maintainer scripts as root in a disposable container.
-# Covers boot config edits, backups, idempotence, systemd skipping/ordering,
+# Covers boot config edits, Pi settings directory setup and preservation,
+# backups, idempotence, systemd skipping/ordering, dashboard service handling,
 # failed-start warning and exit status, and service teardown on remove/purge.
 # prerm stops services on remove and upgrade and disables them on remove;
 # postrm only reloads systemd units on remove and purge.
@@ -57,17 +58,41 @@ backup_file /boot/config.txt.bak config.txt.bak
 backup_file /etc/modules modules
 backup_file /etc/modules.bak modules.bak
 created_hemiola_user=no
+created_hemiola_group=no
+created_pi_user=no
+pi_settings_dir_preexisted=no
+
+if [ -e /home/pi/hemiola ]; then
+    pi_settings_dir_preexisted=yes
+fi
+if ! getent group hemiola >/dev/null 2>&1; then
+    groupadd -r hemiola
+    created_hemiola_group=yes
+fi
+if ! id -u pi >/dev/null 2>&1; then
+    useradd -r -M -d /home/pi -s /usr/sbin/nologin pi
+    created_pi_user=yes
+fi
 
 cleanup() {
     rm -rf /run/systemd/system
+    if [ "$pi_settings_dir_preexisted" = no ]; then
+        rm -rf /home/pi/hemiola
+        rmdir /home/pi 2>/dev/null || true
+    fi
+    if [ "$created_pi_user" = yes ]; then
+        userdel pi >/dev/null 2>&1 || true
+    fi
+    if [ "$created_hemiola_user" = yes ]; then
+        userdel hemiola >/dev/null 2>&1 || true
+    fi
+    if [ "$created_hemiola_group" = yes ]; then
+        groupdel hemiola >/dev/null 2>&1 || true
+    fi
     restore_file /boot/config.txt config.txt
     restore_file /boot/config.txt.bak config.txt.bak
     restore_file /etc/modules modules
     restore_file /etc/modules.bak modules.bak
-    if [ "$created_hemiola_user" = yes ]; then
-        userdel hemiola >/dev/null 2>&1 || true
-        groupdel hemiola >/dev/null 2>&1 || true
-    fi
     rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -174,6 +199,11 @@ assert_contains /etc/modules.bak 'existing module' "modules backup holds origina
 assert_not_contains /etc/modules.bak 'dwc2' "modules backup excludes appended dwc2"
 assert_not_contains /etc/modules.bak 'libcomposite' "modules backup excludes appended libcomposite"
 assert_line_count "$log" 0 "no systemd calls without running systemd"
+[ -d /home/pi/hemiola ] || fail "postinst did not create /home/pi/hemiola"
+assert_eq "$(stat -c %a /home/pi/hemiola)" 770 "Pi settings directory mode"
+assert_eq "$(stat -c %G /home/pi/hemiola)" hemiola "Pi settings directory group"
+assert_eq "$(stat -c %U /home/pi/hemiola)" pi "Pi settings directory owner"
+[ ! -e /home/pi/hemiola/settings.yml ] || fail "postinst created settings.yml in Pi directory"
 
 # Rerun is idempotent and leaves the first-run backup untouched.
 "$postinst" configure
@@ -243,17 +273,24 @@ reset_log
 pass
 assert_line_count "$log" 0 "non-systemd run still skipped systemd"
 
-# 5. Running systemd: sysusers before start, udev reload, enable and start.
+# 5. Running systemd: sysusers before start, udev reload, enable and start all
+# services, keeping any existing Pi settings file untouched.
 reset_fixtures
 reset_log
+printf 'existing pi settings\n' > /home/pi/hemiola/settings.yml
 mkdir -p /run/systemd/system
 "$postinst" configure > "$tmp/out" 2>&1
+assert_eq "$(cat /home/pi/hemiola/settings.yml)" "existing pi settings" "postinst preserves existing Pi settings"
+assert_eq "$(stat -c %a /home/pi/hemiola)" 770 "Pi settings directory mode after systemd configure"
+assert_eq "$(stat -c %G /home/pi/hemiola)" hemiola "Pi settings directory group after systemd configure"
+assert_eq "$(stat -c %U /home/pi/hemiola)" pi "Pi settings directory owner after systemd configure"
+rm -f /home/pi/hemiola/settings.yml
 assert_contains "$log" 'systemd-sysusers' "postinst runs systemd-sysusers"
 assert_contains "$log" 'udevadm control --reload-rules' "postinst reloads udev rules"
 assert_contains "$log" 'udevadm trigger' "postinst triggers udev"
 assert_contains "$log" 'systemctl daemon-reload' "postinst reloads systemd"
-assert_contains "$log" 'systemctl enable hemiola-gadget.service hemiola.service' "postinst enables services"
-assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service' "postinst starts services"
+assert_contains "$log" 'systemctl enable hemiola-gadget.service hemiola.service hemiola-dashboard.service' "postinst enables services"
+assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service hemiola-dashboard.service' "postinst starts services"
 sysusers_line="$(grep -nF 'systemd-sysusers' "$log" | head -1 | cut -d: -f1)"
 start_line="$(grep -nF 'systemctl start' "$log" | head -1 | cut -d: -f1)"
 daemon_line="$(grep -nF 'systemctl daemon-reload' "$log" | head -1 | cut -d: -f1)"
@@ -285,7 +322,8 @@ fi
 pass
 assert_contains "$log" 'systemctl stop hemiola.service' "prerm stops hemiola.service"
 assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm stops hemiola-gadget.service"
-assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service' "prerm remove disables services"
+assert_contains "$log" 'systemctl stop hemiola-dashboard.service' "prerm stops hemiola-dashboard.service"
+assert_contains "$log" 'systemctl disable hemiola.service hemiola-gadget.service hemiola-dashboard.service' "prerm remove disables services"
 last_stop_line="$(grep -nF 'systemctl stop ' "$log" | tail -1 | cut -d: -f1)"
 disable_line="$(grep -nF 'systemctl disable' "$log" | head -1 | cut -d: -f1)"
 if [ "$last_stop_line" -ge "$disable_line" ]; then
@@ -296,10 +334,11 @@ reset_log
 "$prerm" upgrade 0.0.0
 assert_contains "$log" 'systemctl stop hemiola.service' "prerm upgrade stops hemiola.service"
 assert_contains "$log" 'systemctl stop hemiola-gadget.service' "prerm upgrade stops hemiola-gadget.service"
+assert_contains "$log" 'systemctl stop hemiola-dashboard.service' "prerm upgrade stops hemiola-dashboard.service"
 assert_not_contains "$log" 'systemctl disable' "prerm upgrade does not disable services"
 reset_log
 "$postinst" configure
-assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service' "postinst configure starts services after upgrade"
+assert_contains "$log" 'systemctl start hemiola-gadget.service hemiola.service hemiola-dashboard.service' "postinst configure starts services after upgrade"
 reset_log
 rm -rf /run/systemd/system
 "$prerm" remove
@@ -338,5 +377,6 @@ getent group hemiola >/dev/null || fail "postrm removed hemiola group"
 assert_contains /boot/config.txt 'dtoverlay=dwc2' "purge leaves boot config line"
 assert_contains /etc/modules 'dwc2' "purge leaves dwc2 line"
 assert_contains /etc/modules 'libcomposite' "purge leaves libcomposite line"
+[ -d /home/pi/hemiola ] || fail "remove/purge removed Pi settings directory"
 
 echo "ok: maintainer scripts ($pass_count checks)"

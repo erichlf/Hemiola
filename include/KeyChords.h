@@ -21,6 +21,8 @@
 
 #include "KeyTable.h"
 
+#include <yaml-cpp/yaml.h>
+
 #include <linux/input.h>
 
 #include <array>
@@ -47,6 +49,22 @@ namespace hemiola
 
     using ChordMap = std::unordered_map<std::set<unsigned int>, std::string, Hasher>;
 
+    struct ChordParseResult
+    {
+        std::vector<std::set<unsigned int>> candidates;
+        std::vector<std::string> unknownCharacters;
+        std::vector<std::string> unknownSpecials;
+    };
+
+    std::array<unsigned int, 3> resolveSpecialKeys (
+        const std::shared_ptr<KeyTable>& keyTable,
+        const std::array<std::string, 3>& markers );
+
+    ChordParseResult parseChordCandidates ( const std::string& chord,
+                                            const std::shared_ptr<KeyTable>& keyTable,
+                                            const std::array<unsigned int, 3>& specialKeys,
+                                            const std::array<std::string, 3>& specialMarkers );
+
     /*!
      * @brief class which contains the map of chords to words
      */
@@ -67,6 +85,12 @@ namespace hemiola
          * @brief Builds our chord map from user input
          */
         void buildMap();
+
+        /*!
+         * @brief Build the chord map from an explicit settings node
+         * @return false on failure, leaving the last good map untouched
+         */
+        bool buildMap ( const YAML::Node& config );
 
         /*!
          * @brief Map a key code to the configured special entry name.

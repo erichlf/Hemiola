@@ -21,27 +21,58 @@
 
 #include "Logger.h"
 
+#include <exception>
+#include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <thread>
 
 namespace
 {
+    constexpr const char* kPiSettingsPath = "/home/pi/hemiola/settings.yml";
+    constexpr const char* kRepoSettingsPath = "config/settings.yml";
+
     std::mutex cacheMutex;
     std::optional<YAML::Node> cachedSettings;
     std::optional<std::string> pathOverride;
+
+    hemiola::settings::ResolutionPaths defaultPaths()
+    {
+        return { kPiSettingsPath, HEMIOLA_CONFIG_PATH, kRepoSettingsPath };
+    }
+
+    std::optional<hemiola::settings::ResolutionPaths> pathCandidates;
+
+    hemiola::settings::ResolutionPaths currentPaths()
+    {
+        if ( pathCandidates ) {
+            return *pathCandidates;
+        }
+        return defaultPaths();
+    }
+
+    bool fileExists ( const std::string& path )
+    {
+        std::error_code ec;
+        return std::filesystem::exists ( path, ec );
+    }
 
     std::string resolvePath()
     {
         if ( pathOverride ) {
             return *pathOverride;
         }
-        std::ifstream installed { HEMIOLA_CONFIG_PATH };
-        if ( installed.good() ) {
-            return HEMIOLA_CONFIG_PATH;
+        const auto candidates = currentPaths();
+        if ( !candidates.pi.empty() && fileExists ( candidates.pi ) ) {
+            return candidates.pi;
         }
-        return "config/settings.yml";
+        if ( !candidates.installed.empty() && fileExists ( candidates.installed ) ) {
+            return candidates.installed;
+        }
+        return candidates.repo;
     }
 }
 
@@ -51,6 +82,15 @@ std::string hemiola::settings::path()
     return resolvePath();
 }
 
+std::string hemiola::settings::savePath()
+{
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    if ( pathOverride ) {
+        return *pathOverride;
+    }
+    return currentPaths().pi;
+}
+
 YAML::Node hemiola::settings::load()
 {
     std::lock_guard<std::mutex> lock { cacheMutex };
@@ -58,6 +98,23 @@ YAML::Node hemiola::settings::load()
         cachedSettings = YAML::LoadFile ( resolvePath() );
     }
     return YAML::Clone ( *cachedSettings );
+}
+
+bool hemiola::settings::reload()
+{
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    const auto resolved = resolvePath();
+    try {
+        auto parsed = YAML::LoadFile ( resolved );
+        cachedSettings = std::move ( parsed );
+        return true;
+    } catch ( const std::exception& exc ) {
+        LOG ( WARN, "Failed to reload settings from {}: {}", resolved, exc.what() );
+        return false;
+    } catch ( ... ) {
+        LOG ( WARN, "Failed to reload settings from {}: unknown error", resolved );
+        return false;
+    }
 }
 
 void hemiola::settings::resetCache()
@@ -78,30 +135,145 @@ std::string hemiola::settings::setPathForTest ( const std::string& path )
     return previous;
 }
 
+hemiola::settings::ResolutionPaths
+hemiola::settings::setResolutionPathsForTest ( const ResolutionPaths& paths )
+{
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    const auto previous = currentPaths();
+    const auto defaults = defaultPaths();
+    pathCandidates = ResolutionPaths {
+        paths.pi.empty() ? defaults.pi : paths.pi,
+        paths.installed.empty() ? defaults.installed : paths.installed,
+        paths.repo.empty() ? defaults.repo : paths.repo,
+    };
+    if ( paths.pi.empty() && paths.installed.empty() && paths.repo.empty() ) {
+        pathCandidates.reset();
+    }
+    return previous;
+}
+
+std::optional<std::chrono::milliseconds>
+hemiola::parseChordThresholdMs ( std::string_view text )
+{
+    const std::string valueText { text };
+    try {
+        std::size_t consumed = 0;
+        const auto value = std::stoll ( valueText, &consumed );
+        const auto maxDuration = std::chrono::steady_clock::duration::max();
+        const auto maxThreshold
+            = std::chrono::duration_cast<std::chrono::milliseconds> ( maxDuration ).count();
+        if ( consumed != valueText.size() || value <= 0 || value > maxThreshold ) {
+            return std::nullopt;
+        }
+        return std::chrono::milliseconds ( value );
+    } catch ( ... ) {
+        return std::nullopt;
+    }
+}
+
 std::chrono::milliseconds hemiola::chordThresholdFromSettings (
     const std::function<YAML::Node()>& load )
 {
-    constexpr auto defaultThreshold = std::chrono::milliseconds ( 50 );
+    constexpr auto defaultThreshold = std::chrono::milliseconds ( 100 );
     try {
         const auto config = load();
         const auto node = config ["chord_threshold_ms"];
         if ( !node || !node.IsScalar() ) {
-            LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+            LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
             return defaultThreshold;
         }
-        const auto text = node.as<std::string>();
-        std::size_t consumed = 0;
-        const auto value = std::stoll ( text, &consumed );
-        const auto maxDuration = std::chrono::steady_clock::duration::max();
-        const auto maxThreshold
-            = std::chrono::duration_cast<std::chrono::milliseconds> ( maxDuration ).count();
-        if ( consumed != text.size() || value <= 0 || value > maxThreshold ) {
-            LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+        const auto parsed = parseChordThresholdMs ( node.as<std::string>() );
+        if ( !parsed ) {
+            LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
             return defaultThreshold;
         }
-        return std::chrono::milliseconds ( value );
+        return *parsed;
     } catch ( ... ) {
-        LOG ( WARN, "Invalid chord_threshold_ms; using 50 ms" );
+        LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
         return defaultThreshold;
+    }
+}
+
+hemiola::SettingsWatcher::SettingsWatcher ( Apply apply,
+                                            std::chrono::milliseconds interval )
+    : m_Apply ( std::move ( apply ) )
+    , m_Interval ( interval )
+{}
+
+hemiola::SettingsWatcher::~SettingsWatcher()
+{
+    stop();
+}
+
+hemiola::SettingsWatcher::FileState
+hemiola::SettingsWatcher::currentState() const
+{
+    FileState state;
+    state.path = hemiola::settings::path();
+    std::error_code ec;
+    state.exists = std::filesystem::exists ( state.path, ec );
+    if ( state.exists ) {
+        state.mtime = std::filesystem::last_write_time ( state.path, ec );
+        state.size = std::filesystem::file_size ( state.path, ec );
+    }
+    return state;
+}
+
+void hemiola::SettingsWatcher::start()
+{
+    if ( m_Thread.joinable() ) {
+        return;
+    }
+    m_Stop.store ( false );
+    m_LastState = currentState();
+    m_HasState = true;
+    m_Thread = std::thread ( [this] {
+        while ( !m_Stop.load() ) {
+            pollOnce();
+            std::unique_lock<std::mutex> lock ( m_LoopMutex );
+            m_LoopCv.wait_for (
+                lock, m_Interval, [this] { return m_Stop.load(); } );
+        }
+    } );
+}
+
+void hemiola::SettingsWatcher::stop()
+{
+    m_Stop.store ( true );
+    m_LoopCv.notify_all();
+    if ( m_Thread.joinable() ) {
+        m_Thread.join();
+    }
+}
+
+bool hemiola::SettingsWatcher::pollOnce()
+{
+    const auto state = currentState();
+    if ( m_HasState && state.path == m_LastState.path && state.exists == m_LastState.exists
+         && state.mtime == m_LastState.mtime && state.size == m_LastState.size ) {
+        return false;
+    }
+    m_LastState = state;
+    m_HasState = true;
+
+    if ( !hemiola::settings::reload() ) {
+        LOG ( WARN, "Settings reload failed; keeping previous settings in service" );
+        return false;
+    }
+
+    try {
+        const auto node = hemiola::settings::load();
+        if ( m_Apply && !m_Apply ( node ) ) {
+            LOG ( WARN, "Settings reload failed to build chord map; keeping previous settings" );
+            return false;
+        }
+        LOG ( INFO, "Reloaded settings from {}", state.path );
+        return true;
+    } catch ( const std::exception& exc ) {
+        LOG ( WARN, "Settings reload failed: {}; keeping previous settings", exc.what() );
+        return false;
+    } catch ( ... ) {
+        LOG ( WARN, "Settings reload failed; keeping previous settings" );
+        return false;
     }
 }

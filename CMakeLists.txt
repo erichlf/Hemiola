@@ -118,6 +118,36 @@ target_compile_options(hemiola PRIVATE
     ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
     )
 
+##################   create the dashboard core and executable   ##################
+add_library(hemiola_dashboard_core STATIC src/Dashboard.cpp)
+target_include_directories(hemiola_dashboard_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(hemiola_dashboard_core PUBLIC hemiolalib PRIVATE hemiola_sanitizers)
+add_dependencies(hemiola_dashboard_core httplib)
+set_target_properties(hemiola_dashboard_core
+    PROPERTIES
+    CXX_STANDARD 17
+    POSITION_INDEPENDENT_CODE ON
+    )
+target_compile_options(hemiola_dashboard_core PRIVATE
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Werror -Wno-psabi>
+    ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
+    )
+
+add_executable(hemiola-dashboard src/dashboard_main.cpp)
+target_include_directories(hemiola-dashboard PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(hemiola-dashboard PRIVATE hemiola_dashboard_core hemiolalib hemiola_sanitizers)
+add_dependencies(hemiola-dashboard httplib)
+set_target_properties(hemiola-dashboard
+    PROPERTIES
+    CXX_STANDARD 17
+    POSITION_INDEPENDENT_CODE ON
+    LINK_FLAGS "${HEMIOLA_HARDENING_LINK_FLAGS}"
+    )
+target_compile_options(hemiola-dashboard PRIVATE
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Werror -Wno-psabi>
+    ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
+    )
+
 find_package(GTest 1.8)
 
 if((TARGET GTest::GTest) AND (TARGET GTest::Main))
@@ -129,10 +159,10 @@ if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-install(TARGETS hemiola hemiolalib
+install(TARGETS hemiola hemiola-dashboard hemiolalib
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
         LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/hemiola")
-set_target_properties(hemiola PROPERTIES
+set_target_properties(hemiola hemiola-dashboard PROPERTIES
         INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}/hemiola")
 install(PROGRAMS hid/hemiola_usb DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
@@ -152,7 +182,7 @@ install(CODE "
     endif()
     set(unit_dir \"\${systemd_root}/system\")
     file(MAKE_DIRECTORY \"\${unit_dir}\")
-    foreach(unit hemiola hemiola-gadget)
+    foreach(unit hemiola hemiola-gadget hemiola-dashboard)
         file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/systemd/\${unit}.service.in\" content)
         string(REPLACE \"@HEMIOLA_INSTALL_FULL_BINDIR@\" \"\${hemiola_bindir}\" content \"\${content}\")
         file(WRITE \"\${unit_dir}/\${unit}.service\" \"\${content}\")
@@ -166,9 +196,9 @@ install(CODE "
     execute_process(COMMAND chmod 0755 \"\${systemd_root}\" \"\${unit_dir}\")
 ")
 # Absolute so the installed file matches the compiled-in HEMIOLA_CONFIG_PATH
-# (/etc, not /usr/etc, when the prefix is /usr). Migrate an untouched pre-50 ms
+# (/etc, not /usr/etc, when the prefix is /usr). Migrate an untouched pre-100 ms
 # file on reinstall; keep local edits. The hash below is the SHA256 of the
-# pre-change shipped config/settings.yml, preserved byte-for-byte as
+# previously shipped 50 ms config/settings.yml, preserved byte-for-byte as
 # tests/fixtures/settings-pre-50ms.yml. On a future default change, hash the
 # previously shipped fixture with sha256sum and update the hash below.
 install(CODE "
@@ -191,9 +221,32 @@ install(CODE "
         if(settings_hash_result EQUAL 0)
             string(REGEX MATCH \"^[0-9a-f]+\" settings_hash \"\${settings_hash_output}\")
         endif()
-        if(settings_hash STREQUAL \"7a0ddc5e78096e63bf273c22588d1e0aa35e716fd6604e3e34c412b93c94903b\")
+        if(settings_hash STREQUAL \"3407b004b6d1af403080527a3cba0d277f5e9d074a8493ae33215b572378719a\")
             file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/config/settings.yml\" settings_content)
             file(WRITE \"\${settings_file}\" \"\${settings_content}\")
+        endif()
+    endif()
+")
+# Pi settings directory, owned by pi and writable by the hemiola service group.
+install(CODE "
+    set(pi_settings_dir \"\$ENV{DESTDIR}/home/pi/hemiola\")
+    file(MAKE_DIRECTORY \"\${pi_settings_dir}\")
+    execute_process(COMMAND chmod 0770 \"\${pi_settings_dir}\" RESULT_VARIABLE chmod_result)
+    if(NOT chmod_result EQUAL 0)
+        message(FATAL_ERROR \"chmod failed for \${pi_settings_dir}\")
+    endif()
+    execute_process(COMMAND id -u pi RESULT_VARIABLE pi_user_result OUTPUT_QUIET ERROR_QUIET)
+    if(pi_user_result EQUAL 0)
+        execute_process(COMMAND chown pi \"\${pi_settings_dir}\" RESULT_VARIABLE chown_result)
+        if(NOT chown_result EQUAL 0)
+            message(FATAL_ERROR \"chown failed for \${pi_settings_dir}\")
+        endif()
+    endif()
+    execute_process(COMMAND getent group hemiola RESULT_VARIABLE hemiola_group_result OUTPUT_QUIET ERROR_QUIET)
+    if(hemiola_group_result EQUAL 0)
+        execute_process(COMMAND chgrp hemiola \"\${pi_settings_dir}\" RESULT_VARIABLE chgrp_result)
+        if(NOT chgrp_result EQUAL 0)
+            message(FATAL_ERROR \"chgrp failed for \${pi_settings_dir}\")
         endif()
     endif()
 ")
@@ -251,6 +304,7 @@ if(HEMIOLA_INSTALL_STRIP)
         endif()
         foreach(target_file
                 \"\$ENV{DESTDIR}\${bin_dir}/hemiola\"
+                \"\$ENV{DESTDIR}\${bin_dir}/hemiola-dashboard\"
                 \"\$ENV{DESTDIR}\${lib_dir}/hemiola/libhemiolalib.so.${PROJECT_VERSION}\")
             execute_process(
                 COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\${target_file}\"

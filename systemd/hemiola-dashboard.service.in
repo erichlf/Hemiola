@@ -1,0 +1,14 @@
+[Unit]
+Description=Hemiola settings dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=hemiola
+Group=hemiola
+ExecStart=@HEMIOLA_INSTALL_FULL_BINDIR@/hemiola-dashboard
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

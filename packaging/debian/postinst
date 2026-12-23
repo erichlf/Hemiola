@@ -9,8 +9,23 @@ append_line() {
     printf '%s\n' "$2" >> "$1"
 }
 
+# Ensure the Pi settings directory exists and is writable by the service group.
+# Existing files inside it are left untouched.
+ensure_pi_settings_dir() {
+    mkdir -p /home/pi/hemiola
+    chmod 0770 /home/pi/hemiola
+    if id -u pi >/dev/null 2>&1; then
+        chown pi /home/pi/hemiola
+    fi
+    if getent group hemiola >/dev/null 2>&1; then
+        chgrp hemiola /home/pi/hemiola
+    fi
+}
+
 case "$1" in
 configure)
+    ensure_pi_settings_dir
+
     # Prepare the Pi Zero HID boot settings, matching hid/enableModules.sh.
     if [ -f /boot/config.txt ] && ! grep -qxF 'dtoverlay=dwc2' /boot/config.txt; then
         if [ ! -e /boot/config.txt.bak ]; then
@@ -39,14 +54,15 @@ configure)
 
     if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
         systemd-sysusers
+        ensure_pi_settings_dir
         if command -v udevadm >/dev/null 2>&1; then
             udevadm control --reload-rules
             udevadm trigger
         fi
         systemctl daemon-reload
-        command systemctl enable hemiola-gadget.service hemiola.service
-        if ! systemctl start hemiola-gadget.service hemiola.service; then
-            echo "Warning: failed to start hemiola services. Check 'systemctl status hemiola-gadget.service hemiola.service' and 'journalctl -t hemiola' after the required reboot." >&2
+        command systemctl enable hemiola-gadget.service hemiola.service hemiola-dashboard.service
+        if ! systemctl start hemiola-gadget.service hemiola.service hemiola-dashboard.service; then
+            echo "Warning: failed to start hemiola services. Check 'systemctl status hemiola-gadget.service hemiola.service hemiola-dashboard.service' and 'journalctl -t hemiola' after the required reboot." >&2
         fi
     fi
     ;;

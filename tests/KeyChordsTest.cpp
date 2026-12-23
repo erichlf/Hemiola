@@ -28,6 +28,7 @@
 #include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -335,6 +336,51 @@ TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
     expectDefaultState ( *chords );
     EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeBuildsExplicitConfig )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    const auto node = YAML::Load ( "past: \",\"\nchords:\n  begin: bg\n  began: bg+past\n" );
+
+    EXPECT_TRUE ( chords->buildMap ( node ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->getWord ( "bg+past" ), "began" );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeFailureKeepsLastGoodMap )
+{
+    rebuild ( "past: \",\"\nchords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+    const auto bad = YAML::Load ( "dup: [=]\nchords:\n  begin: other\n" );
+
+    EXPECT_FALSE ( chords->buildMap ( bad ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->specialName ( KEY_COMMA ), "past" );
+}
+
+TEST_F ( KeyChordsTest, parseChordCandidatesReportsUnknownCharacterAndSpecial )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    const std::array<std::string, 3> markers { "=", ";", "," };
+    const auto keys = hemiola::resolveSpecialKeys ( keyTable, markers );
+
+    const auto unknownChar = hemiola::parseChordCandidates ( "b#", keyTable, keys, markers );
+    ASSERT_EQ ( unknownChar.unknownCharacters.size(), 1u );
+    EXPECT_EQ ( unknownChar.unknownCharacters.front(), "#" );
+    EXPECT_TRUE ( unknownChar.unknownSpecials.empty() );
+
+    const auto unknownSpecial = hemiola::parseChordCandidates ( "bg+foo", keyTable, keys, markers );
+    ASSERT_EQ ( unknownSpecial.unknownSpecials.size(), 1u );
+    EXPECT_EQ ( unknownSpecial.unknownSpecials.front(), "foo" );
+    EXPECT_TRUE ( unknownSpecial.unknownCharacters.empty() );
+
+    const auto valid = hemiola::parseChordCandidates ( "e + dup", keyTable, keys, markers );
+    EXPECT_TRUE ( valid.unknownCharacters.empty() );
+    EXPECT_TRUE ( valid.unknownSpecials.empty() );
+    ASSERT_EQ ( valid.candidates.size(), 1u );
+    EXPECT_EQ ( valid.candidates.front().size(), 2u );
 }
 
 TEST_F ( KeyChordsTest, settingsLoadCachesSuccessUntilReset )

@@ -44,21 +44,19 @@ The top-level
 .B chord_threshold_ms
 key in the same file sets the chord threshold as a positive number of
 milliseconds. Values above the steady-clock range are invalid. The default is
-.B 50
+.B 100
 when the key is missing or invalid, and a warning is logged. Unreadable or
 malformed settings do not abort startup; defaults apply instead. An untouched
-settings file from before the 50 ms default migrates on upgrade, while an
-edited file is preserved. Restart the service with
-.B systemctl restart hemiola.service
-to apply a change.
+settings file from before the 100 ms default (the previously shipped 50 ms file)
+migrates on upgrade, while an edited file is preserved. Changes reload while
+the service runs.
 .PP
 Each chord value in the
 .B chords
 map in the same file must resolve to at least two distinct keys. An entry
 whose chord resolves to fewer than two distinct keys is skipped with a warning
-at startup. Restart the service with
-.B systemctl restart hemiola.service
-to apply a change.
+at startup. Changes reload while the service runs, and a malformed file keeps
+the last good chords in service with a warning.
 .SH FILES
 .TP
 .I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
