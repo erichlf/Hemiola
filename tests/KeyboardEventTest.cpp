@@ -28,6 +28,8 @@
 #include <gtest/gtest.h>
 #include <linux/input-event-codes.h>
 #include <linux/input.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -43,8 +45,35 @@
 #include <new>
 #include <queue>
 #include <string>
+#include <vector>
 
 using namespace hemiola;
+
+namespace
+{
+    class RecordingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        const std::vector<std::string>& messages() const { return m_Messages; }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            m_Messages.emplace_back ( msg.payload.data(), msg.payload.size() );
+        }
+
+        void flush_() override {}
+
+    private:
+        std::vector<std::string> m_Messages;
+    };
+
+    std::string messageBody ( const std::string& formatted )
+    {
+        const auto marker = formatted.find ( "] " );
+        return marker == std::string::npos ? formatted : formatted.substr ( marker + 2 );
+    }
+}  // namespace
 
 KeyReport makeReport ( uint8_t modifiers, std::initializer_list<uint8_t> keys = {} )
 {
@@ -545,6 +574,45 @@ TEST_F ( KeyboardEventTest, ModifierTest )
     this->checkException();
     // verify that all data was received
     this->checkData();
+}
+
+TEST_F ( KeyboardEventTest, TraceLoggingDoesNotExposeTypedKeys )
+{
+    std::vector<std::string> messages;
+    {
+        auto sink = std::make_shared<RecordingSink>();
+        hemiola::Logger logger ( sink, "trace" );
+
+        this->press ( KEY_Q, makeReport ( 0x00, { 0x14 } ) );
+        this->release ( KEY_Q, makeReport ( 0x00 ) );
+        this->press ( KEY_LEFTALT, makeReport ( 0x04 ) );
+        this->release ( KEY_LEFTALT, makeReport ( 0x00 ) );
+        this->press ( KEY_ENTER, makeReport ( 0x00, { 0x28 } ) );
+        this->release ( KEY_ENTER, makeReport ( 0x00 ) );
+
+        this->run();
+        this->checkException();
+        this->checkData();
+
+        spdlog::default_logger()->flush();
+        spdlog::shutdown();
+        messages = sink->messages();
+    }
+    spdlog::set_default_logger (
+        std::make_shared<spdlog::logger> ( "", std::make_shared<spdlog::sinks::null_sink_mt>() ) );
+
+    const std::vector<std::string> forbidden {
+        "MAKE key", "MAKE Modifier", "event.type", "\"q\"", "<ENTER/>", "LALT", "-> 16", "-> 28",
+        "-> 56",    "-> 20",         "-> 40",      "-> 4",  "16",       "28",   "56",    "20",
+        "40",
+    };
+    for ( const auto& formatted : messages ) {
+        const auto body = messageBody ( formatted );
+        for ( const auto& text : forbidden ) {
+            EXPECT_EQ ( body.find ( text ), std::string::npos )
+                << "log leaked \"" << text << "\": " << formatted;
+        }
+    }
 }
 
 TEST_F ( KeyboardEventTest, NKROTest )

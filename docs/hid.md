@@ -162,6 +162,12 @@ To view the logs:
 journalctl -t hemiola
 ```
 
+Logger keeps 8192 records queued and drops the oldest log record when journald falls behind. At
+each flush, which runs every 3 seconds and on explicit flushes, any log records dropped since the
+previous report appear as one WARN summary line in the journal. The summary gives the count of log
+records dropped since the previous summary, for example a `Logger queue overflow` line in the
+`journalctl -t hemiola` output. Evicted flush requests are not counted as dropped records.
+
 For priority and source location fields:
 
 ```bash

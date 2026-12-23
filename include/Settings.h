@@ -34,6 +34,8 @@ namespace hemiola
         YAML::Node load();
         // Test-only: production code must never call this
         void resetCache();
+        // Test-only: overrides path() and returns the previous override (empty clears it)
+        std::string setPathForTest ( const std::string& path );
     }
 
     /*!

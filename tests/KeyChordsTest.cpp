@@ -17,10 +17,10 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "../src/Settings.h"
 #include "KeyChords.h"
 #include "KeyTable.h"
 #include "Logger.h"
+#include "Settings.h"
 #include "TempConfig.h"
 
 #include <gtest/gtest.h>
@@ -88,6 +88,35 @@ namespace
         }
         return false;
     }
+
+    std::vector<std::string> warningsContaining ( const std::vector<LogEntry>& entries,
+                                                  const std::string& text )
+    {
+        std::vector<std::string> matches;
+        for ( const auto& entry : entries ) {
+            if ( entry.level == spdlog::level::warn
+                 && entry.message.find ( text ) != std::string::npos ) {
+                matches.push_back ( entry.message );
+            }
+        }
+        return matches;
+    }
+
+    class ScopedSettingsPath
+    {
+    public:
+        explicit ScopedSettingsPath ( const std::string& path )
+            : m_Previous ( hemiola::settings::setPathForTest ( path ) )
+        {}
+
+        ~ScopedSettingsPath() { hemiola::settings::setPathForTest ( m_Previous ); }
+
+        ScopedSettingsPath ( const ScopedSettingsPath& ) = delete;
+        ScopedSettingsPath& operator= ( const ScopedSettingsPath& ) = delete;
+
+    private:
+        std::string m_Previous;
+    };
 }
 
 class KeyChordsTest : public ::testing::Test
@@ -250,6 +279,7 @@ TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
             std::filesystem::remove_all ( dir );
         }
     } emptyDir;
+    ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     configure();
     hemiola::settings::resetCache();
@@ -345,6 +375,20 @@ TEST_F ( KeyChordsTest, settingsLoadCachesSuccessUntilReset )
     EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 150 );
 }
 
+TEST_F ( KeyChordsTest, settingsLoadReturnsIndependentCopy )
+{
+    TempConfig config { "chord_threshold_ms: 75\nchords:\n  begin: bg\n" };
+    auto loaded = hemiola::settings::load();
+    loaded ["chord_threshold_ms"] = 999;
+    loaded ["chords"]["begin"] = "mutated";
+    loaded ["missing_key"] = "inserted";
+
+    const auto reloaded = hemiola::settings::load();
+    EXPECT_EQ ( reloaded ["chord_threshold_ms"].as<int>(), 75 );
+    EXPECT_EQ ( reloaded ["chords"]["begin"].as<std::string>(), "bg" );
+    EXPECT_FALSE ( reloaded ["missing_key"] );
+}
+
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
 {
     struct RestoreCwd
@@ -354,11 +398,130 @@ TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
     } restore;
 
     std::filesystem::current_path ( HEMIOLA_SOURCE_DIR );
+    ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::KeyChords chords ( keyTable );
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
     hemiola::settings::resetCache();
-    chords.buildMap();
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
 
-    EXPECT_EQ ( chords.getWord ( "hem" ), "hemiola" );
+    EXPECT_TRUE ( warningsContaining ( entries, "fewer than two distinct keys" ).empty() );
+    EXPECT_EQ ( chords->getWord ( "hem" ), "hemiola" );
+}
+
+TEST_F ( KeyChordsTest, singleKeyChordIsDroppedWithWarning )
+{
+    configure ( "chords:\n  foo: a\n  begin: bg\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto warnings = warningsContaining ( entries, "foo" );
+    ASSERT_EQ ( warnings.size(), 1u );
+    EXPECT_NE ( warnings.front().find ( "\"a\"" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "a" ), "a" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, repeatedCharacterChordIsDroppedWithWarning )
+{
+    configure ( "chords:\n  foo: aa\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto warnings = warningsContaining ( entries, "foo" );
+    ASSERT_EQ ( warnings.size(), 1u );
+    EXPECT_NE ( warnings.front().find ( "\"aa\"" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "aa" ), "aa" );
+}
+
+TEST_F ( KeyChordsTest, emptyAndWhitespaceChordsAreDroppedWithWarnings )
+{
+    configure ( "chords:\n  empty: \"\"\n  blank: \"   \"\n  begin: bg\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto emptyWarnings = warningsContaining ( entries, "empty" );
+    ASSERT_EQ ( emptyWarnings.size(), 1u );
+    EXPECT_NE ( emptyWarnings.front().find ( "\"\"" ), std::string::npos );
+    const auto blankWarnings = warningsContaining ( entries, "blank" );
+    ASSERT_EQ ( blankWarnings.size(), 1u );
+    EXPECT_NE ( blankWarnings.front().find ( "\"   \"" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, singleKeySpecialChordsAreDroppedWithWarnings )
+{
+    configure ( "chords:\n  a: \"+past\"\n  marker: \",\"\n  begin: bg\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto pastWarnings = warningsContaining ( entries, "+past" );
+    ASSERT_EQ ( pastWarnings.size(), 1u );
+    EXPECT_NE ( pastWarnings.front().find ( "\"a\"" ), std::string::npos );
+    const auto markerWarnings = warningsContaining ( entries, "\",\"" );
+    ASSERT_EQ ( markerWarnings.size(), 1u );
+    EXPECT_NE ( markerWarnings.front().find ( "\"marker\"" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "+past" ), "+past" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "," ), "," );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, singleLetterWithSpecialKeepsEntry )
+{
+    configure ( "chords:\n  earth: e + dup\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    EXPECT_FALSE ( hasWarn ( entries ) );
+    EXPECT_EQ ( m_KeyChords->getWord ( "e+dup" ), "earth" );
+}
+
+TEST_F ( KeyChordsTest, singleCharacterWordKeepsValidChord )
+{
+    configure ( "chords:\n  a: bg\n" );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    EXPECT_FALSE ( hasWarn ( entries ) );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "a" );
+}
+
+TEST_F ( KeyChordsTest, mixedCandidateChordDropsOnlySingleKeyCandidates )
+{
+    hemiola::CharMap layout;
+    layout [KEY_A] = "q";
+    layout [KEY_Q] = "q";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+
+    configure ( "chords:\n  foo: qq\n  begin: bg\n", keyTable );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto warnings = warningsContaining ( entries, "foo" );
+    ASSERT_EQ ( warnings.size(), 1u );
+    EXPECT_NE ( warnings.front().find ( "\"qq\"" ), std::string::npos );
+    EXPECT_NE ( warnings.front().find ( "only" ), std::string::npos );
+    EXPECT_EQ ( warnings.front().find ( "will be skipped" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "qq" ), "foo" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "q" ), "q" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "a" ), "a" );
+    EXPECT_EQ ( m_KeyChords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, multipleDroppedCandidatesLogOneWarning )
+{
+    hemiola::CharMap layout;
+    layout [KEY_A] = "q";
+    layout [KEY_Q] = "q";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+
+    configure ( "chords:\n  foo: q\n", keyTable );
+    std::vector<LogEntry> entries;
+    EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
+
+    const auto warnings = warningsContaining ( entries, "foo" );
+    ASSERT_EQ ( warnings.size(), 1u );
+    EXPECT_NE ( warnings.front().find ( "\"q\"" ), std::string::npos );
+    EXPECT_EQ ( m_KeyChords->getWord ( "q" ), "q" );
 }

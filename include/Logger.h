@@ -22,6 +22,7 @@
 #define SPDLOG_FMT_EXTERNAL
 #include <spdlog/spdlog.h>
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -60,6 +61,21 @@ namespace hemiola
 
     /*
      * @brief simple log class that does the setup of spdlog
+     *
+     * Logging is asynchronous with an overrun_oldest overflow policy: each Logger owns a queue
+     * that holds 8192 records by default and one worker thread drains it. When journald falls
+     * behind and the queue fills, each new record drops the oldest queued record, and LOG calls
+     * never block. Dropped log records are counted separately from evicted flush commands, and
+     * other loggers do not affect the count.
+     *
+     * The sink checks the logger's dropped-record counter on every flush, which runs every 3
+     * seconds and on explicit flush calls. If log records were dropped since the previous report,
+     * the sink writes one WARN record directly to the inner sink before flushing the inner sink,
+     * with the count dropped since the last report; a flush with no new drops writes nothing.
+     * The report bypasses the async queue and the logger level filter, so neither a full queue nor
+     * a level above WARN hides the loss. If formatting the report fails, the unformatted summary
+     * goes to stderr; if the inner sink throws while receiving the report, the formatted line goes
+     * to stderr.
      */
     class Logger
     {
@@ -73,9 +89,10 @@ namespace hemiola
          * @brief Logger CTOR
          * @param sink sink that receives the pattern-formatted log line rather than the raw
          * message; a throw from its sink_it_ triggers the stderr fallback
-         * @throws std::invalid_argument if sink is empty
+         * @param queueSize capacity of the async log queue; defaults to 8192 records
+         * @throws std::invalid_argument if sink is empty or queueSize is zero
          */
-        explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink );
+        explicit Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSize = 8192 );
 
         /*!
          * @brief test constructor that also applies a configured level name
@@ -100,9 +117,9 @@ namespace hemiola
 
     private:
         /*!
-         * @brief our logger
+         * @brief our logger; owned by the spdlog registry while registered
          */
-        std::shared_ptr<spdlog::logger> m_Log;
+        spdlog::logger* m_Log = nullptr;
 
         /*!
          * @brief apply a level name, warning when it is unknown

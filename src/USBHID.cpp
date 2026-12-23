@@ -24,7 +24,6 @@
 #include "Logger.h"
 
 #include <fcntl.h>
-#include <fmt/ranges.h>
 #include <linux/input.h>
 #include <unistd.h>
 
@@ -66,7 +65,6 @@ void hemiola::USBHID::write ( const KeyReport& report ) const
     assert ( m_Opened );
 
     const auto data = serialize ( report );
-    LOG ( DEBUG, "Sending Report: {}", fmt::join ( data, ", " ) );
 
     const auto written = ::write ( m_HIDId, data.data(), data.size() );
     if ( written < 0 ) {

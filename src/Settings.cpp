@@ -30,30 +30,52 @@ namespace
 {
     std::mutex cacheMutex;
     std::optional<YAML::Node> cachedSettings;
+    std::optional<std::string> pathOverride;
+
+    std::string resolvePath()
+    {
+        if ( pathOverride ) {
+            return *pathOverride;
+        }
+        std::ifstream installed { HEMIOLA_CONFIG_PATH };
+        if ( installed.good() ) {
+            return HEMIOLA_CONFIG_PATH;
+        }
+        return "config/settings.yml";
+    }
 }
 
 std::string hemiola::settings::path()
 {
-    std::ifstream installed { HEMIOLA_CONFIG_PATH };
-    if ( installed.good() ) {
-        return HEMIOLA_CONFIG_PATH;
-    }
-    return "config/settings.yml";
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    return resolvePath();
 }
 
 YAML::Node hemiola::settings::load()
 {
     std::lock_guard<std::mutex> lock { cacheMutex };
     if ( !cachedSettings ) {
-        cachedSettings = YAML::LoadFile ( path() );
+        cachedSettings = YAML::LoadFile ( resolvePath() );
     }
-    return *cachedSettings;
+    return YAML::Clone ( *cachedSettings );
 }
 
 void hemiola::settings::resetCache()
 {
     std::lock_guard<std::mutex> lock { cacheMutex };
     cachedSettings.reset();
+}
+
+std::string hemiola::settings::setPathForTest ( const std::string& path )
+{
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    const auto previous = pathOverride.value_or ( "" );
+    if ( path.empty() ) {
+        pathOverride.reset();
+    } else {
+        pathOverride = path;
+    }
+    return previous;
 }
 
 std::chrono::milliseconds hemiola::chordThresholdFromSettings (
