@@ -25,11 +25,13 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 
 TEST ( LoggerTest, backtraceDumpsLast32Messages )
 {
     const std::filesystem::path logPath
-        = std::filesystem::temp_directory_path() / "hemiola_logger_test.log";
+        = std::filesystem::temp_directory_path()
+          / ( "hemiola_logger_test_" + std::to_string ( getpid() ) + ".log" );
     std::filesystem::remove ( logPath );
 
     {
