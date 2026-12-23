@@ -17,13 +17,20 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
+// Match the cap compiled into the dashboard HTTP server adapter.
+#define CPPHTTPLIB_FORM_URL_ENCODED_PAYLOAD_MAX_LENGTH ( 1024 * 1024 )
+
 #include "Dashboard.h"
+#include "DashboardHttp.h"
+#include "DashboardInternal.h"
 #include "KeyChords.h"
 #include "KeyMapLoader.h"
 #include "KeyTable.h"
 #include "Settings.h"
+#include "TestFixtures.h"
 
 #include <gtest/gtest.h>
+#include <httplib.h>
 #include <sys/stat.h>
 #include <yaml-cpp/yaml.h>
 
@@ -48,79 +55,34 @@ namespace
 {
     namespace fs = std::filesystem;
 
-    std::string readFile ( const fs::path& path )
-    {
-        std::ifstream in ( path, std::ios::binary );
-        return std::string ( std::istreambuf_iterator<char> ( in ),
-                             std::istreambuf_iterator<char>() );
-    }
+    using hemiola::test::readFile;
+    using hemiola::test::TempTree;
+    using hemiola::test::writeFile;
 
-    void writeFile ( const fs::path& path, const std::string& contents )
-    {
-        fs::create_directories ( path.parent_path() );
-        std::ofstream out ( path, std::ios::binary );
-        out << contents;
-    }
+    static_assert ( CPPHTTPLIB_FORM_URL_ENCODED_PAYLOAD_MAX_LENGTH
+                        == hemiola::dashboard::kMaxHttpPayloadBytes,
+                    "test client must use the server payload cap" );
 
-    class TempTree
+    hemiola::dashboard::PathProvider pathsFor ( const fs::path& pi,
+                                                const fs::path& installed,
+                                                const fs::path& repo )
     {
-    public:
-        TempTree()
-            : m_Root { fs::temp_directory_path()
-                       / ( "hemiola-dashboard-test-"
-                           + std::to_string (
-                               std::chrono::steady_clock::now().time_since_epoch().count() ) ) }
-        {
-            fs::create_directories ( m_Root / "pi" );
-        }
-
-        ~TempTree()
-        {
+        return [pi, installed, repo] {
             std::error_code ec;
-            fs::permissions ( m_Root / "pi",
-                              fs::perms::owner_all | fs::perms::group_all | fs::perms::others_all,
-                              fs::perm_options::replace,
-                              ec );
-            fs::remove_all ( m_Root, ec );
-        }
+            if ( fs::exists ( pi, ec ) ) {
+                return hemiola::dashboard::SettingsPaths { pi.string(), pi.string() };
+            }
+            if ( fs::exists ( installed, ec ) ) {
+                return hemiola::dashboard::SettingsPaths { installed.string(), pi.string() };
+            }
+            return hemiola::dashboard::SettingsPaths { repo.string(), pi.string() };
+        };
+    }
 
-        TempTree ( const TempTree& ) = delete;
-        TempTree& operator= ( const TempTree& ) = delete;
-
-        fs::path root() const { return m_Root; }
-        fs::path piDir() const { return m_Root / "pi"; }
-        fs::path pi() const { return m_Root / "pi" / "settings.yml"; }
-        fs::path installed() const { return m_Root / "installed.yml"; }
-        fs::path repo() const { return m_Root / "repo" / "settings.yml"; }
-
-    private:
-        fs::path m_Root;
-    };
-
-    class ScopedPaths
+    hemiola::dashboard::PathProvider pathsFor ( const TempTree& tree )
     {
-    public:
-        ScopedPaths ( const fs::path& pi, const fs::path& installed, const fs::path& repo )
-        {
-            hemiola::settings::setPathForTest ( "" );
-            m_Previous = hemiola::settings::setResolutionPathsForTest (
-                { pi.string(), installed.string(), repo.string() } );
-            hemiola::settings::resetCache();
-        }
-
-        ~ScopedPaths()
-        {
-            hemiola::settings::setPathForTest ( "" );
-            hemiola::settings::setResolutionPathsForTest ( m_Previous );
-            hemiola::settings::resetCache();
-        }
-
-        ScopedPaths ( const ScopedPaths& ) = delete;
-        ScopedPaths& operator= ( const ScopedPaths& ) = delete;
-
-    private:
-        hemiola::settings::ResolutionPaths m_Previous;
-    };
+        return pathsFor ( tree.pi(), tree.installed(), tree.repo() );
+    }
 
     std::string htmlUnescape ( std::string text )
     {
@@ -262,6 +224,38 @@ namespace
         return form;
     }
 
+    std::string commentBlockAbove ( const std::string& yaml, const std::string& key )
+    {
+        const auto keyLine = "\n" + key + ":";
+        auto pos = yaml.find ( keyLine );
+        if ( pos == std::string::npos ) {
+            return "";
+        }
+        ++pos;
+        if ( pos == 0 && yaml.rfind ( key + ":", 0 ) != 0 ) {
+            return "";
+        }
+        std::vector<std::string> lines;
+        auto lineStart = pos;
+        while ( lineStart > 0 ) {
+            const auto previousEnd = lineStart - 1;
+            const auto previousStart = yaml.rfind ( '\n', previousEnd - 1 );
+            const auto begin = previousStart == std::string::npos ? 0 : previousStart + 1;
+            const auto line = yaml.substr ( begin, previousEnd - begin );
+            if ( line.empty() || line.front() != '#' ) {
+                break;
+            }
+            lines.push_back ( line );
+            lineStart = begin;
+        }
+        std::reverse ( lines.begin(), lines.end() );
+        std::string block;
+        for ( const auto& line : lines ) {
+            block += line + "\n";
+        }
+        return block;
+    }
+
     std::string baseConfig ( const std::string& extra = "" )
     {
         return "log_level: info\n"
@@ -286,8 +280,8 @@ TEST ( DashboardTest, getRendersEffectiveValuesDefaultsAndUnknownKeys )
                 "  begin: bg\n"
                 "  earth: e + dup\n" );
     writeFile ( tree.repo(), "log_level: error\n" );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
 
     const auto response = dashboard.handleGet();
 
@@ -313,8 +307,8 @@ TEST ( DashboardTest, getReportsInvalidYamlWithoutFormAndRecovers )
 {
     TempTree tree;
     writeFile ( tree.installed(), "chord_threshold_ms: [unclosed\n" );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
 
     const auto broken = dashboard.handleGet();
     EXPECT_NE ( broken.status, 200 );
@@ -337,8 +331,8 @@ TEST ( DashboardTest, firstSaveCreatesPiFileAndLeavesInstalledAndRepoUnchanged )
     writeFile ( tree.installed(), initial );
     const std::string repoContents = "chord_threshold_ms: 125\n";
     writeFile ( tree.repo(), repoContents );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
 
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
@@ -448,13 +442,12 @@ TEST ( DashboardTest, validationErrorsLeaveFilesUntouchedAndCreateNoPiFile )
         TempTree tree;
         const std::string initial = baseConfig();
         writeFile ( tree.installed(), initial );
-        ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
         auto keyTable = std::make_shared<hemiola::KeyTable>();
         if ( !errorCase.fixture.empty() ) {
             keyTable = std::make_shared<hemiola::KeyTable> (
                 hemiola::parseDumpkeys ( readFile ( errorCase.fixture ) ) );
         }
-        hemiola::dashboard::Dashboard dashboard ( keyTable );
+        hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
         const auto page = dashboard.handleGet();
         ASSERT_EQ ( page.status, 200 );
         const auto token = extractToken ( page.body );
@@ -484,12 +477,11 @@ TEST ( DashboardTest, droppedCandidateGivesWarningAndSaves )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig ( "  begin_alt: bg\n" ) );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
     hemiola::CharMap layout;
     layout [KEY_A] = "q";
     layout [KEY_Q] = "q";
     auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
-    hemiola::dashboard::Dashboard dashboard ( keyTable );
+    hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -514,9 +506,8 @@ TEST ( DashboardTest, twoKeySpecialChordIsValidAndSingleLetterIsInvalid )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::dashboard::Dashboard dashboard ( keyTable );
+    hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -541,8 +532,8 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
         TempTree tree;
         const std::string initial = baseConfig();
         writeFile ( tree.installed(), initial );
-        ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                                  pathsFor ( tree ) );
         const auto page = dashboard.handleGet();
         const auto token = extractToken ( page.body );
         const auto form = shippedFormFromPage ( page.body );
@@ -558,8 +549,8 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
     {
         TempTree tree;
         writeFile ( tree.installed(), baseConfig() );
-        ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                                  pathsFor ( tree ) );
         const auto page = dashboard.handleGet();
         const auto token = extractToken ( page.body );
         const auto form = shippedFormFromPage ( page.body );
@@ -577,8 +568,8 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
         const std::string initial = baseConfig();
         writeFile ( tree.pi(), initial );
         writeFile ( tree.installed(), baseConfig ( "  other: xy\n" ) );
-        ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                                  pathsFor ( tree ) );
         const auto page = dashboard.handleGet();
         ASSERT_EQ ( page.status, 200 );
         const auto token = extractToken ( page.body );
@@ -595,9 +586,10 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
 TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
 {
     TempTree tree;
-    ScopedPaths paths { tree.pi(), shippedConfigPath(), tree.repo() };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::dashboard::Dashboard dashboard ( keyTable );
+    hemiola::dashboard::Dashboard dashboard (
+        keyTable,
+        pathsFor ( tree.pi(), shippedConfigPath(), tree.repo() ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -618,18 +610,11 @@ TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
 
     const auto written = readFile ( tree.pi() );
     const auto shipped = readFile ( shippedConfigPath() );
-    // Comment blocks above log_level, chord_threshold_ms, and chords.
-    const std::vector<std::string> blocks {
-        "# Log level: trace, debug, info, warn, error, critical, or off (case-insensitive).\n"
-        "# Defaults to info when missing, unreadable, or invalid.\n",
-        "# Chord threshold in milliseconds: positive integer.\n"
-        "# Defaults to 100 when missing, unreadable, or invalid.\n",
-        "# Each chord must resolve to at least two distinct keys.\n"
-        "# Entries below that minimum are skipped with a warning at startup.\n",
-    };
-    for ( const auto& block : blocks ) {
-        EXPECT_NE ( shipped.find ( block ), std::string::npos );
-        EXPECT_NE ( written.find ( block ), std::string::npos );
+    // Derive the comment blocks from the shipped file above each known key.
+    for ( const std::string key : { "log_level", "chord_threshold_ms", "chords" } ) {
+        const auto block = commentBlockAbove ( shipped, key );
+        ASSERT_FALSE ( block.empty() ) << key;
+        EXPECT_NE ( written.find ( block ), std::string::npos ) << key;
     }
     // Fixed key order.
     const auto logPos = written.find ( "log_level:" );
@@ -657,7 +642,6 @@ TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
     EXPECT_EQ ( writtenOrder, originalOrder );
 
     // Same effective chord map.
-    hemiola::settings::resetCache();
     auto before = std::make_shared<hemiola::KeyChords> ( keyTable );
     ASSERT_TRUE ( before->buildMap ( originalNode ) );
     auto after = std::make_shared<hemiola::KeyChords> ( keyTable );
@@ -671,8 +655,8 @@ TEST ( DashboardTest, logLevelChangeWarnsWithRestartCommandAndSavesLowercase )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     const auto token = extractToken ( page.body );
     auto form = shippedFormFromPage ( page.body );
@@ -689,6 +673,60 @@ TEST ( DashboardTest, logLevelChangeWarnsWithRestartCommandAndSavesLowercase )
     EXPECT_EQ ( saved ["chord_threshold_ms"].as<int>(), 75 );
 }
 
+TEST ( DashboardTest, logLevelRestartWarningNormalizesInvalidLoadedValue )
+{
+    struct Case
+    {
+        std::string loaded;
+        std::string submitted;
+        bool expectWarning;
+    };
+    const std::vector<Case> cases {
+        { "banana", "info", false },
+        { "DEBUG", "debug", false },
+        { "banana", "debug", true },
+    };
+    for ( const auto& testCase : cases ) {
+        SCOPED_TRACE ( testCase.loaded + " -> " + testCase.submitted );
+        TempTree tree;
+        writeFile ( tree.installed(),
+                    "log_level: " + testCase.loaded
+                        + "\nchord_threshold_ms: 100\ndup: \"=\"\nplural: \";\"\n"
+                          "past: \",\"\nchords:\n  begin: bg\n  earth: e + dup\n" );
+        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                                  pathsFor ( tree ) );
+        const auto page = dashboard.handleGet();
+        ASSERT_EQ ( page.status, 200 );
+        auto form = shippedFormFromPage ( page.body );
+        form.logLevel = testCase.submitted;
+
+        const auto response = dashboard.handlePost ( formEncode ( extractToken ( page.body ), form ) );
+        ASSERT_EQ ( response.status, 200 ) << response.body;
+        const bool warned = response.body.find ( "sudo systemctl restart hemiola.service" )
+                            != std::string::npos;
+        EXPECT_EQ ( warned, testCase.expectWarning ) << response.body;
+    }
+}
+
+TEST ( DashboardTest, searchInputSuppressesImplicitFormSubmissionOnEnter )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), baseConfig() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
+
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+    const auto searchPos = page.body.find ( "<input id=\"search\"" );
+    ASSERT_NE ( searchPos, std::string::npos );
+    const auto tagEnd = page.body.find ( '>', searchPos );
+    ASSERT_NE ( tagEnd, std::string::npos );
+    const auto searchTag = page.body.substr ( searchPos, tagEnd - searchPos + 1 );
+    EXPECT_NE ( searchTag.find ( "onkeydown" ), std::string::npos ) << searchTag;
+    EXPECT_NE ( searchTag.find ( "Enter" ), std::string::npos ) << searchTag;
+    EXPECT_NE ( searchTag.find ( "preventDefault" ), std::string::npos ) << searchTag;
+}
+
 TEST ( DashboardTest, unknownTopLevelKeysArePreservedAfterKnownKeysInLoadedOrder )
 {
     TempTree tree;
@@ -702,8 +740,8 @@ TEST ( DashboardTest, unknownTopLevelKeysArePreservedAfterKnownKeysInLoadedOrder
                 "past: \",\"\n"
                 "chords:\n"
                 "  begin: bg\n" );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -729,8 +767,8 @@ TEST ( DashboardTest, atomicSaveUsesMode0660AndLeavesNoTempFiles )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     const auto token = extractToken ( page.body );
     auto form = shippedFormFromPage ( page.body );
@@ -756,8 +794,9 @@ TEST ( DashboardTest, saveFailureNamesMissingDirectoryAndChangesNothing )
     const std::string initial = baseConfig();
     writeFile ( tree.installed(), initial );
     const auto missingPi = tree.root() / "missing" / "settings.yml";
-    ScopedPaths paths { missingPi, tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard (
+        std::make_shared<hemiola::KeyTable>(),
+        pathsFor ( missingPi, tree.installed(), tree.repo() ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -773,8 +812,8 @@ TEST ( DashboardTest, concurrentSavesNeverLeavePartialFile )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     const auto token = extractToken ( page.body );
     auto form = shippedFormFromPage ( page.body );
@@ -800,8 +839,8 @@ TEST ( DashboardTest, hiddenRowsStayInFormAndAreSaved )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig ( "  hidden: hd\n" ) );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     // Search filtering hides rows only; add, delete, and all row inputs stay in the form.
@@ -826,8 +865,8 @@ TEST ( DashboardTest, specialsMayShareAValue )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto response
@@ -848,9 +887,8 @@ TEST ( DashboardTest, specialSegmentsAreCaseInsensitive )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
     auto keyTable = std::make_shared<hemiola::KeyTable>();
-    hemiola::dashboard::Dashboard dashboard ( keyTable );
+    hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -868,8 +906,8 @@ TEST ( DashboardTest, saveRacingHandEditAndReaderNeverLeavesPartialFile )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto firstPage = dashboard.handleGet();
     ASSERT_EQ ( firstPage.status, 200 );
     auto form = shippedFormFromPage ( firstPage.body );
@@ -945,8 +983,8 @@ TEST ( DashboardTest, scalarQuotingRoundTripsTrickyWords )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -975,8 +1013,8 @@ TEST ( DashboardTest, scalarValueEndingInColonIsQuoted )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto response = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
@@ -993,4 +1031,120 @@ TEST ( DashboardTest, scalarValueEndingInColonIsQuoted )
     const auto reloaded = dashboard.handleGet();
     ASSERT_EQ ( reloaded.status, 200 );
     EXPECT_EQ ( extractInputValue ( reloaded.body, "dup" ), "x:" );
+}
+
+TEST ( DashboardTest, httpServerAcceptsBrowserSizedFormBodySetsNosniffAndRejectsOversized )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), readFile ( shippedConfigPath() ) );
+    hemiola::dashboard::DashboardHttpServer server ( std::make_shared<hemiola::KeyTable>(),
+                                                     pathsFor ( tree ) );
+    const int port = server.bindToAnyPort ( "127.0.0.1" );
+    ASSERT_GT ( port, 0 );
+    std::thread listener ( [&server] { server.listenAfterBind(); } );
+    struct ServerStopper
+    {
+        hemiola::dashboard::DashboardHttpServer& server;
+        std::thread& listener;
+        ~ServerStopper()
+        {
+            server.stop();
+            if ( listener.joinable() ) {
+                listener.join();
+            }
+        }
+    } stopper { server, listener };
+    server.waitUntilReady();
+
+    httplib::Client client ( "127.0.0.1", port );
+    client.set_connection_timeout ( 5, 0 );
+    client.set_read_timeout ( 5, 0 );
+    const auto page = client.Get ( "/" );
+    ASSERT_TRUE ( page ) << static_cast<int> ( page.error() );
+    ASSERT_EQ ( page->status, 200 );
+    EXPECT_EQ ( page->get_header_value ( "X-Content-Type-Options" ), "nosniff" );
+
+    const auto token = extractToken ( page->body );
+    ASSERT_FALSE ( token.empty() );
+    const auto form = shippedFormFromPage ( page->body );
+    const auto body = formEncode ( token, form );
+    ASSERT_GT ( body.size(), 8192u );
+    const auto saved
+        = client.Post ( "/api/settings", body, "application/x-www-form-urlencoded" );
+    ASSERT_TRUE ( saved ) << static_cast<int> ( saved.error() );
+    EXPECT_EQ ( saved->status, 200 ) << saved->body;
+    EXPECT_EQ ( saved->get_header_value ( "X-Content-Type-Options" ), "nosniff" );
+    EXPECT_FALSE ( readFile ( tree.pi() ).empty() );
+
+    const std::string oversized ( hemiola::dashboard::kMaxHttpPayloadBytes + 1, 'a' );
+    const auto rejected
+        = client.Post ( "/api/settings", oversized, "application/x-www-form-urlencoded" );
+    ASSERT_TRUE ( rejected ) << static_cast<int> ( rejected.error() );
+    EXPECT_EQ ( rejected->status, 413 );
+}
+
+TEST ( DashboardTest, parseFormFieldsAndValidateFormShareChordRules )
+{
+    hemiola::CharMap layout;
+    layout [KEY_A] = "q";
+    layout [KEY_Q] = "q";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+
+    const auto incomplete = hemiola::dashboard::parseFormFields ( "token=abc&word=begin" );
+    EXPECT_FALSE ( incomplete.rowsComplete );
+
+    const auto parsed = hemiola::dashboard::parseFormFields (
+        "token=abc&log_level=DEBUG&chord_threshold_ms=75&dup=%3D&plural=%3B&past=%2C"
+        "&word=begin&chord=bg&word=began&chord=bg&word=foo&chord=qq" );
+    ASSERT_TRUE ( parsed.rowsComplete );
+    EXPECT_EQ ( parsed.token, "abc" );
+    ASSERT_EQ ( parsed.form.chords.size(), 3u );
+
+    const auto result = hemiola::dashboard::validateForm ( parsed, keyTable );
+    EXPECT_TRUE ( result.errors.empty() );
+    EXPECT_EQ ( result.logLevel, "debug" );
+    EXPECT_EQ ( result.threshold, std::chrono::milliseconds ( 75 ) );
+    for ( std::size_t i = 0; i < hemiola::kSpecialDefinitions.size(); ++i ) {
+        EXPECT_EQ ( result.specialKeys [i], hemiola::kSpecialDefinitions [i].defaultKey );
+    }
+    EXPECT_EQ ( result.effectiveMap.size(), 2u );
+    auto warningText = result.warnings;
+    const auto hasWarning = [&warningText] ( const std::string& text ) {
+        return std::any_of ( warningText.begin(), warningText.end(), [&text] ( const auto& warning ) {
+            return warning.find ( text ) != std::string::npos;
+        } );
+    };
+    EXPECT_TRUE ( hasWarning ( "clashes with word \"begin\"" ) );
+    EXPECT_TRUE ( hasWarning ( "fewer than two distinct keys" ) );
+}
+
+TEST ( DashboardTest, httpServerGetErrorResponseSetsNosniff )
+{
+    TempTree tree;
+    hemiola::dashboard::DashboardHttpServer server ( std::make_shared<hemiola::KeyTable>(),
+                                                     pathsFor ( tree ) );
+    const int port = server.bindToAnyPort ( "127.0.0.1" );
+    ASSERT_GT ( port, 0 );
+    std::thread listener ( [&server] { server.listenAfterBind(); } );
+    struct ServerStopper
+    {
+        hemiola::dashboard::DashboardHttpServer& server;
+        std::thread& listener;
+        ~ServerStopper()
+        {
+            server.stop();
+            if ( listener.joinable() ) {
+                listener.join();
+            }
+        }
+    } stopper { server, listener };
+    server.waitUntilReady();
+
+    httplib::Client client ( "127.0.0.1", port );
+    client.set_connection_timeout ( 5, 0 );
+    client.set_read_timeout ( 5, 0 );
+    const auto page = client.Get ( "/" );
+    ASSERT_TRUE ( page ) << static_cast<int> ( page.error() );
+    EXPECT_EQ ( page->status, 500 );
+    EXPECT_EQ ( page->get_header_value ( "X-Content-Type-Options" ), "nosniff" );
 }

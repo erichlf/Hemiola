@@ -48,11 +48,48 @@ namespace hemiola
 
     using ChordMap = std::unordered_map<std::set<unsigned int>, std::string, Hasher>;
 
+    struct SpecialKeyDefinition
+    {
+        const char* name;
+        unsigned int code;
+        unsigned int defaultKey;
+        const char* defaultMarker;
+    };
+
+    inline constexpr unsigned int kSpecialDupCode = 0x10000u;
+    inline constexpr unsigned int kSpecialPluralCode = 0x10001u;
+    inline constexpr unsigned int kSpecialPastCode = 0x10002u;
+
+    /*!
+     * @brief special key names, codes, default key codes and default markers in schema order
+     */
+    inline constexpr std::array<SpecialKeyDefinition, 3> kSpecialDefinitions { {
+        { "dup", kSpecialDupCode, KEY_EQUAL, "=" },
+        { "plural", kSpecialPluralCode, KEY_SEMICOLON, ";" },
+        { "past", kSpecialPastCode, KEY_COMMA, "," },
+    } };
+
     struct ChordParseResult
     {
         std::vector<std::set<unsigned int>> candidates;
         std::vector<std::string> unknownCharacters;
         std::vector<std::string> unknownSpecials;
+    };
+
+    struct ChordCandidateResult
+    {
+        std::set<unsigned int> keys;
+        bool kept = false;
+        std::string clashesWith;
+    };
+
+    struct ChordEntryResult
+    {
+        std::string word;
+        std::string chord;
+        std::vector<std::string> unknownCharacters;
+        std::vector<std::string> unknownSpecials;
+        std::vector<ChordCandidateResult> candidates;
     };
 
     std::array<unsigned int, 3> resolveSpecialKeys ( const std::shared_ptr<KeyTable>& keyTable,
@@ -62,6 +99,20 @@ namespace hemiola
                                             const std::shared_ptr<KeyTable>& keyTable,
                                             const std::array<unsigned int, 3>& specialKeys,
                                             const std::array<std::string, 3>& specialMarkers );
+
+    /*!
+     * @brief Parse one chord entry and classify each candidate by the two-distinct-keys rule
+     */
+    ChordEntryResult parseChordEntry ( const std::string& word,
+                                       const std::string& chord,
+                                       const std::shared_ptr<KeyTable>& keyTable,
+                                       const std::array<unsigned int, 3>& specialKeys,
+                                       const std::array<std::string, 3>& specialMarkers );
+
+    /*!
+     * @brief Insert kept candidates into map with first-wins order and record clashes
+     */
+    void applyChordEntry ( ChordEntryResult& entry, ChordMap& map );
 
     /*!
      * @brief class which contains the map of chords to words

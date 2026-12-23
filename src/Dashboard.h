@@ -23,8 +23,10 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,10 +63,19 @@ namespace hemiola
             std::string renderedValue;
         };
 
+        struct SettingsPaths
+        {
+            std::string effectivePath;
+            std::string targetPath;
+        };
+
+        using PathProvider = std::function<SettingsPaths()>;
+
         class Dashboard
         {
         public:
-            explicit Dashboard ( std::shared_ptr<KeyTable> keyTable );
+            explicit Dashboard ( std::shared_ptr<KeyTable> keyTable,
+                                 PathProvider pathProvider = {} );
 
             Response handleGet();
             Response handlePost ( const std::string& formBody );
@@ -82,13 +93,28 @@ namespace hemiola
                 std::vector<UnknownSetting> unknownKeys;
             };
 
+            struct DiskSnapshot
+            {
+                std::string token;
+                std::string effectiveBytes;
+                std::string targetPath;
+            };
+
+            SettingsPaths resolvePaths() const;
             LoadedPage loadPage();
-            std::string makeToken ( const std::string& effectiveBytes,
-                                    const std::string& targetPath,
-                                    bool& ok ) const;
-            bool currentDiskSnapshot ( std::string& snapshot,
-                                       std::string& effectiveBytes,
-                                       std::string& targetPath ) const;
+
+            /*!
+             * @brief Build an opaque version token for the settings form.
+             *
+             * The token is hex-encoded length-prefixed data: the version tag
+             * "hemiola-settings-v1", the effective file bytes, a one-byte save-target
+             * existence flag, and the save-target bytes when present. It detects changes
+             * only; it is not a hash or a secret.
+             */
+            std::optional<std::string> makeToken ( const std::string& effectiveBytes,
+                                                   const std::string& targetPath ) const;
+            std::optional<DiskSnapshot> currentDiskSnapshot() const;
+
             std::string writeSettingsFile ( const SettingsForm& form,
                                             const YAML::Node& effectiveNode ) const;
             bool saveAtomically ( const std::string& targetPath,
@@ -96,6 +122,7 @@ namespace hemiola
                                   std::string& error ) const;
 
             std::shared_ptr<KeyTable> m_KeyTable;
+            PathProvider m_PathProvider;
             std::mutex m_Mutex;
         };
     }  // namespace dashboard

@@ -119,7 +119,13 @@ target_compile_options(hemiola PRIVATE
     )
 
 ##################   create the dashboard core and executable   ##################
-add_library(hemiola_dashboard_core STATIC src/Dashboard.cpp)
+add_library(hemiola_dashboard_core STATIC
+    src/Dashboard.cpp
+    src/DashboardHttp.cpp
+    src/DashboardPage.cpp
+    src/DashboardValidation.cpp
+    src/DashboardYaml.cpp
+    )
 target_include_directories(hemiola_dashboard_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(hemiola_dashboard_core PUBLIC hemiolalib PRIVATE hemiola_sanitizers)
 add_dependencies(hemiola_dashboard_core httplib)

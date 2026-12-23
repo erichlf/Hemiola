@@ -22,6 +22,7 @@
 #include "Logger.h"
 #include "Settings.h"
 #include "TempConfig.h"
+#include "TestFixtures.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>
@@ -103,21 +104,9 @@ namespace
         return matches;
     }
 
-    class ScopedSettingsPath
-    {
-    public:
-        explicit ScopedSettingsPath ( const std::string& path )
-            : m_Previous ( hemiola::settings::setPathForTest ( path ) )
-        {}
-
-        ~ScopedSettingsPath() { hemiola::settings::setPathForTest ( m_Previous ); }
-
-        ScopedSettingsPath ( const ScopedSettingsPath& ) = delete;
-        ScopedSettingsPath& operator= ( const ScopedSettingsPath& ) = delete;
-
-    private:
-        std::string m_Previous;
-    };
+    using hemiola::test::ScopedCurrentPath;
+    using hemiola::test::ScopedSettingsPath;
+    using hemiola::test::TempDir;
 }
 
 class KeyChordsTest : public ::testing::Test
@@ -259,27 +248,8 @@ TEST_F ( KeyChordsTest, malformedYamlUsesDefaultsAndWarns )
 
 TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
 {
-    struct ScopedEmptyDir
-    {
-        std::filesystem::path dir {
-            std::filesystem::temp_directory_path()
-            / ( "hemiola-empty-"
-                + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) )
-        };
-        std::filesystem::path original { std::filesystem::current_path() };
-
-        ScopedEmptyDir()
-        {
-            std::filesystem::create_directories ( dir );
-            std::filesystem::current_path ( dir );
-        }
-
-        ~ScopedEmptyDir()
-        {
-            std::filesystem::current_path ( original );
-            std::filesystem::remove_all ( dir );
-        }
-    } emptyDir;
+    TempDir emptyDir;
+    ScopedCurrentPath currentPath { emptyDir.root() };
     ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     configure();

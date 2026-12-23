@@ -18,6 +18,7 @@
   SOFTWARE.
 */
 #include "Settings.h"
+#include "TestFixtures.h"
 
 #include <gtest/gtest.h>
 
@@ -34,58 +35,8 @@
 
 namespace
 {
-    class TempDir
-    {
-    public:
-        TempDir()
-            : m_Path { std::filesystem::temp_directory_path()
-                       / ( "hemiola-settings-test-"
-                           + std::to_string (
-                               std::chrono::steady_clock::now().time_since_epoch().count() ) ) }
-        {
-            std::filesystem::create_directories ( m_Path );
-        }
-
-        ~TempDir() { std::filesystem::remove_all ( m_Path ); }
-
-        TempDir ( const TempDir& ) = delete;
-        TempDir& operator= ( const TempDir& ) = delete;
-
-        std::filesystem::path file ( const std::string& name ) const { return m_Path / name; }
-
-        void write ( const std::filesystem::path& path, const std::string& contents ) const
-        {
-            std::ofstream out { path };
-            out << contents;
-        }
-
-    private:
-        std::filesystem::path m_Path;
-    };
-
-    class ScopedResolutionPaths
-    {
-    public:
-        ScopedResolutionPaths ( const std::string& pi,
-                                const std::string& installed,
-                                const std::string& repo )
-            : m_Previous (
-                  hemiola::settings::setResolutionPathsForTest ( { pi, installed, repo } ) )
-        {}
-
-        ~ScopedResolutionPaths()
-        {
-            hemiola::settings::setResolutionPathsForTest ( m_Previous );
-            hemiola::settings::setPathForTest ( "" );
-            hemiola::settings::resetCache();
-        }
-
-        ScopedResolutionPaths ( const ScopedResolutionPaths& ) = delete;
-        ScopedResolutionPaths& operator= ( const ScopedResolutionPaths& ) = delete;
-
-    private:
-        hemiola::settings::ResolutionPaths m_Previous;
-    };
+    using hemiola::test::ScopedResolutionPaths;
+    using hemiola::test::TempDir;
 }
 
 TEST ( SettingsTest, piFileWinsOverInstalledAndRepo )

@@ -35,6 +35,16 @@
 
 namespace hemiola
 {
+    /*!
+     * @brief default chord threshold used when settings omit or invalidate the value
+     */
+    inline constexpr std::chrono::milliseconds kDefaultChordThreshold { 100 };
+
+    /*!
+     * @brief default log level name used when settings omit or invalidate log_level
+     */
+    inline constexpr const char* kDefaultLogLevel = "info";
+
     namespace settings
     {
         struct ResolutionPaths
@@ -53,9 +63,13 @@ namespace hemiola
         bool reload();
         // Test-only: production code must never call this
         void resetCache();
-        // Test-only: overrides path() and savePath() and returns the previous override
+        // Test-only: points path() and savePath() at a temporary file and returns the previous
+        // override (empty when none was set). Passing an empty path clears the override.
         std::string setPathForTest ( const std::string& path );
-        // Test-only: points the resolution candidates at temporary files
+        // Test-only: points the resolution candidates at temporary files and returns the
+        // previously effective candidates. Empty fields keep the production default for that
+        // slot; an all-empty argument restores all production defaults. savePath() uses the
+        // single-path override from setPathForTest when set, otherwise the Pi candidate.
         ResolutionPaths setResolutionPathsForTest ( const ResolutionPaths& paths );
     }
 
@@ -66,8 +80,8 @@ namespace hemiola
     std::optional<std::chrono::milliseconds> parseChordThresholdMs ( std::string_view text );
 
     /*!
-     * @brief read chord_threshold_ms from settings, warning and using 100 ms when invalid
-     * @param load returns the loaded settings node; failures keep the 100 ms default
+     * @brief read chord_threshold_ms from settings, warning and using the 100 ms default when invalid
+     * @param load returns the loaded settings node; failures keep the default from kDefaultChordThreshold
      */
     std::chrono::milliseconds chordThresholdFromSettings (
         const std::function<YAML::Node()>& load );
@@ -99,7 +113,8 @@ namespace hemiola
         void stop();
 
         /*!
-         * @brief Check once for a change; returns true when a reload was attempted
+         * @brief Check once for a change
+         * @return true only when a reload was applied; false for no change or a failed reload
          */
         bool pollOnce();
 

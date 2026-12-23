@@ -19,6 +19,7 @@
 */
 #include "KeyChords.h"
 
+#include "InternalHelpers.h"
 #include "Logger.h"
 #include "Settings.h"
 
@@ -33,27 +34,9 @@ using namespace hemiola;
 
 const static char SEPARATOR { '+' };
 
-static constexpr unsigned int SPECIAL_DUP { 0x10000u };
-static constexpr unsigned int SPECIAL_PLURAL { 0x10001u };
-static constexpr unsigned int SPECIAL_PAST { 0x10002u };
-
-struct SpecialDef
-{
-    const char* name;
-    unsigned int code;
-    unsigned int defaultKey;
-    const char* defaultMarker;
-};
-
-static const std::array<SpecialDef, 3> SPECIALS { {
-    { "dup", SPECIAL_DUP, KEY_EQUAL, "=" },
-    { "plural", SPECIAL_PLURAL, KEY_SEMICOLON, ";" },
-    { "past", SPECIAL_PAST, KEY_COMMA, "," },
-} };
-
 static unsigned int specialCodeForName ( const std::string& name )
 {
-    for ( const auto& special : SPECIALS ) {
+    for ( const auto& special : kSpecialDefinitions ) {
         if ( name == special.name ) {
             return special.code;
         }
@@ -63,14 +46,6 @@ static unsigned int specialCodeForName ( const std::string& name )
 
 namespace
 {
-    std::string toLower ( std::string text )
-    {
-        std::transform ( text.begin(), text.end(), text.begin(), [] ( unsigned char c ) {
-            return static_cast<char> ( std::tolower ( c ) );
-        } );
-        return text;
-    }
-
     std::vector<unsigned int> codesForToken ( const std::string& token,
                                               const std::shared_ptr<KeyTable>& keyTable,
                                               const std::array<unsigned int, 3>& specialKeys,
@@ -86,9 +61,9 @@ namespace
                 // only convert to special code when this key maps to exactly one configured
                 // special
                 unsigned int matches = 0;
-                for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+                for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
                     if ( specialKeys [i] != KEY_RESERVED && key == specialKeys [i] ) {
-                        code = SPECIALS [i].code;
+                        code = kSpecialDefinitions [i].code;
                         ++matches;
                     }
                 }
@@ -97,9 +72,9 @@ namespace
         } else {
             unsigned int code = KEY_RESERVED;
             unsigned int matches = 0;
-            for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+            for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
                 if ( !specialMarkers [i].empty() && token == specialMarkers [i] ) {
-                    code = SPECIALS [i].code;
+                    code = kSpecialDefinitions [i].code;
                     ++matches;
                 }
             }
@@ -121,8 +96,8 @@ namespace
         std::array<unsigned int, 3> keys { KEY_RESERVED, KEY_RESERVED, KEY_RESERVED };
         std::array<std::string, 3> markers {};
 
-        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
-            const auto& special = SPECIALS [i];
+        for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
+            const auto& special = kSpecialDefinitions [i];
             markers [i] = special.defaultMarker;
             const auto node = config [special.name];
             if ( node ) {
@@ -155,26 +130,25 @@ namespace
                 }
                 const auto word = key.as<std::string>();
                 const auto chordValue = value.as<std::string>();
-                const auto parsed
-                    = hemiola::parseChordCandidates ( chordValue, keyTable, keys, markers );
-                for ( const auto& unknown : parsed.unknownSpecials ) {
+                auto resolved
+                    = hemiola::parseChordEntry ( word, chordValue, keyTable, keys, markers );
+                for ( const auto& unknown : resolved.unknownSpecials ) {
                     LOG ( WARN, "Unknown special in chord: {}", unknown );
                 }
+                hemiola::applyChordEntry ( resolved, map );
                 bool dropped = false;
                 bool kept = false;
-                for ( const auto& chord : parsed.candidates ) {
-                    if ( chord.size() < 2 ) {
+                for ( const auto& candidate : resolved.candidates ) {
+                    if ( !candidate.kept ) {
                         dropped = true;
                         continue;
                     }
                     kept = true;
-                    if ( map.count ( chord ) == 0 ) {
-                        map [chord] = word;
-                    } else {
+                    if ( !candidate.clashesWith.empty() ) {
                         LOG ( WARN,
                               "The provided chord ({}) clashes with another chord ({}).",
                               word,
-                              map.at ( chord ) );
+                              candidate.clashesWith );
                     }
                 }
                 if ( dropped && kept ) {
@@ -205,9 +179,9 @@ std::array<unsigned int, 3> hemiola::resolveSpecialKeys (
     const std::array<std::string, 3>& markers )
 {
     std::array<unsigned int, 3> keys { KEY_RESERVED, KEY_RESERVED, KEY_RESERVED };
-    for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+    for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
         const auto key = keyTable->getKeyCode ( markers [i] );
-        keys [i] = key == KEY_RESERVED ? SPECIALS [i].code : key;
+        keys [i] = key == KEY_RESERVED ? kSpecialDefinitions [i].code : key;
     }
     return keys;
 }
@@ -257,7 +231,7 @@ hemiola::ChordParseResult hemiola::parseChordCandidates (
 
     std::set<unsigned int> specialCodes;
     for ( std::size_t i = 1; i < segments.size(); ++i ) {
-        const auto special = toLower ( segments [i] );
+        const auto special = detail::toLower ( segments [i] );
         const auto code = specialCodeForName ( special );
         if ( code != 0 ) {
             specialCodes.insert ( code );
@@ -270,6 +244,43 @@ hemiola::ChordParseResult hemiola::parseChordCandidates (
         candidate.insert ( specialCodes.begin(), specialCodes.end() );
     }
     return result;
+}
+
+hemiola::ChordEntryResult hemiola::parseChordEntry (
+    const std::string& word,
+    const std::string& chord,
+    const std::shared_ptr<KeyTable>& keyTable,
+    const std::array<unsigned int, 3>& specialKeys,
+    const std::array<std::string, 3>& specialMarkers )
+{
+    const auto parsed = parseChordCandidates ( chord, keyTable, specialKeys, specialMarkers );
+    ChordEntryResult entry;
+    entry.word = word;
+    entry.chord = chord;
+    entry.unknownCharacters = parsed.unknownCharacters;
+    entry.unknownSpecials = parsed.unknownSpecials;
+    for ( const auto& candidate : parsed.candidates ) {
+        ChordCandidateResult result;
+        result.keys = candidate;
+        result.kept = candidate.size() >= 2;
+        entry.candidates.push_back ( std::move ( result ) );
+    }
+    return entry;
+}
+
+void hemiola::applyChordEntry ( ChordEntryResult& entry, ChordMap& map )
+{
+    for ( auto& candidate : entry.candidates ) {
+        if ( !candidate.kept ) {
+            continue;
+        }
+        const auto found = map.find ( candidate.keys );
+        if ( found == map.end() ) {
+            map.emplace ( candidate.keys, entry.word );
+        } else if ( found->second != entry.word ) {
+            candidate.clashesWith = found->second;
+        }
+    }
 }
 
 bool hemiola::KeyChords::buildMap ( const YAML::Node& config )
@@ -312,9 +323,9 @@ void hemiola::KeyChords::buildMap()
     if ( !loaded ) {
         LOG ( WARN, "Failed to load settings; using default chord map" );
         m_ChordMap.clear();
-        for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
-            m_SpecialKeys [i] = SPECIALS [i].defaultKey;
-            m_SpecialMarkers [i] = SPECIALS [i].defaultMarker;
+        for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
+            m_SpecialKeys [i] = kSpecialDefinitions [i].defaultKey;
+            m_SpecialMarkers [i] = kSpecialDefinitions [i].defaultMarker;
         }
     }
 }
@@ -332,9 +343,9 @@ std::string hemiola::KeyChords::specialName ( unsigned int key ) const
 {
     // Deterministic first match for pressed-key behavior. Parse/match keeps names
     // distinct via per-name special codes even when specials share a physical key.
-    for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
+    for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
         if ( m_SpecialKeys [i] != KEY_RESERVED && key == m_SpecialKeys [i] ) {
-            return SPECIALS [i].name;
+            return kSpecialDefinitions [i].name;
         }
     }
     return "";

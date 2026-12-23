@@ -54,6 +54,7 @@ configure)
 
     if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
         systemd-sysusers
+        # Re-run after systemd-sysusers so the directory gets the hemiola group.
         ensure_pi_settings_dir
         if command -v udevadm >/dev/null 2>&1; then
             udevadm control --reload-rules

@@ -8,8 +8,14 @@ hemiola \- USB HID chorded keyboard
 reads keyboard events and writes chorded keystrokes to the USB HID gadget
 device. It takes no command line arguments.
 .PP
-The program reads its chord map and settings from
-.IR @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml .
+The program reads its chord map and settings from a YAML settings file.
+The file is resolved in this order: first
+.I /home/pi/hemiola/settings.yml
+when that file exists, then
+.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
+when that file exists, and finally
+.I config/settings.yml
+in the current directory.
 It runs as the
 .B hemiola
 system service under the
@@ -21,8 +27,7 @@ identifier
 .SH CONFIGURATION
 The top-level
 .B log_level
-key in
-.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
+key in the resolved settings file
 sets the log level. Accepted values are
 .BR trace ,
 .BR debug ,
@@ -59,8 +64,15 @@ at startup. Changes reload while the service runs, and a malformed file keeps
 the last good chords in service with a warning.
 .SH FILES
 .TP
+.I /home/pi/hemiola/settings.yml
+Preferred chord map and settings file; used when it exists.
+.TP
 .I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
-Chord map and settings file.
+Installed chord map and settings file; used when the Pi file does not exist.
+.TP
+.I config/settings.yml
+Repository fallback chord map and settings file; used when neither file above
+exists.
 .SH EXAMPLES
 .TP
 View the service status:

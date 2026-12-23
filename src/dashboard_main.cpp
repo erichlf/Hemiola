@@ -17,16 +17,20 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "Dashboard.h"
+#include "DashboardHttp.h"
 #include "KeyMapLoader.h"
 #include "KeyTable.h"
 #include "Logger.h"
 
-#include <httplib.h>
-
 #include <cstdlib>
 #include <exception>
 #include <memory>
+
+namespace
+{
+    constexpr const char* kDashboardHost = "0.0.0.0";
+    constexpr int kDashboardPort = 8080;
+}  // namespace
 
 int main()
 try {
@@ -36,29 +40,22 @@ try {
     auto keys = keyMap ? std::make_shared<hemiola::KeyTable> ( *keyMap )
                        : std::make_shared<hemiola::KeyTable>();
 
-    hemiola::dashboard::Dashboard dashboard ( keys );
-    httplib::Server server;
+    hemiola::dashboard::DashboardHttpServer server ( keys );
 
-    server.Get ( "/", [&dashboard] ( const httplib::Request&, httplib::Response& res ) {
-        const auto response = dashboard.handleGet();
-        res.status = response.status;
-        res.set_content ( response.body, response.contentType );
-    } );
-    server.Post ( "/api/settings",
-                  [&dashboard] ( const httplib::Request& req, httplib::Response& res ) {
-                      const auto response = dashboard.handlePost ( req.body );
-                      res.status = response.status;
-                      res.set_content ( response.body, response.contentType );
-                  } );
-
-    if ( !server.bind_to_port ( "0.0.0.0", 8080 ) ) {
-        LOG ( ERROR, "Failed to bind hemiola-dashboard to 0.0.0.0:8080" );
+    if ( !server.bindToPort ( kDashboardHost, kDashboardPort ) ) {
+        LOG ( ERROR,
+              "Failed to bind hemiola-dashboard to {}:{}",
+              kDashboardHost,
+              kDashboardPort );
         return EXIT_FAILURE;
     }
-    LOG ( INFO, "Starting hemiola-dashboard on 0.0.0.0:8080" );
-    LOG ( INFO, "hemiola-dashboard listening at http://<pi-ip>:8080" );
-    if ( !server.listen_after_bind() ) {
-        LOG ( ERROR, "hemiola-dashboard listen failed on 0.0.0.0:8080" );
+    LOG ( INFO, "Starting hemiola-dashboard on {}:{}", kDashboardHost, kDashboardPort );
+    LOG ( INFO, "hemiola-dashboard listening at http://<pi-ip>:{}", kDashboardPort );
+    if ( !server.listenAfterBind() ) {
+        LOG ( ERROR,
+              "hemiola-dashboard listen failed on {}:{}",
+              kDashboardHost,
+              kDashboardPort );
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

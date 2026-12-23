@@ -26,6 +26,7 @@
 #include "Logger.h"
 #include "OutputHID.h"
 #include "TempConfig.h"
+#include "TestFixtures.h"
 #include "Utils.h"
 
 #include <fmt/core.h>
@@ -834,39 +835,17 @@ TEST_F ( HemiolaTest, swapSettingsUpdatesThresholdAndChordMap )
 
 TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
 {
-    namespace fs = std::filesystem;
-    const auto dir
-        = fs::temp_directory_path()
-          / ( "hemiola-reload-test-"
-              + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) );
-    fs::create_directories ( dir );
-    const auto installed = dir / "installed.yml";
-    const auto pi = dir / "pi.yml";
-    const auto repo = dir / "repo.yml";
+    hemiola::test::TempDir dir;
+    const auto installed = dir.file ( "installed.yml" );
+    const auto pi = dir.file ( "pi.yml" );
+    const auto repo = dir.file ( "repo.yml" );
 
-    auto write = [&] ( const std::string& contents ) {
-        std::ofstream out ( installed );
-        out << contents;
-    };
+    auto write = [&] ( const std::string& contents ) { dir.write ( installed, contents ); };
     write ( "log_level: info\nchord_threshold_ms: 100\nchords:\n  begin: bg\n" );
 
-    struct ScopedReloadPaths
-    {
-        hemiola::settings::ResolutionPaths previous;
-        fs::path dir;
-        ScopedReloadPaths ( const hemiola::settings::ResolutionPaths& paths, fs::path d )
-            : previous { hemiola::settings::setResolutionPathsForTest ( paths ) }
-            , dir { std::move ( d ) }
-        {}
-        ~ScopedReloadPaths()
-        {
-            hemiola::settings::setPathForTest ( "" );
-            hemiola::settings::setResolutionPathsForTest ( previous );
-            hemiola::settings::resetCache();
-            std::error_code ec;
-            fs::remove_all ( dir, ec );
-        }
-    } scopedPaths { { pi.string(), installed.string(), repo.string() }, dir };
+    hemiola::test::ScopedResolutionPaths scopedPaths {
+        { pi.string(), installed.string(), repo.string() }
+    };
     hemiola::settings::resetCache();
     ASSERT_TRUE ( hemiola::settings::reload() );
 

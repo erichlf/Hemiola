@@ -19,6 +19,7 @@
 */
 #include "Settings.h"
 
+#include "InternalHelpers.h"
 #include "Logger.h"
 
 #include <exception>
@@ -54,22 +55,16 @@ namespace
         return defaultPaths();
     }
 
-    bool fileExists ( const std::string& path )
-    {
-        std::error_code ec;
-        return std::filesystem::exists ( path, ec );
-    }
-
     std::string resolvePath()
     {
         if ( pathOverride ) {
             return *pathOverride;
         }
         const auto candidates = currentPaths();
-        if ( !candidates.pi.empty() && fileExists ( candidates.pi ) ) {
+        if ( !candidates.pi.empty() && hemiola::detail::fileExists ( candidates.pi ) ) {
             return candidates.pi;
         }
-        if ( !candidates.installed.empty() && fileExists ( candidates.installed ) ) {
+        if ( !candidates.installed.empty() && hemiola::detail::fileExists ( candidates.installed ) ) {
             return candidates.installed;
         }
         return candidates.repo;
@@ -173,23 +168,27 @@ std::optional<std::chrono::milliseconds> hemiola::parseChordThresholdMs ( std::s
 std::chrono::milliseconds hemiola::chordThresholdFromSettings (
     const std::function<YAML::Node()>& load )
 {
-    constexpr auto defaultThreshold = std::chrono::milliseconds ( 100 );
+    auto warnDefault = [] {
+        LOG ( WARN,
+              "Invalid chord_threshold_ms; using {} ms",
+              hemiola::kDefaultChordThreshold.count() );
+    };
     try {
         const auto config = load();
         const auto node = config ["chord_threshold_ms"];
         if ( !node || !node.IsScalar() ) {
-            LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
-            return defaultThreshold;
+            warnDefault();
+            return hemiola::kDefaultChordThreshold;
         }
         const auto parsed = parseChordThresholdMs ( node.as<std::string>() );
         if ( !parsed ) {
-            LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
-            return defaultThreshold;
+            warnDefault();
+            return hemiola::kDefaultChordThreshold;
         }
         return *parsed;
     } catch ( ... ) {
-        LOG ( WARN, "Invalid chord_threshold_ms; using 100 ms" );
-        return defaultThreshold;
+        warnDefault();
+        return hemiola::kDefaultChordThreshold;
     }
 }
 
