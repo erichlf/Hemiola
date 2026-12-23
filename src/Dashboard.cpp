@@ -182,9 +182,8 @@ hemiola::dashboard::Dashboard::LoadedPage hemiola::dashboard::Dashboard::loadPag
             const auto key = it->first;
             const auto value = it->second;
             if ( !key.IsScalar() || !value.IsScalar() ) {
-                page.error
-                    = "Invalid chords in " + page.effectivePath
-                      + ": nested or non-scalar chord entries are not supported";
+                page.error = "Invalid chords in " + page.effectivePath
+                             + ": nested or non-scalar chord entries are not supported";
                 return page;
             }
             try {
@@ -256,11 +255,11 @@ std::optional<hemiola::dashboard::Dashboard::DiskSnapshot>
     return snapshot;
 }
 
-hemiola::dashboard::Dashboard::SaveOutcome
-    hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPath,
-                                                    const std::string& contents,
-                                                    const std::string& expectedToken,
-                                                    std::string& error ) const
+hemiola::dashboard::Dashboard::SaveOutcome hemiola::dashboard::Dashboard::saveAtomically (
+    const std::string& targetPath,
+    const std::string& contents,
+    const std::string& expectedToken,
+    std::string& error ) const
 {
     const auto path = std::filesystem::path ( targetPath );
     const auto directory = path.parent_path();
@@ -276,8 +275,7 @@ hemiola::dashboard::Dashboard::SaveOutcome
 
     const int dirFd = ::open ( directory.c_str(), O_RDONLY | O_DIRECTORY );
     if ( dirFd < 0 ) {
-        error = "Cannot open save directory " + directory.string() + ": "
-                + std::strerror ( errno );
+        error = "Cannot open save directory " + directory.string() + ": " + std::strerror ( errno );
         return SaveOutcome::Error;
     }
 

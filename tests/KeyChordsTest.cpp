@@ -216,11 +216,10 @@ TEST_F ( KeyChordsTest, unmappedMarkerFailsBuildAndKeepsLastGoodMap )
     auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
     ASSERT_EQ ( keyTable->getKeyCode ( "," ), KEY_RESERVED );
     auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
-    ASSERT_TRUE ( chords->buildMap (
-        YAML::Load ( "past: \";\"\nplural: \"=\"\nchords:\n  begin: bg\n" ) ) );
+    ASSERT_TRUE (
+        chords->buildMap ( YAML::Load ( "past: \";\"\nplural: \"=\"\nchords:\n  begin: bg\n" ) ) );
 
-    EXPECT_FALSE (
-        chords->buildMap ( YAML::Load ( "past: \",\"\nchords:\n  begin: other\n" ) ) );
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "past: \",\"\nchords:\n  begin: other\n" ) ) );
     EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
     EXPECT_EQ ( chords->specialName ( KEY_SEMICOLON ), "past" );
 }

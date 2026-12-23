@@ -853,13 +853,11 @@ TEST_F ( HemiolaTest, reloadHelperRejectsMissingOrInvalidThreshold )
     auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
     ASSERT_TRUE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: bg\n" ) ) );
     auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable,
-                               chords,
-                               output,
-                               std::chrono::milliseconds ( 175 ) );
+    hemiola::Hemiola hemiola ( keyTable, chords, output, std::chrono::milliseconds ( 175 ) );
 
-    EXPECT_FALSE ( hemiola::applyReloadedSettings (
-        YAML::Load ( "chords:\n  begin: bgn\n" ), keyTable, hemiola ) );
+    EXPECT_FALSE ( hemiola::applyReloadedSettings ( YAML::Load ( "chords:\n  begin: bgn\n" ),
+                                                    keyTable,
+                                                    hemiola ) );
     EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 175 ) );
 
     EXPECT_FALSE ( hemiola::applyReloadedSettings (

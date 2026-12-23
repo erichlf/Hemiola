@@ -327,8 +327,9 @@ TEST ( DashboardTest, getReportsInvalidYamlWithoutFormAndRecovers )
 TEST ( DashboardTest, getRejectsNonMapChordsWithoutFormAndRecovers )
 {
     TempTree tree;
-    const std::string invalid = "log_level: info\nchord_threshold_ms: 100\ndup: \"=\"\n"
-                                "plural: \";\"\npast: \",\"\nchords: [begin]\n";
+    const std::string invalid
+        = "log_level: info\nchord_threshold_ms: 100\ndup: \"=\"\n"
+          "plural: \";\"\npast: \",\"\nchords: [begin]\n";
     writeFile ( tree.installed(), invalid );
     hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
                                               pathsFor ( tree ) );
@@ -655,14 +656,12 @@ TEST ( DashboardTest, saveRechecksDiskSnapshotImmediatelyBeforeRename )
     const std::string handEdit = "chord_threshold_ms: 123\n";
     std::atomic<bool> armed { false };
     std::atomic<int> callsAfterArm { 0 };
-    hemiola::dashboard::Dashboard dashboard (
-        std::make_shared<hemiola::KeyTable>(),
-        [&] () {
-            if ( armed.load() && callsAfterArm.fetch_add ( 1 ) == 1 ) {
-                writeFile ( tree.pi(), handEdit );
-            }
-            return basePaths();
-        } );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(), [&]() {
+        if ( armed.load() && callsAfterArm.fetch_add ( 1 ) == 1 ) {
+            writeFile ( tree.pi(), handEdit );
+        }
+        return basePaths();
+    } );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
@@ -703,9 +702,8 @@ TEST ( DashboardTest, unknownTopLevelScalarTypesAndTagsArePreserved )
                                               pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
-    const auto response
-        = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
-                                              shippedFormFromPage ( page.body ) ) );
+    const auto response = dashboard.handlePost (
+        formEncode ( extractToken ( page.body ), shippedFormFromPage ( page.body ) ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
 
     const auto written = readFile ( tree.pi() );
