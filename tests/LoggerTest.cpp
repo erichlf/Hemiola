@@ -20,12 +20,12 @@
 #include "Logger.h"
 
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <unistd.h>
 
 TEST ( LoggerTest, backtraceDumpsLast32Messages )
 {
