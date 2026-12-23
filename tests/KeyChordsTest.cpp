@@ -20,6 +20,7 @@
 #include "KeyChords.h"
 #include "KeyTable.h"
 #include "Logger.h"
+#include "Settings.h"
 #include "TempConfig.h"
 
 #include <gtest/gtest.h>
@@ -100,6 +101,22 @@ namespace
         }
         return matches;
     }
+
+    class ScopedSettingsPath
+    {
+    public:
+        explicit ScopedSettingsPath ( const std::string& path )
+            : m_Previous ( hemiola::settings::setPathForTest ( path ) )
+        {}
+
+        ~ScopedSettingsPath() { hemiola::settings::setPathForTest ( m_Previous ); }
+
+        ScopedSettingsPath ( const ScopedSettingsPath& ) = delete;
+        ScopedSettingsPath& operator= ( const ScopedSettingsPath& ) = delete;
+
+    private:
+        std::string m_Previous;
+    };
 }
 
 class KeyChordsTest : public ::testing::Test
@@ -173,6 +190,8 @@ TEST_F ( KeyChordsTest, specialNameMapsConfiguredKeys )
 TEST_F ( KeyChordsTest, defaultSpecialsUseKeyCodes )
 {
     rebuild ( "chords:\n  ab: \"ab+past\"\n" );
+    // Second build over the cached node must still use default specials
+    m_KeyChords->buildMap();
 
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_SEMICOLON ), "plural" );
@@ -260,8 +279,10 @@ TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
             std::filesystem::remove_all ( dir );
         }
     } emptyDir;
+    ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     configure();
+    hemiola::settings::resetCache();
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
@@ -316,6 +337,58 @@ TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
+TEST_F ( KeyChordsTest, settingsLoadCachesSuccessUntilReset )
+{
+    TempConfig config { "chord_threshold_ms: 75\nchords:\n  begin: bg\n" };
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 75 );
+
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: 125\nchords:\n  begin: bgn\n";
+    }
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 75 );
+    {
+        hemiola::KeyChords chords { std::make_shared<hemiola::KeyTable>() };
+        chords.buildMap();
+        EXPECT_EQ ( chords.getWord ( "bg" ), "begin" );
+    }
+
+    hemiola::settings::resetCache();
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 125 );
+    {
+        hemiola::KeyChords chords { std::make_shared<hemiola::KeyTable>() };
+        chords.buildMap();
+        EXPECT_EQ ( chords.getWord ( "bg" ), "bg" );
+    }
+
+    hemiola::settings::resetCache();
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: [unclosed\n";
+    }
+    EXPECT_THROW ( hemiola::settings::load(), YAML::Exception );
+
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: 150\n";
+    }
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 150 );
+}
+
+TEST_F ( KeyChordsTest, settingsLoadReturnsIndependentCopy )
+{
+    TempConfig config { "chord_threshold_ms: 75\nchords:\n  begin: bg\n" };
+    auto loaded = hemiola::settings::load();
+    loaded ["chord_threshold_ms"] = 999;
+    loaded ["chords"]["begin"] = "mutated";
+    loaded ["missing_key"] = "inserted";
+
+    const auto reloaded = hemiola::settings::load();
+    EXPECT_EQ ( reloaded ["chord_threshold_ms"].as<int>(), 75 );
+    EXPECT_EQ ( reloaded ["chords"]["begin"].as<std::string>(), "bg" );
+    EXPECT_FALSE ( reloaded ["missing_key"] );
+}
+
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
 {
     struct RestoreCwd
@@ -325,9 +398,11 @@ TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
     } restore;
 
     std::filesystem::current_path ( HEMIOLA_SOURCE_DIR );
+    ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    hemiola::settings::resetCache();
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
 

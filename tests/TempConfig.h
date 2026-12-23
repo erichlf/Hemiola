@@ -19,6 +19,8 @@
 */
 #pragma once
 
+#include "Settings.h"
+
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -38,10 +40,13 @@ public:
                           std::chrono::steady_clock::now().time_since_epoch().count() ) ) }
         , m_Original { std::filesystem::current_path() }
     {
+        hemiola::settings::resetCache();
         std::filesystem::create_directories ( m_Dir / "config" );
         std::ofstream out { m_Dir / "config/settings.yml" };
         out << contents;
         out.close();
+        m_PreviousPath
+            = hemiola::settings::setPathForTest ( ( m_Dir / "config/settings.yml" ).string() );
         std::filesystem::current_path ( m_Dir );
     }
 
@@ -49,6 +54,8 @@ public:
     {
         std::filesystem::current_path ( m_Original );
         std::filesystem::remove_all ( m_Dir );
+        hemiola::settings::resetCache();
+        hemiola::settings::setPathForTest ( m_PreviousPath );
     }
 
     TempConfig ( const TempConfig& ) = delete;
@@ -59,4 +66,5 @@ public:
 private:
     std::filesystem::path m_Dir;
     std::filesystem::path m_Original;
+    std::string m_PreviousPath;
 };

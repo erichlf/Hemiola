@@ -30,7 +30,12 @@ namespace hemiola
     namespace settings
     {
         std::string path();
+        // Caches the first successful parse and retries the file after a failure
         YAML::Node load();
+        // Test-only: production code must never call this
+        void resetCache();
+        // Test-only: overrides path() and returns the previous override (empty clears it)
+        std::string setPathForTest ( const std::string& path );
     }
 
     /*!
