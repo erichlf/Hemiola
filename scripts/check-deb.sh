@@ -125,6 +125,7 @@ require_content_regex() {
 }
 
 require_content "usr/bin/hemiola"
+require_content "usr/bin/hemiola-dashboard"
 require_content "usr/bin/hemiola_usb"
 require_content_regex "^\./usr/lib/(.*/)?hemiola/libhemiolalib\.so\.${version_re}\$" \
 	"$lib_name under /usr/lib/**/hemiola"
@@ -137,6 +138,7 @@ for header in "$repo_root"/include/*.h; do
 	require_content "usr/include/$(basename "$header")"
 done
 require_content "lib/systemd/system/hemiola.service"
+require_content "lib/systemd/system/hemiola-dashboard.service"
 require_content "lib/systemd/system/hemiola-gadget.service"
 require_content "usr/lib/sysusers.d/hemiola.conf"
 require_content "usr/lib/udev/rules.d/99-hemiola.rules"
@@ -145,6 +147,7 @@ require_content "usr/share/man/man1/hemiola.1.gz"
 require_content "usr/share/man/man1/hemiola_usb.1.gz"
 require_content "usr/share/doc/hemiola/copyright"
 require_content "usr/share/doc/hemiola/changelog.Debian.gz"
+require_content "usr/share/lintian/overrides/hemiola"
 
 control_dir="$tmp/control"
 dpkg-deb --control "$deb" "$control_dir"
@@ -157,7 +160,9 @@ grep -qxF '/etc/hemiola/settings.yml' "$control_dir/conffiles" ||
 root_dir="$tmp/root"
 dpkg-deb --extract "$deb" "$root_dir"
 hemiola_bin="$root_dir/usr/bin/hemiola"
+dashboard_bin="$root_dir/usr/bin/hemiola-dashboard"
 [ -f "$hemiola_bin" ] || fail "missing extracted /usr/bin/hemiola"
+[ -f "$dashboard_bin" ] || fail "missing extracted /usr/bin/hemiola-dashboard"
 
 lib_rel="$(printf '%s\n' "$contents" | awk -v suffix="/hemiola/$lib_name" '
     index($NF, "./usr/lib/") == 1 && substr($NF, length($NF) - length(suffix) + 1) == suffix {
@@ -192,9 +197,12 @@ done
 soname="$(readelf -d "$lib_path" | sed -n 's/.*(SONAME).*Library soname: \[\(.*\)\]/\1/p')"
 [ "$soname" = "libhemiolalib.so.1" ] || fail "SONAME is not libhemiolalib.so.1: $soname"
 
-rpath="$(readelf -d "$hemiola_bin" | sed -n 's/.*(R\(UN\)\?PATH).*Library r\(un\)\?path: \[\(.*\)\]/\3/p')"
 expected_rpath="\$ORIGIN/../${lib_rel}/hemiola"
-[ "$rpath" = "$expected_rpath" ] || fail "hemiola RPATH/RUNPATH is '$rpath', expected '$expected_rpath'"
+for binary in hemiola_bin dashboard_bin; do
+	rpath="$(readelf -d "${!binary}" | sed -n 's/.*(R\(UN\)\?PATH).*Library r\(un\)\?path: \[\(.*\)\]/\3/p')"
+	[ "$rpath" = "$expected_rpath" ] ||
+		fail "${binary} RPATH/RUNPATH is '$rpath', expected '$expected_rpath'"
+done
 
 case "$expected_arch" in
 amd64) machine_regex='^(Advanced Micro Devices X86-64|X86-64)$' ;;
@@ -272,9 +280,11 @@ check_armhf_evidence() {
 }
 
 check_elf "$hemiola_bin"
+check_elf "$dashboard_bin"
 check_elf "$lib_path"
 if [ "$expected_arch" = "armhf" ]; then
 	check_armhf_evidence "$hemiola_bin"
+	check_armhf_evidence "$dashboard_bin"
 	check_armhf_evidence "$lib_path"
 fi
 

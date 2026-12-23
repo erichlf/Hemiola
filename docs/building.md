@@ -71,14 +71,19 @@ configuring (`${configured prefix}/etc/hemiola/settings.yml`, or
 `/etc/hemiola` when the configured prefix is `/usr`). Reinstalling keeps any
 existing `settings.yml`, so local edits are preserved.
 
-This installs the `hemiola` binary, `hemiola_usb`, the shared library to
-`${libdir}/hemiola` as `libhemiolalib.so.0.0.1` with `libhemiolalib.so.1` and
-`libhemiolalib.so` symlinks, the public headers to `${prefix}/include`,
-`settings.yml` to the configured sysconfdir path above, the systemd units to
-`/lib/systemd/system` for a `/usr` prefix (or `${prefix}/lib/systemd/system`
-otherwise), `hemiola.conf` to `${prefix}/lib/sysusers.d`, and
-`99-hemiola.rules` to `${prefix}/lib/udev/rules.d`. The `hemiola` executable
-finds the library through RPATH `$ORIGIN/../<libdir>/hemiola`.
+This installs the `hemiola` and `hemiola-dashboard` binaries, `hemiola_usb`,
+the shared library to `${libdir}/hemiola` as `libhemiolalib.so.0.0.1` with
+`libhemiolalib.so.1` and `libhemiolalib.so` symlinks, the public headers to
+`${prefix}/include`, `settings.yml` to the configured sysconfdir fallback path
+above, the systemd units (`hemiola`, `hemiola-gadget`, and
+`hemiola-dashboard`) to `/lib/systemd/system` for a `/usr` prefix (or
+`${prefix}/lib/systemd/system` otherwise), `hemiola.conf` to
+`${prefix}/lib/sysusers.d`, and `99-hemiola.rules` to
+`${prefix}/lib/udev/rules.d`. It also creates `/home/pi/hemiola` with mode
+`0770`, group `hemiola` when that group exists, and owner `pi` when that
+account exists, without creating a settings file there and without modifying
+existing files in it. Both executables find the library through RPATH
+`$ORIGIN/../<libdir>/hemiola`.
 
 ## Debian Package
 
@@ -103,17 +108,23 @@ cmake --build build-deb
 sudo apt install ./build-deb/hemiola_*.deb
 ```
 
-The package is named `hemiola` and installs the programs to `/usr/bin`, the
-versioned shared library under `/usr/lib/<triplet>/hemiola`, public headers to
-`/usr/include`, the systemd units to `/lib/systemd/system`,
-`sysusers.d/hemiola.conf` to `/usr/lib/sysusers.d`, the udev rule to
-`/usr/lib/udev/rules.d`, manual pages and documentation, and
-`/etc/hemiola/settings.yml` as a conffile. Installing enables and attempts to
-start `hemiola-gadget.service` and `hemiola.service`.
-On upgrade, the package stops both services before replacing files and starts
-them again during configure so the new binaries run.
-On remove, the package stops and disables both services while the unit files
-still exist.
+The package is named `hemiola` and installs `hemiola` and `hemiola-dashboard` to
+`/usr/bin`, the versioned shared library under `/usr/lib/<triplet>/hemiola`,
+public headers to `/usr/include`, the systemd units to
+`/lib/systemd/system`, `sysusers.d/hemiola.conf` to `/usr/lib/sysusers.d`, the
+udev rule to `/usr/lib/udev/rules.d`, manual pages and documentation, and
+`/etc/hemiola/settings.yml` as a conffile. Installing creates
+`/home/pi/hemiola` with group `hemiola`, mode `0770`, and owner `pi` when that
+account exists, creates no file inside it, and leaves existing files in it
+unchanged. Installing enables and attempts to start
+`hemiola-gadget.service`, `hemiola.service`, and
+`hemiola-dashboard.service`. Upgrade keeps an existing
+`/home/pi/hemiola/settings.yml` byte for byte.
+On upgrade, the package stops all three services before replacing files and
+starts them again during configure so the new binaries run.
+On remove, the package stops and disables all three services while the unit
+files still exist, and keeps both `/etc/hemiola/settings.yml` and
+`/home/pi/hemiola/settings.yml`.
 On a host without a running systemd the package still configures and skips the
 systemd calls.
 
@@ -195,8 +206,8 @@ and cross-built binaries remain compatible with Raspberry Pi OS Bookworm.
 Build directories such as `build-clang` are created in the mounted repository
 and belong to the host uid that ran the container. The first build
 (`cmake --build`) downloads the ExternalProject dependencies `fmt`, `spdlog`,
-and `yaml-cpp`, so it needs network access; reusing a build directory on the
-host mount reuses those downloads.
+`yaml-cpp`, and `cpp-httplib`, so it needs network access; reusing a build
+directory on the host mount reuses those downloads.
 
 Plain Clang, `Release`, no sanitizers:
 

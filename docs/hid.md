@@ -89,14 +89,19 @@ when those lines are absent, saving a `.bak` copy before each first edit.
 Reboot after installing so the `dwc2` and `libcomposite` boot settings take
 effect and the enabled services start at boot.
 
-`apt remove hemiola` keeps `/etc/hemiola/settings.yml`, including local edits;
-`apt purge hemiola` deletes the conffile. Purging leaves the `hemiola` user and
-group, the `/boot/config.txt` line, and the `/etc/modules` lines in place.
+Installing also creates `/home/pi/hemiola` with group `hemiola`, mode `0770`,
+and owner `pi` when that account exists, without creating a settings file in
+it. The package enables and starts `hemiola-dashboard.service` with the other
+services. `apt remove hemiola` stops and disables the services but keeps both
+`/etc/hemiola/settings.yml` and `/home/pi/hemiola/settings.yml`; `apt purge
+hemiola` deletes the `/etc` conffile but still keeps `/home/pi/hemiola`. Both
+leave the `hemiola` user and group, the `/boot/config.txt` line, and the
+`/etc/modules` lines in place.
 
 After rebooting the Pi, check the package:
 
 ```bash
-systemctl status hemiola.service hemiola-gadget.service
+systemctl status hemiola.service hemiola-gadget.service hemiola-dashboard.service
 ls -l /dev/hidg0    # root:hemiola, mode 0660
 journalctl -t hemiola
 ```
@@ -115,6 +120,9 @@ with `cmake --install`:
 # creates the hemiola system user and group (or just reboot)
 sudo systemd-sysusers
 
+# gives the Pi settings directory its runtime group
+sudo chgrp hemiola /home/pi/hemiola
+
 # applies the /dev/hidg0 ownership rule (or just reboot)
 sudo udevadm control --reload-rules
 sudo udevadm trigger
@@ -122,7 +130,7 @@ sudo udevadm trigger
 # picks up the installed units
 sudo systemctl daemon-reload
 
-sudo systemctl enable --now hemiola-gadget.service hemiola.service
+sudo systemctl enable --now hemiola-gadget.service hemiola.service hemiola-dashboard.service
 ```
 
 - `hemiola-gadget.service` runs the installed `hemiola_usb` as root first to
@@ -130,8 +138,14 @@ sudo systemctl enable --now hemiola-gadget.service hemiola.service
 - `hemiola.service` starts after the gadget service and runs the binary as
   user `hemiola` in group `hemiola` with supplementary group `input`, so it can
   read the keyboard event device and write `/dev/hidg0` without root.
-- `sudo systemctl stop hemiola` stops the service gracefully.
+- `hemiola-dashboard.service` runs `hemiola-dashboard` as user `hemiola` in
+  group `hemiola` and serves the settings dashboard on port 8080.
+- `sudo systemctl stop hemiola` stops the service gracefully. Stopping or
+  restarting `hemiola-dashboard.service` does not stop typing.
 - A failed run is restarted after 5 seconds by `Restart=on-failure`.
+- Source installs create `/home/pi/hemiola` with mode `0770` and group
+  `hemiola` when that group exists, and owner `pi` when that account exists.
+  The directory starts empty and existing files in it are left alone.
 
 ## Running in the Foreground
 
@@ -141,16 +155,71 @@ To run hemiola in the foreground instead, execute:
 sudo ./hemiola/build/hemiola
 ```
 
+## Settings Dashboard
+
+Open `http://<pi-ip>:8080` from another machine on your home network to view
+and change hemiola settings and chords. The page shows `log_level`,
+`chord_threshold_ms`, `dup`, `plural`, `past`, and every chord row. You can edit
+the fields, add or delete chord rows, filter rows with the search box, and save
+all changes together.
+
+Anyone who can reach the Pi address can read and change settings. There is no
+login, password, account, or TLS. Use the dashboard only on a trusted home
+network.
+
+A save writes only `/home/pi/hemiola/settings.yml`. It never modifies the
+installed `/etc/hemiola/settings.yml` or the repository `config/settings.yml`.
+The first save creates `/home/pi/hemiola/settings.yml` with the full settings
+schema, and later page loads read that file. Saves are atomic, and a save from
+a stale browser tab is refused with a prompt to reload the page.
+
+Settings resolve in this order:
+
+1. `/home/pi/hemiola/settings.yml` when it exists
+2. the installed settings file from the configured sysconfdir
+   (`/usr/local/etc/hemiola/settings.yml` for the default `/usr/local` prefix,
+   `/etc/hemiola/settings.yml` for `/usr`) when it exists
+3. `config/settings.yml`
+
+The dashboard never writes the installed fallback file. Once
+`/home/pi/hemiola/settings.yml` exists, hemiola and the dashboard ignore the
+installed file until the Pi file is deleted.
+
+Changes apply without restarting hemiola within about a second, except
+`log_level`. A `log_level` change takes effect only after a hemiola restart, and
+the save response warns with the exact command:
+
+```bash
+sudo systemctl restart hemiola.service
+```
+
+The dashboard has no restart control. Check or restart the dashboard service
+with:
+
+```bash
+sudo systemctl status hemiola-dashboard.service
+sudo systemctl restart hemiola-dashboard.service
+```
+
+Restarting or stopping the dashboard does not stop typing. While
+`/home/pi/hemiola/settings.yml` exists, hand edits belong in that file, not the
+installed file. You may need `sudo` to edit it by hand because the dashboard
+service writes it. Hand edits reload live through the same polling path; an
+invalid edit keeps the last good settings in service and logs a warning until
+the file is fixed or saved again. Deleting the Pi file reverts hemiola and the
+dashboard to the installed fallback.
+
 ## Logs
 
 Hemiola logs to the systemd journal.
 
-Set the top-level `log_level` key in `hemiola/settings.yml` under the configured
-sysconfdir (`/usr/local/etc/hemiola/settings.yml` for the default `/usr/local`
-prefix, `/etc/hemiola/settings.yml` for `/usr`) to `trace`, `debug`, `info`,
-`warn`, `error`, `critical`, or `off`, in any letter case. The default is
-`info` when the key is missing or the file cannot be read. An unknown value
-uses `info` and logs a warning. Restart the service to apply a change:
+Set the top-level `log_level` key in the effective settings file (see the
+resolution order above) to `trace`, `debug`, `info`, `warn`, `error`,
+`critical`, or `off`, in any letter case. The default is `info` when the key is
+missing, the file cannot be read, or the value is invalid; an unknown value
+also logs a warning. The logger reads `log_level` at startup. Restart the
+service to apply a change, whether you edited the file by hand or saved it in
+the dashboard:
 
 ```bash
 sudo systemctl restart hemiola.service

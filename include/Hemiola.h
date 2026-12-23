@@ -59,7 +59,7 @@ namespace hemiola
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
                   std::shared_ptr<OutputHID> output,
-                  std::chrono::milliseconds timeThreshold = std::chrono::milliseconds ( 50 ),
+                  std::chrono::milliseconds timeThreshold = std::chrono::milliseconds ( 100 ),
                   std::function<void ( std::exception_ptr )> onError = {} );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;
@@ -102,7 +102,11 @@ namespace hemiola
          * @brief Return the chord expiry threshold.
          * @note Intended for tests.
          */
-        std::chrono::milliseconds timeThreshold() const { return m_TimeThreshold; }
+        std::chrono::milliseconds timeThreshold() const
+        {
+            std::lock_guard<std::mutex> lock ( m_Mutex );
+            return m_TimeThreshold;
+        }
 
         /*!
          * @brief Function which runs the timer and grabs keychords
@@ -115,6 +119,12 @@ namespace hemiola
          * @note safe to call from the error callback; never joins the current thread
          */
         void stop();
+
+        /*!
+         * @brief Atomically replace the chord threshold and chord map
+         */
+        void swapSettings ( std::chrono::milliseconds timeThreshold,
+                            std::shared_ptr<KeyChords> keyChords );
 
     private:
         /*!
@@ -206,7 +216,7 @@ namespace hemiola
         std::thread m_TimerThread;
 
         // Mutex to protect access to the shared data structures
-        std::mutex m_Mutex;
+        mutable std::mutex m_Mutex;
         // Lock order is m_OutputMutex then m_Mutex wherever both are held.
         std::mutex m_OutputMutex;
     };

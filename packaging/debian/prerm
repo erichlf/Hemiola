@@ -2,15 +2,16 @@
 set -e
 
 case "$1" in
-remove|upgrade)
-    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-        command systemctl stop hemiola.service || true
-        command systemctl stop hemiola-gadget.service || true
-        if [ "$1" = remove ]; then
-            command systemctl disable hemiola.service hemiola-gadget.service || true
-        fi
-    fi
-    ;;
+remove | upgrade)
+	if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+		command systemctl stop hemiola.service || true
+		command systemctl stop hemiola-gadget.service || true
+		command systemctl stop hemiola-dashboard.service || true
+		if [ "$1" = remove ]; then
+			command systemctl disable hemiola.service hemiola-gadget.service hemiola-dashboard.service || true
+		fi
+	fi
+	;;
 esac
 
 exit 0

@@ -22,12 +22,14 @@
 #include "Logger.h"
 #include "Settings.h"
 #include "TempConfig.h"
+#include "TestFixtures.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -102,21 +104,9 @@ namespace
         return matches;
     }
 
-    class ScopedSettingsPath
-    {
-    public:
-        explicit ScopedSettingsPath ( const std::string& path )
-            : m_Previous ( hemiola::settings::setPathForTest ( path ) )
-        {}
-
-        ~ScopedSettingsPath() { hemiola::settings::setPathForTest ( m_Previous ); }
-
-        ScopedSettingsPath ( const ScopedSettingsPath& ) = delete;
-        ScopedSettingsPath& operator= ( const ScopedSettingsPath& ) = delete;
-
-    private:
-        std::string m_Previous;
-    };
+    using hemiola::test::ScopedCurrentPath;
+    using hemiola::test::ScopedSettingsPath;
+    using hemiola::test::TempDir;
 }
 
 class KeyChordsTest : public ::testing::Test
@@ -219,19 +209,43 @@ TEST_F ( KeyChordsTest, rebuildReplacesTemporaryConfig )
     EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "begun" );
 }
 
-TEST_F ( KeyChordsTest, unresolvedMarkerResolvesWithoutAsciiKeyCode )
+TEST_F ( KeyChordsTest, unmappedMarkerFailsBuildAndKeepsLastGoodMap )
 {
     hemiola::CharMap layout;
     layout [KEY_COMMA] = ";";
     auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
     ASSERT_EQ ( keyTable->getKeyCode ( "," ), KEY_RESERVED );
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    ASSERT_TRUE (
+        chords->buildMap ( YAML::Load ( "past: \";\"\nplural: \"=\"\nchords:\n  begin: bg\n" ) ) );
 
-    rebuild ( "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n", keyTable );
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "past: \",\"\nchords:\n  begin: other\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->specialName ( KEY_SEMICOLON ), "past" );
+}
 
-    EXPECT_EQ ( m_KeyChords->getWord ( "bg," ), "began" );
-    EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "began" );
-    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_Z ).empty() );
-    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_COMMA ).empty() );
+TEST_F ( KeyChordsTest, buildMapFromNodeRejectsUnknownCharactersAndSpecials )
+{
+    rebuild ( "chords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: b#\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: \"bg + foo\"\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeRejectsNonMapAndNestedChords )
+{
+    rebuild ( "chords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords: [begin]\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: [bg]\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
 }
 
 TEST_F ( KeyChordsTest, chordMatchingChecksEveryKeyCodeForDuplicateSymbol )
@@ -258,27 +272,8 @@ TEST_F ( KeyChordsTest, malformedYamlUsesDefaultsAndWarns )
 
 TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
 {
-    struct ScopedEmptyDir
-    {
-        std::filesystem::path dir {
-            std::filesystem::temp_directory_path()
-            / ( "hemiola-empty-"
-                + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) )
-        };
-        std::filesystem::path original { std::filesystem::current_path() };
-
-        ScopedEmptyDir()
-        {
-            std::filesystem::create_directories ( dir );
-            std::filesystem::current_path ( dir );
-        }
-
-        ~ScopedEmptyDir()
-        {
-            std::filesystem::current_path ( original );
-            std::filesystem::remove_all ( dir );
-        }
-    } emptyDir;
+    TempDir emptyDir;
+    ScopedCurrentPath currentPath { emptyDir.root() };
     ScopedSettingsPath settingsPath { "config/settings.yml" };
 
     configure();
@@ -300,14 +295,14 @@ TEST_F ( KeyChordsTest, nonScalarSpecialUsesDefaultsAndWarns )
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
-TEST_F ( KeyChordsTest, nonMapChordsUsesDefaults )
+TEST_F ( KeyChordsTest, nonMapChordsWarnsAndUsesDefaults )
 {
     configure ( "chords: [begin]\n" );
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
     expectDefaultState ( *m_KeyChords );
-    EXPECT_FALSE ( hasWarn ( entries ) );
+    EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
 TEST_F ( KeyChordsTest, nonScalarChordValueWarnsAndUsesDefaults )
@@ -335,6 +330,51 @@ TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( chords ) );
     expectDefaultState ( *chords );
     EXPECT_TRUE ( hasWarn ( entries ) );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeBuildsExplicitConfig )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    const auto node = YAML::Load ( "past: \",\"\nchords:\n  begin: bg\n  began: bg+past\n" );
+
+    EXPECT_TRUE ( chords->buildMap ( node ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->getWord ( "bg+past" ), "began" );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeFailureKeepsLastGoodMap )
+{
+    rebuild ( "past: \",\"\nchords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+    const auto bad = YAML::Load ( "dup: [=]\nchords:\n  begin: other\n" );
+
+    EXPECT_FALSE ( chords->buildMap ( bad ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->specialName ( KEY_COMMA ), "past" );
+}
+
+TEST_F ( KeyChordsTest, parseChordCandidatesReportsUnknownCharacterAndSpecial )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    const std::array<std::string, 3> markers { "=", ";", "," };
+    const auto keys = hemiola::resolveSpecialKeys ( keyTable, markers );
+
+    const auto unknownChar = hemiola::parseChordCandidates ( "b#", keyTable, keys, markers );
+    ASSERT_EQ ( unknownChar.unknownCharacters.size(), 1u );
+    EXPECT_EQ ( unknownChar.unknownCharacters.front(), "#" );
+    EXPECT_TRUE ( unknownChar.unknownSpecials.empty() );
+
+    const auto unknownSpecial = hemiola::parseChordCandidates ( "bg+foo", keyTable, keys, markers );
+    ASSERT_EQ ( unknownSpecial.unknownSpecials.size(), 1u );
+    EXPECT_EQ ( unknownSpecial.unknownSpecials.front(), "foo" );
+    EXPECT_TRUE ( unknownSpecial.unknownCharacters.empty() );
+
+    const auto valid = hemiola::parseChordCandidates ( "e + dup", keyTable, keys, markers );
+    EXPECT_TRUE ( valid.unknownCharacters.empty() );
+    EXPECT_TRUE ( valid.unknownSpecials.empty() );
+    ASSERT_EQ ( valid.candidates.size(), 1u );
+    EXPECT_EQ ( valid.candidates.front().size(), 2u );
 }
 
 TEST_F ( KeyChordsTest, settingsLoadCachesSuccessUntilReset )

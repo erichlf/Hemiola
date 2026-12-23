@@ -1,12 +1,26 @@
 #!/bin/sh
 set -e
 
+# dpkg removes the packaged empty directory; recreate it so remove and purge
+# keep it, preserving any existing settings file and permissions.
+ensure_pi_settings_dir() {
+	mkdir -p /home/pi/hemiola
+	chmod 0770 /home/pi/hemiola
+	if id -u pi >/dev/null 2>&1; then
+		chown pi /home/pi/hemiola
+	fi
+	if getent group hemiola >/dev/null 2>&1; then
+		chgrp hemiola /home/pi/hemiola
+	fi
+}
+
 case "$1" in
-remove|purge)
-    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-        systemctl daemon-reload || true
-    fi
-    ;;
+remove | purge)
+	ensure_pi_settings_dir
+	if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+		systemctl daemon-reload || true
+	fi
+	;;
 esac
 
 exit 0

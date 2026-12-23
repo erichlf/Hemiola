@@ -52,6 +52,14 @@ Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the ho
 
 SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
 
+### Settings dashboard
+
+Hemiola includes a settings dashboard served by `hemiola-dashboard.service` at
+`http://<pi-ip>:8080` for viewing and changing settings and chords. Anyone who
+can reach the Pi address can read and change settings, so use it only on a
+trusted home network. See [Settings Dashboard](docs/hid.md#settings-dashboard)
+for setup, service commands, and settings details.
+
 ## Documentation
 
 - [Building Hemiola](docs/building.md): build dependencies, formatting, native,
@@ -59,7 +67,7 @@ SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
 - [Cross-compiling for Raspberry Pi](docs/cross-compiling.md): cross builds for
   64-bit Raspberry Pi OS and the Pi Zero.
 - [Setting Up HID and Running Hemiola](docs/hid.md): HID setup, deb install,
-  running as a service or in the foreground, and logs.
+  running as a service or in the foreground, logs, and the settings dashboard.
 
 ## License
 

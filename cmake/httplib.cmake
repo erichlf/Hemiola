@@ -1,0 +1,24 @@
+###### HTTPLIB ######
+set(HTTPLIB_INSTALL_DIR ${EXTERNAL_INSTALL_LOCATION}/httplib)
+set(HTTPLIB_INCLUDE_DIR ${HTTPLIB_INSTALL_DIR}/include)
+
+ExternalProject_Add(httplib
+  PREFIX ${HTTPLIB_INSTALL_DIR}
+  INSTALL_DIR ${HTTPLIB_INSTALL_DIR}
+  GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+  GIT_TAG "v0.72.0"
+  GIT_SHALLOW TRUE
+  CONFIGURE_COMMAND ""
+  BUILD_COMMAND ""
+  # CPack exports DESTDIR to preinstall; keep dependencies out of package staging.
+  INSTALL_COMMAND ${CMAKE_COMMAND} -E env DESTDIR= ${CMAKE_COMMAND} -E make_directory <INSTALL_DIR>/include
+  COMMAND ${CMAKE_COMMAND} -E env DESTDIR= ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/httplib.h <INSTALL_DIR>/include/httplib.h
+  )
+
+set(HTTPLIB_FOUND TRUE)
+set(HTTPLIB_INCLUDE_DIRS ${HTTPLIB_INCLUDE_DIR})
+set(HTTPLIB_EXTERNAL TRUE)
+
+include_directories(BEFORE SYSTEM ${HTTPLIB_INCLUDE_DIRS})
+
+list(APPEND EXTERNAL_INCLUDES PUBLIC ${HTTPLIB_INCLUDE_DIRS})

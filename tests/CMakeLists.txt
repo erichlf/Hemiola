@@ -30,6 +30,7 @@ set_target_properties(KeyMapLoaderTest
     )
 
 add_executable(HemiolaTest HemiolaTest.cpp)
+target_include_directories(HemiolaTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(HemiolaTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
 gtest_add_tests(TARGET HemiolaTest)
 set_target_properties(HemiolaTest
@@ -62,6 +63,27 @@ set_target_properties(KeyChordsTest
     CXX_STANDARD 17
     )
 
+add_executable(SettingsTest SettingsTest.cpp)
+target_link_libraries(SettingsTest hemiolalib hemiola_sanitizers GTest::GTest GTest::Main)
+gtest_add_tests(TARGET SettingsTest WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_target_properties(SettingsTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
+add_executable(DashboardTest DashboardTest.cpp)
+target_link_libraries(DashboardTest hemiola_dashboard_core hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
+add_dependencies(DashboardTest httplib)
+target_compile_definitions(DashboardTest PRIVATE
+    HEMIOLA_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    )
+gtest_add_tests(TARGET DashboardTest WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_target_properties(DashboardTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )
+
 add_executable(LoggerTest LoggerTest.cpp)
 target_link_libraries(LoggerTest hemiolalib hemiola_sanitizers GTest::GTest GTest::Main)
 gtest_add_tests(TARGET LoggerTest)
@@ -82,6 +104,7 @@ add_test(NAME InstallLayoutTest
         -DSYSCONFDIR=${CMAKE_INSTALL_FULL_SYSCONFDIR}
         -DINCLUDEDIR=${CMAKE_INSTALL_FULL_INCLUDEDIR}
         -DFULL_LIBDIR=${CMAKE_INSTALL_FULL_LIBDIR}
+        -DREL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
         -DALT_PREFIX=${HEMIOLA_ALT_PREFIX}
         -DALT_BINDIR=${HEMIOLA_ALT_PREFIX}/${CMAKE_INSTALL_BINDIR}
         -DALT_LIBDIR=${HEMIOLA_ALT_PREFIX}/${CMAKE_INSTALL_LIBDIR}

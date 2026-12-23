@@ -19,6 +19,7 @@
 */
 #include "Logger.h"
 
+#include "InternalHelpers.h"
 #include "LogLevel.h"
 #include "Settings.h"
 
@@ -46,17 +47,6 @@ using namespace hemiola;
 
 namespace
 {
-    std::string toLower ( std::string_view value )
-    {
-        std::string lowered;
-        lowered.reserve ( value.size() );
-        for ( const auto character : value ) {
-            lowered.push_back (
-                static_cast<char> ( std::tolower ( static_cast<unsigned char> ( character ) ) ) );
-        }
-        return lowered;
-    }
-
     class FallbackSink : public spdlog::sinks::base_sink<std::mutex>
     {
     public:
@@ -245,7 +235,7 @@ std::optional<level_enum> hemiola::logLevelFromName ( std::string_view name )
         { "error", level_enum::err },   { "critical", level_enum::critical },
         { "off", level_enum::off },
     };
-    const auto found = levels.find ( toLower ( name ) );
+    const auto found = levels.find ( hemiola::detail::toLower ( name ) );
     if ( found == levels.end() ) {
         return std::nullopt;
     }
@@ -256,7 +246,9 @@ void hemiola::applyLogLevelName ( std::string_view name, spdlog::logger& logger 
 {
     const auto level = logLevelFromName ( name );
     if ( !level ) {
-        logger.warn ( "Invalid log_level \"{}\"; using info", std::string ( name ) );
+        logger.warn ( "Invalid log_level \"{}\"; using {}",
+                      std::string ( name ),
+                      hemiola::kDefaultLogLevel );
         return;
     }
     logger.set_level ( *level );
@@ -272,7 +264,7 @@ void hemiola::applyLogLevelFromSettings ( spdlog::logger& logger,
             return;
         }
         if ( !node.IsScalar() ) {
-            logger.warn ( "Invalid log_level; using info" );
+            logger.warn ( "Invalid log_level; using {}", hemiola::kDefaultLogLevel );
             return;
         }
         applyLogLevelName ( node.as<std::string>(), logger );
@@ -305,7 +297,7 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSiz
     wrapped->set_pattern ( "[%t] %v" );
     auto log = std::make_shared<OverflowQueueLogger> ( wrapped, queueSize, dropped );
     spdlog::flush_every ( std::chrono::seconds ( 3 ) );
-    log->set_level ( level_enum::info );
+    log->set_level ( *logLevelFromName ( hemiola::kDefaultLogLevel ) );
     spdlog::register_logger ( log );
     m_Log = log.get();
     log->enable_backtrace ( 32 );

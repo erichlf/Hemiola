@@ -27,6 +27,7 @@
 #include "KeyboardEvents.h"
 #include "Logger.h"
 #include "Settings.h"
+#include "SettingsReload.h"
 #include "ShutdownState.h"
 #include "USBHID.h"
 #include "Utils.h"
@@ -125,6 +126,11 @@ try {
                       onError );
     hemiola.run();
 
+    SettingsWatcher watcher ( [&hemiola, &keys] ( const YAML::Node& node ) {
+        return applyReloadedSettings ( node, keys, hemiola );
+    } );
+    watcher.start();
+
     KeyboardEvents eventHandler ( keys, input );
 
     auto onEvent = [&hemiola] ( KeyReport report, unsigned int keyRep ) {
@@ -152,6 +158,7 @@ try {
         LOG ( ERROR, "Caught signal: {}", shutdownState.signal() );
     }
 
+    watcher.stop();
     eventHandler.stop();
     hemiola.stop();
     if ( captureThread.joinable() ) {
