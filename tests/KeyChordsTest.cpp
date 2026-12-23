@@ -161,6 +161,7 @@ TEST_F ( KeyChordsTest, specialNameMapsConfiguredKeys )
 TEST_F ( KeyChordsTest, defaultSpecialsUseKeyCodes )
 {
     rebuild ( "chords:\n  ab: \"ab+past\"\n" );
+    // Second build over the cached node must still use default specials
     m_KeyChords->buildMap();
 
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
