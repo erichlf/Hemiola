@@ -44,7 +44,6 @@
 #include <fstream>
 #include <iomanip>
 #include <iterator>
-#include <regex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -106,32 +105,39 @@ namespace
         return text;
     }
 
-    std::string extractToken ( const std::string& html )
-    {
-        const std::regex re ( "name=\"token\" value=\"([0-9a-f]+)\"" );
-        std::smatch match;
-        if ( std::regex_search ( html, match, re ) ) {
-            return match [1].str();
-        }
-        return "";
-    }
-
     std::string extractInputValue ( const std::string& html, const std::string& name )
     {
-        const std::regex re ( "name=\"" + name + "\" value=\"([^\"]*)\"" );
-        std::smatch match;
-        if ( std::regex_search ( html, match, re ) ) {
-            return htmlUnescape ( match [1].str() );
+        const std::string needle = "name=\"" + name + "\" value=\"";
+        const auto start = html.find ( needle );
+        if ( start == std::string::npos ) {
+            return "";
         }
-        return "";
+        const auto valueStart = start + needle.size();
+        const auto end = html.find ( '"', valueStart );
+        if ( end == std::string::npos ) {
+            return "";
+        }
+        return htmlUnescape ( html.substr ( valueStart, end - valueStart ) );
+    }
+
+    std::string extractToken ( const std::string& html )
+    {
+        return extractInputValue ( html, "token" );
     }
 
     std::vector<std::string> extractInputValues ( const std::string& html, const std::string& name )
     {
         std::vector<std::string> values;
-        const std::regex re ( "name=\"" + name + "\" value=\"([^\"]*)\"" );
-        for ( std::sregex_iterator it ( html.begin(), html.end(), re ), end; it != end; ++it ) {
-            values.push_back ( htmlUnescape ( ( *it ) [1].str() ) );
+        const std::string needle = "name=\"" + name + "\" value=\"";
+        std::size_t pos = 0;
+        while ( ( pos = html.find ( needle, pos ) ) != std::string::npos ) {
+            const auto valueStart = pos + needle.size();
+            const auto end = html.find ( '"', valueStart );
+            if ( end == std::string::npos ) {
+                break;
+            }
+            values.push_back ( htmlUnescape ( html.substr ( valueStart, end - valueStart ) ) );
+            pos = end + 1;
         }
         return values;
     }

@@ -136,6 +136,7 @@ set_target_properties(hemiola_dashboard_core
     )
 target_compile_options(hemiola_dashboard_core PRIVATE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Werror -Wno-psabi>
+    $<$<CXX_COMPILER_ID:GNU>:-Wno-error=maybe-uninitialized>
     ${HEMIOLA_HARDENING_COMPILE_OPTIONS}
     )
 

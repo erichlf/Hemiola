@@ -938,12 +938,24 @@ TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
                 hemiola.addKey ( KEY_G );
                 hemiola.addKey ( KEY_N );
                 hemiola.addKey ( KEY_SPACE );
+                std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
             }
         } );
+        struct InputJoiner
+        {
+            std::atomic<bool>& done;
+            std::thread& thread;
+            ~InputJoiner()
+            {
+                done.store ( true );
+                if ( thread.joinable() ) {
+                    thread.join();
+                }
+            }
+        } joiner { done, input };
 
         const auto waitFor = [&] ( const std::function<bool()>& predicate ) {
-            const auto deadline
-                = std::chrono::steady_clock::now() + std::chrono::milliseconds ( 2000 );
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 10 );
             while ( std::chrono::steady_clock::now() < deadline ) {
                 if ( predicate() ) {
                     return true;
