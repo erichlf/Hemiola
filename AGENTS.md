@@ -21,10 +21,11 @@ ctest --output-on-failure
 clang-format --dry-run --Werror path/to/changed.cpp
 ```
 
-The commands run in order. The configure step creates the `build` directory,
-the build step compiles the library, executable, and tests, and the test step
-runs from inside `build`. The final line checks one changed C++ file; the next
-section covers formatting in detail.
+The configure, build, and test steps run in order: the configure step creates
+the `build` directory, the build step compiles the library, executable, and
+tests, and the test step runs from inside `build`. The final line is a separate
+check you run from the repository root on a changed C++ file after the build
+and test sequence; the next section covers formatting in detail.
 
 Read [docs/building.md](docs/building.md) for build dependencies and for the
 Docker, sanitizer, Valgrind, cross build, and Debian package variants. The
@@ -105,6 +106,6 @@ pass. Treat failures in those tests as failures of the change.
 
 ## Maintenance
 
-If a change alters the build, test, or format commands in AGENTS.md, or moves
-or renames a directory named in the repo map, that same change updates
-AGENTS.md.
+If a change alters the build, test, or format commands in AGENTS.md, changes
+the pinned clang-format version, or moves or renames a directory named in the
+repo map, that same change updates AGENTS.md.
