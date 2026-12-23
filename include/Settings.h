@@ -80,8 +80,10 @@ namespace hemiola
     std::optional<std::chrono::milliseconds> parseChordThresholdMs ( std::string_view text );
 
     /*!
-     * @brief read chord_threshold_ms from settings, warning and using the 100 ms default when invalid
-     * @param load returns the loaded settings node; failures keep the default from kDefaultChordThreshold
+     * @brief read chord_threshold_ms from settings, warning and using the 100 ms default when
+     * invalid
+     * @param load returns the loaded settings node; failures keep the default from
+     * kDefaultChordThreshold
      */
     std::chrono::milliseconds chordThresholdFromSettings (
         const std::function<YAML::Node()>& load );

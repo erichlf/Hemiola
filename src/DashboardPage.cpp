@@ -56,12 +56,11 @@ namespace
     }
 }  // namespace
 
-std::string hemiola::dashboard::buildPage (
-    const SettingsForm& form,
-    const std::vector<UnknownSetting>& unknownKeys,
-    const std::string& token,
-    const std::string& effectivePath,
-    const std::string& targetPath )
+std::string hemiola::dashboard::buildPage ( const SettingsForm& form,
+                                            const std::vector<UnknownSetting>& unknownKeys,
+                                            const std::string& token,
+                                            const std::string& effectivePath,
+                                            const std::string& targetPath )
 {
     std::ostringstream html;
     html << "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Hemiola Settings</title>"
@@ -78,8 +77,8 @@ std::string hemiola::dashboard::buildPage (
     html << "<p>Save target: <code>" << htmlEscape ( targetPath ) << "</code></p>";
     html << "<form method=\"post\" action=\"/api/settings\">";
     html << "<input type=\"hidden\" name=\"token\" value=\"" << htmlEscape ( token ) << "\">";
-    html << "<p><label>log_level <input name=\"log_level\" value=\""
-         << htmlEscape ( form.logLevel ) << "\"></label></p>";
+    html << "<p><label>log_level <input name=\"log_level\" value=\"" << htmlEscape ( form.logLevel )
+         << "\"></label></p>";
     html << "<p><label>chord_threshold_ms <input name=\"chord_threshold_ms\" value=\""
          << htmlEscape ( form.threshold ) << "\"></label></p>";
     html << "<p><label>dup <input name=\"dup\" value=\"" << htmlEscape ( form.dup )

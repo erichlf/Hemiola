@@ -72,10 +72,7 @@ namespace hemiola
 
             std::filesystem::path root() const { return m_Path; }
 
-            std::filesystem::path file ( const std::string& name ) const
-            {
-                return m_Path / name;
-            }
+            std::filesystem::path file ( const std::string& name ) const { return m_Path / name; }
 
             void write ( const std::filesystem::path& path, const std::string& contents ) const
             {
@@ -88,7 +85,8 @@ namespace hemiola
                 static std::atomic<unsigned long> sequence { 0 };
                 return std::to_string (
                            std::chrono::steady_clock::now().time_since_epoch().count() )
-                       + "-" + std::to_string ( sequence.fetch_add ( 1, std::memory_order_relaxed ) );
+                       + "-"
+                       + std::to_string ( sequence.fetch_add ( 1, std::memory_order_relaxed ) );
             }
 
             std::filesystem::path m_Path;
@@ -106,12 +104,12 @@ namespace hemiola
             ~TempTree()
             {
                 std::error_code ec;
-                std::filesystem::permissions (
-                    piDir(),
-                    std::filesystem::perms::owner_all | std::filesystem::perms::group_all
-                        | std::filesystem::perms::others_all,
-                    std::filesystem::perm_options::replace,
-                    ec );
+                std::filesystem::permissions ( piDir(),
+                                               std::filesystem::perms::owner_all
+                                                   | std::filesystem::perms::group_all
+                                                   | std::filesystem::perms::others_all,
+                                               std::filesystem::perm_options::replace,
+                                               ec );
             }
 
             std::filesystem::path piDir() const { return root() / "pi"; }
@@ -133,7 +131,8 @@ namespace hemiola
             ScopedResolutionPaths ( const std::string& pi,
                                     const std::string& installed,
                                     const std::string& repo )
-                : ScopedResolutionPaths ( hemiola::settings::ResolutionPaths { pi, installed, repo } )
+                : ScopedResolutionPaths (
+                      hemiola::settings::ResolutionPaths { pi, installed, repo } )
             {}
 
             ~ScopedResolutionPaths()

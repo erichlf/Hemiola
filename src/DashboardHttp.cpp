@@ -44,21 +44,19 @@ namespace hemiola
                 : dashboard ( std::move ( keyTable ), std::move ( pathProvider ) )
             {
                 server.set_payload_max_length ( kMaxHttpPayloadBytes );
-                server.Get ( "/",
-                             [this] ( const httplib::Request&, httplib::Response& res ) {
-                                 const auto response = dashboard.handleGet();
-                                 res.set_header ( "X-Content-Type-Options", "nosniff" );
-                                 res.status = response.status;
-                                 res.set_content ( response.body, response.contentType );
-                             } );
-                server.Post (
-                    "/api/settings",
-                    [this] ( const httplib::Request& req, httplib::Response& res ) {
-                        const auto response = dashboard.handlePost ( req.body );
-                        res.set_header ( "X-Content-Type-Options", "nosniff" );
-                        res.status = response.status;
-                        res.set_content ( response.body, response.contentType );
-                    } );
+                server.Get ( "/", [this] ( const httplib::Request&, httplib::Response& res ) {
+                    const auto response = dashboard.handleGet();
+                    res.set_header ( "X-Content-Type-Options", "nosniff" );
+                    res.status = response.status;
+                    res.set_content ( response.body, response.contentType );
+                } );
+                server.Post ( "/api/settings",
+                              [this] ( const httplib::Request& req, httplib::Response& res ) {
+                                  const auto response = dashboard.handlePost ( req.body );
+                                  res.set_header ( "X-Content-Type-Options", "nosniff" );
+                                  res.status = response.status;
+                                  res.set_content ( response.body, response.contentType );
+                              } );
             }
 
             Dashboard dashboard;
@@ -67,7 +65,8 @@ namespace hemiola
 
         DashboardHttpServer::DashboardHttpServer ( std::shared_ptr<KeyTable> keyTable,
                                                    PathProvider pathProvider )
-            : m_Impl ( std::make_unique<Impl> ( std::move ( keyTable ), std::move ( pathProvider ) ) )
+            : m_Impl (
+                  std::make_unique<Impl> ( std::move ( keyTable ), std::move ( pathProvider ) ) )
         {}
 
         DashboardHttpServer::~DashboardHttpServer()

@@ -18,7 +18,6 @@
   SOFTWARE.
 */
 #include "DashboardInternal.h"
-
 #include "InternalHelpers.h"
 #include "KeyChords.h"
 #include "Logger.h"
@@ -217,9 +216,11 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
             continue;
         }
 
-        auto resolved
-            = parseChordEntry ( row.word, row.chord, keyTable, result.specialKeys,
-                                result.specialMarkers );
+        auto resolved = parseChordEntry ( row.word,
+                                          row.chord,
+                                          keyTable,
+                                          result.specialKeys,
+                                          result.specialMarkers );
         if ( !resolved.unknownCharacters.empty() ) {
             result.errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
                                       + "\"): unknown character \""
@@ -228,8 +229,8 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
         }
         if ( !resolved.unknownSpecials.empty() ) {
             result.errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                      + "\"): unknown special \""
-                                      + resolved.unknownSpecials.front() + "\"" );
+                                      + "\"): unknown special \"" + resolved.unknownSpecials.front()
+                                      + "\"" );
             continue;
         }
 
@@ -246,15 +247,14 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
             keptAny = true;
             if ( !candidate.clashesWith.empty() ) {
                 result.warnings.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                            + "\"): chord \"" + row.chord + "\" clashes with word \""
-                                            + candidate.clashesWith
+                                            + "\"): chord \"" + row.chord
+                                            + "\" clashes with word \"" + candidate.clashesWith
                                             + "\"; the earlier word wins" );
             }
         }
         if ( !keptAny ) {
-            result.errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                      + "\"): chord \"" + row.chord
-                                      + "\" resolves to fewer than two distinct keys" );
+            result.errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word + "\"): chord \""
+                                      + row.chord + "\" resolves to fewer than two distinct keys" );
         }
     }
     return result;

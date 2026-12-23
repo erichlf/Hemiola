@@ -43,19 +43,13 @@ try {
     hemiola::dashboard::DashboardHttpServer server ( keys );
 
     if ( !server.bindToPort ( kDashboardHost, kDashboardPort ) ) {
-        LOG ( ERROR,
-              "Failed to bind hemiola-dashboard to {}:{}",
-              kDashboardHost,
-              kDashboardPort );
+        LOG ( ERROR, "Failed to bind hemiola-dashboard to {}:{}", kDashboardHost, kDashboardPort );
         return EXIT_FAILURE;
     }
     LOG ( INFO, "Starting hemiola-dashboard on {}:{}", kDashboardHost, kDashboardPort );
     LOG ( INFO, "hemiola-dashboard listening at http://<pi-ip>:{}", kDashboardPort );
     if ( !server.listenAfterBind() ) {
-        LOG ( ERROR,
-              "hemiola-dashboard listen failed on {}:{}",
-              kDashboardHost,
-              kDashboardPort );
+        LOG ( ERROR, "hemiola-dashboard listen failed on {}:{}", kDashboardHost, kDashboardPort );
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

@@ -700,10 +700,11 @@ TEST ( DashboardTest, logLevelRestartWarningNormalizesInvalidLoadedValue )
         auto form = shippedFormFromPage ( page.body );
         form.logLevel = testCase.submitted;
 
-        const auto response = dashboard.handlePost ( formEncode ( extractToken ( page.body ), form ) );
+        const auto response
+            = dashboard.handlePost ( formEncode ( extractToken ( page.body ), form ) );
         ASSERT_EQ ( response.status, 200 ) << response.body;
-        const bool warned = response.body.find ( "sudo systemctl restart hemiola.service" )
-                            != std::string::npos;
+        const bool warned
+            = response.body.find ( "sudo systemctl restart hemiola.service" ) != std::string::npos;
         EXPECT_EQ ( warned, testCase.expectWarning ) << response.body;
     }
 }
@@ -1069,8 +1070,7 @@ TEST ( DashboardTest, httpServerAcceptsBrowserSizedFormBodySetsNosniffAndRejects
     const auto form = shippedFormFromPage ( page->body );
     const auto body = formEncode ( token, form );
     ASSERT_GT ( body.size(), 8192u );
-    const auto saved
-        = client.Post ( "/api/settings", body, "application/x-www-form-urlencoded" );
+    const auto saved = client.Post ( "/api/settings", body, "application/x-www-form-urlencoded" );
     ASSERT_TRUE ( saved ) << static_cast<int> ( saved.error() );
     EXPECT_EQ ( saved->status, 200 ) << saved->body;
     EXPECT_EQ ( saved->get_header_value ( "X-Content-Type-Options" ), "nosniff" );
@@ -1110,9 +1110,11 @@ TEST ( DashboardTest, parseFormFieldsAndValidateFormShareChordRules )
     EXPECT_EQ ( result.effectiveMap.size(), 2u );
     auto warningText = result.warnings;
     const auto hasWarning = [&warningText] ( const std::string& text ) {
-        return std::any_of ( warningText.begin(), warningText.end(), [&text] ( const auto& warning ) {
-            return warning.find ( text ) != std::string::npos;
-        } );
+        return std::any_of ( warningText.begin(),
+                             warningText.end(),
+                             [&text] ( const auto& warning ) {
+                                 return warning.find ( text ) != std::string::npos;
+                             } );
     };
     EXPECT_TRUE ( hasWarning ( "clashes with word \"begin\"" ) );
     EXPECT_TRUE ( hasWarning ( "fewer than two distinct keys" ) );

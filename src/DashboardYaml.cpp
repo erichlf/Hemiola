@@ -18,7 +18,6 @@
   SOFTWARE.
 */
 #include "DashboardInternal.h"
-
 #include "InternalHelpers.h"
 #include "KeyChords.h"
 #include "Settings.h"
@@ -36,7 +35,8 @@ namespace
     // the shipped-config round-trip test derives its expectations from the file.
     std::string logCommentBlock()
     {
-        return "# Log level: trace, debug, info, warn, error, critical, or off (case-insensitive).\n"
+        return "# Log level: trace, debug, info, warn, error, critical, or off "
+               "(case-insensitive).\n"
                "# Defaults to "
                + std::string ( hemiola::kDefaultLogLevel )
                + " when missing, unreadable, or invalid.\n";
@@ -143,8 +143,8 @@ std::string hemiola::dashboard::Dashboard::writeSettingsFile (
             }
             const auto value = it->second;
             if ( value && value.IsScalar() ) {
-                out += emitYamlScalar ( key ) + ": "
-                       + emitYamlScalar ( yamlScalarOrDump ( value ) ) + "\n";
+                out += emitYamlScalar ( key ) + ": " + emitYamlScalar ( yamlScalarOrDump ( value ) )
+                       + "\n";
             } else {
                 out += emitYamlScalar ( key ) + ":\n";
                 out += indentDump ( YAML::Dump ( value ), "  " );

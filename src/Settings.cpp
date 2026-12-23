@@ -64,7 +64,8 @@ namespace
         if ( !candidates.pi.empty() && hemiola::detail::fileExists ( candidates.pi ) ) {
             return candidates.pi;
         }
-        if ( !candidates.installed.empty() && hemiola::detail::fileExists ( candidates.installed ) ) {
+        if ( !candidates.installed.empty()
+             && hemiola::detail::fileExists ( candidates.installed ) ) {
             return candidates.installed;
         }
         return candidates.repo;

@@ -227,7 +227,7 @@ std::optional<std::string> hemiola::dashboard::Dashboard::makeToken (
 }
 
 std::optional<hemiola::dashboard::Dashboard::DiskSnapshot>
-hemiola::dashboard::Dashboard::currentDiskSnapshot() const
+    hemiola::dashboard::Dashboard::currentDiskSnapshot() const
 {
     DiskSnapshot snapshot;
     const auto paths = resolvePaths();
@@ -408,8 +408,9 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
     }
 
     Response response;
-    response.body
-        = buildResultPage ( "Settings Saved", warnings, "Saved settings to " + current->targetPath );
+    response.body = buildResultPage ( "Settings Saved",
+                                      warnings,
+                                      "Saved settings to " + current->targetPath );
     LOG ( INFO, "Saved settings to {}", current->targetPath );
     return response;
 }
