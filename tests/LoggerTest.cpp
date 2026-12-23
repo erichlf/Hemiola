@@ -17,6 +17,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
+#include "../src/OverflowCount.h"
 #include "Logger.h"
 
 #include <gtest/gtest.h>
@@ -27,6 +28,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <mutex>
 #include <regex>
@@ -113,6 +115,59 @@ namespace
         std::vector<Entry> m_Entries;
     };
 
+    class OrderingSink : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        void waitUntilBlocked()
+        {
+            std::unique_lock<std::mutex> lock ( m_StateMutex );
+            const bool blocked = m_Cv.wait_for ( lock, std::chrono::seconds ( 5 ), [this] {
+                return m_FirstEntrySeen;
+            } );
+            ASSERT_TRUE ( blocked );
+        }
+
+        void release()
+        {
+            {
+                std::lock_guard<std::mutex> lock ( m_StateMutex );
+                m_Released = true;
+            }
+            m_Cv.notify_all();
+        }
+
+        std::vector<std::string> events() const
+        {
+            std::lock_guard<std::mutex> lock ( m_StateMutex );
+            return m_Events;
+        }
+
+    protected:
+        void sink_it_ ( const spdlog::details::log_msg& msg ) override
+        {
+            std::unique_lock<std::mutex> lock ( m_StateMutex );
+            m_Events.emplace_back ( msg.payload.data(), msg.payload.size() );
+            if ( !m_FirstEntrySeen ) {
+                m_FirstEntrySeen = true;
+                m_Cv.notify_all();
+                m_Cv.wait ( lock, [this] { return m_Released; } );
+            }
+        }
+
+        void flush_() override
+        {
+            std::lock_guard<std::mutex> lock ( m_StateMutex );
+            m_Events.emplace_back ( "flush" );
+        }
+
+    private:
+        mutable std::mutex m_StateMutex;
+        std::condition_variable m_Cv;
+        bool m_FirstEntrySeen = false;
+        bool m_Released = false;
+        std::vector<std::string> m_Events;
+    };
+
     class ThrowingSink : public spdlog::sinks::base_sink<std::mutex>
     {
     protected:
@@ -122,6 +177,20 @@ namespace
         }
 
         void flush_() override {}
+    };
+
+    class ThrowingFormatter : public spdlog::formatter
+    {
+    public:
+        void format ( const spdlog::details::log_msg&, spdlog::memory_buf_t& ) override
+        {
+            throw std::runtime_error ( "format failed" );
+        }
+
+        std::unique_ptr<spdlog::formatter> clone() const override
+        {
+            return std::make_unique<ThrowingFormatter>();
+        }
     };
 
     struct NonStdException
@@ -313,9 +382,9 @@ TEST ( LoggerTest, queueOverflowReportsDropSummary )
     }
     sink->release();
     const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
-    while ( spdlog::thread_pool()->queue_size() != 0 ) {
+    while ( sink->entries().size() < 5 ) {
         ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
-            << "worker did not drain the queue";
+            << "worker did not drain queued records";
         std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
     }
     spdlog::set_level ( spdlog::level::off );
@@ -333,4 +402,214 @@ TEST ( LoggerTest, queueOverflowReportsDropSummary )
     ASSERT_EQ ( summaries.size(), 1u );
     EXPECT_NE ( summaries [0].message.find ( "Logger queue overflow" ), std::string::npos );
     EXPECT_NE ( summaries [0].message.find ( "2 record(s)" ), std::string::npos );
+}
+
+TEST ( LoggerTest, secondConstructionKeepsFirstLoggerUsable )
+{
+    auto firstSink = std::make_shared<RecordingSink>();
+    hemiola::Logger first ( firstSink, 4 );
+
+    auto secondSink = std::make_shared<RecordingSink>();
+    EXPECT_THROW ( hemiola::Logger second ( secondSink, 4 ), std::exception );
+
+    LOG ( INFO, "still works" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    ASSERT_EQ ( firstSink->messages().size(), 1u );
+    EXPECT_NE ( firstSink->messages() [0].find ( "still works" ), std::string::npos );
+}
+
+TEST ( LoggerTest, concurrentConstructionKeepsWinnerUsable )
+{
+    auto sink1 = std::make_shared<RecordingSink>();
+    auto sink2 = std::make_shared<RecordingSink>();
+    std::mutex mutex;
+    std::condition_variable cv;
+    int finished = 0;
+    bool release = false;
+    auto construct = [&] ( std::shared_ptr<RecordingSink> sink ) {
+        try {
+            hemiola::Logger logger ( std::move ( sink ), 4 );
+            std::unique_lock<std::mutex> lock ( mutex );
+            ++finished;
+            cv.notify_all();
+            cv.wait ( lock, [&release] { return release; } );
+        } catch ( const std::exception& ) {
+            std::lock_guard<std::mutex> lock ( mutex );
+            ++finished;
+            cv.notify_all();
+        }
+    };
+
+    std::thread first ( construct, sink1 );
+    std::thread second ( construct, sink2 );
+    {
+        std::unique_lock<std::mutex> lock ( mutex );
+        ASSERT_TRUE ( cv.wait_for ( lock, std::chrono::seconds ( 5 ), [&finished] {
+            return finished == 2;
+        } ) );
+    }
+    LOG ( INFO, "after concurrent construction" );
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+    {
+        std::lock_guard<std::mutex> lock ( mutex );
+        release = true;
+    }
+    cv.notify_all();
+    first.join();
+    second.join();
+
+    const bool delivered = !sink1->messages().empty() || !sink2->messages().empty();
+    EXPECT_TRUE ( delivered );
+}
+
+TEST ( LoggerTest, flushEvictionDoesNotInflateDroppedCount )
+{
+    auto sink = std::make_shared<BlockingSink>();
+    hemiola::Logger logger ( sink, 4 );
+    LOG ( INFO, "first" );
+    sink->waitUntilBlocked();
+    for ( int i = 0; i < 3; ++i ) {
+        LOG ( INFO, "queued" );
+    }
+    spdlog::default_logger()->flush();
+    for ( int i = 0; i < 4; ++i ) {
+        LOG ( INFO, "later" );
+    }
+    sink->release();
+
+    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
+    while ( sink->entries().size() < 5 ) {
+        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
+            << "worker did not drain queued records";
+        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
+    }
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    std::vector<BlockingSink::Entry> summaries;
+    for ( const auto& entry : sink->entries() ) {
+        if ( entry.level == spdlog::level::warn ) {
+            summaries.push_back ( entry );
+        }
+    }
+    ASSERT_EQ ( summaries.size(), 1u );
+    EXPECT_NE ( summaries [0].message.find ( "3 record(s)" ), std::string::npos );
+}
+
+TEST ( LoggerTest, otherLoggerDropsAreNotReported )
+{
+    auto hemiolaSink = std::make_shared<RecordingSink>();
+    hemiola::Logger logger ( hemiolaSink, 4 );
+    if ( !spdlog::thread_pool() ) {
+        spdlog::init_thread_pool ( 4, 1 );
+    }
+    auto otherSink = std::make_shared<BlockingSink>();
+    auto other
+        = std::make_shared<spdlog::async_logger> ( "other",
+                                                   otherSink,
+                                                   spdlog::thread_pool(),
+                                                   spdlog::async_overflow_policy::overrun_oldest );
+    spdlog::register_logger ( other );
+    other->log ( spdlog::level::info, "other first" );
+    otherSink->waitUntilBlocked();
+    for ( int i = 0; i < 6; ++i ) {
+        other->log ( spdlog::level::info, "other queued" );
+    }
+    otherSink->release();
+
+    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
+    while ( otherSink->entries().size() < 5 ) {
+        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
+            << "other worker did not drain queued records";
+        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
+    }
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    bool reported = false;
+    for ( const auto& message : hemiolaSink->messages() ) {
+        reported = reported || message.find ( "Logger queue overflow" ) != std::string::npos;
+    }
+    EXPECT_FALSE ( reported );
+}
+
+TEST ( LoggerTest, formattingFailureWritesRawSummaryToStderr )
+{
+    StderrGuard guard;
+    ASSERT_TRUE ( guard.capturing() );
+
+    auto sink = std::make_shared<BlockingSink>();
+    hemiola::Logger logger ( sink, 4 );
+    LOG ( INFO, "first" );
+    sink->waitUntilBlocked();
+    for ( int i = 0; i < 6; ++i ) {
+        LOG ( INFO, "queued" );
+    }
+    sink->release();
+
+    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
+    while ( sink->entries().size() < 5 ) {
+        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
+            << "worker did not drain queued records";
+        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
+    }
+    spdlog::default_logger()->sinks() [0]->set_formatter ( std::make_unique<ThrowingFormatter>() );
+    spdlog::default_logger()->flush();
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    const auto captured = guard.read();
+    EXPECT_NE ( captured.find ( "Logger queue overflow" ), std::string::npos );
+    EXPECT_NE ( captured.find ( "2 record(s)" ), std::string::npos );
+}
+
+TEST ( LoggerTest, overflowSummaryWrittenBeforeInnerFlush )
+{
+    auto sink = std::make_shared<OrderingSink>();
+    hemiola::Logger logger ( sink, 4 );
+    LOG ( INFO, "first" );
+    sink->waitUntilBlocked();
+    for ( int i = 0; i < 6; ++i ) {
+        LOG ( INFO, "queued" );
+    }
+    sink->release();
+    spdlog::default_logger()->flush();
+    spdlog::shutdown();
+
+    const auto events = sink->events();
+    std::size_t summaryIndex = events.size();
+    std::size_t flushIndex = events.size();
+    for ( std::size_t i = 0; i < events.size(); ++i ) {
+        if ( events [i].find ( "Logger queue overflow" ) != std::string::npos ) {
+            summaryIndex = i;
+        }
+        if ( events [i] == "flush" ) {
+            flushIndex = i;
+        }
+    }
+    ASSERT_LT ( summaryIndex, events.size() );
+    ASSERT_LT ( flushIndex, events.size() );
+    EXPECT_LT ( summaryIndex, flushIndex );
+}
+
+TEST ( LoggerTest, destructorDrainsQueuedRecords )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    {
+        hemiola::Logger logger ( sink, 4 );
+        for ( int i = 0; i < 20; ++i ) {
+            LOG ( INFO, "queued {}", i );
+        }
+    }
+    EXPECT_FALSE ( sink->messages().empty() );
+}
+
+TEST ( LoggerTest, wrapAwareUnsignedDelta )
+{
+    EXPECT_EQ ( hemiola::detail::overrunDelta<std::uint8_t> ( 1, 255 ), 2 );
+    EXPECT_EQ ( hemiola::detail::overrunDelta<std::uint8_t> ( 255, 255 ), 0 );
+    EXPECT_EQ ( hemiola::detail::overrunDelta<std::size_t> ( 5, 5 ), 0 );
 }
