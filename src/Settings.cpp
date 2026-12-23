@@ -22,7 +22,15 @@
 #include "Logger.h"
 
 #include <fstream>
+#include <mutex>
+#include <optional>
 #include <string>
+
+namespace
+{
+    std::mutex cacheMutex;
+    std::optional<YAML::Node> cachedSettings;
+}
 
 std::string hemiola::settings::path()
 {
@@ -35,7 +43,17 @@ std::string hemiola::settings::path()
 
 YAML::Node hemiola::settings::load()
 {
-    return YAML::LoadFile ( path() );
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    if ( !cachedSettings ) {
+        cachedSettings = YAML::LoadFile ( path() );
+    }
+    return *cachedSettings;
+}
+
+void hemiola::settings::resetCache()
+{
+    std::lock_guard<std::mutex> lock { cacheMutex };
+    cachedSettings.reset();
 }
 
 std::chrono::milliseconds hemiola::chordThresholdFromSettings (

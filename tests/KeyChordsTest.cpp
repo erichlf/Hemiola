@@ -21,6 +21,7 @@
 #include "KeyTable.h"
 #include "Logger.h"
 #include "TempConfig.h"
+#include "../src/Settings.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>
@@ -160,6 +161,7 @@ TEST_F ( KeyChordsTest, specialNameMapsConfiguredKeys )
 TEST_F ( KeyChordsTest, defaultSpecialsUseKeyCodes )
 {
     rebuild ( "chords:\n  ab: \"ab+past\"\n" );
+    m_KeyChords->buildMap();
 
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_EQUAL ), "dup" );
     EXPECT_EQ ( m_KeyChords->specialName ( KEY_SEMICOLON ), "plural" );
@@ -249,6 +251,7 @@ TEST_F ( KeyChordsTest, missingSettingsFileUsesDefaultsAndWarns )
     } emptyDir;
 
     configure();
+    hemiola::settings::resetCache();
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
@@ -303,6 +306,44 @@ TEST_F ( KeyChordsTest, rebuildAfterFailureUsesDefaults )
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
+TEST_F ( KeyChordsTest, settingsLoadCachesSuccessUntilReset )
+{
+    TempConfig config { "chord_threshold_ms: 75\nchords:\n  begin: bg\n" };
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 75 );
+
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: 125\nchords:\n  begin: bgn\n";
+    }
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 75 );
+    {
+        hemiola::KeyChords chords { std::make_shared<hemiola::KeyTable>() };
+        chords.buildMap();
+        EXPECT_EQ ( chords.getWord ( "bg" ), "begin" );
+    }
+
+    hemiola::settings::resetCache();
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 125 );
+    {
+        hemiola::KeyChords chords { std::make_shared<hemiola::KeyTable>() };
+        chords.buildMap();
+        EXPECT_EQ ( chords.getWord ( "bg" ), "bg" );
+    }
+
+    hemiola::settings::resetCache();
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: [unclosed\n";
+    }
+    EXPECT_THROW ( hemiola::settings::load(), YAML::Exception );
+
+    {
+        std::ofstream out { "config/settings.yml" };
+        out << "chord_threshold_ms: 150\n";
+    }
+    EXPECT_EQ ( hemiola::settings::load() ["chord_threshold_ms"].as<int>(), 150 );
+}
+
 TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
 {
     struct RestoreCwd
@@ -315,6 +356,7 @@ TEST_F ( KeyChordsTest, loadsSettingsFromRelativeFallback )
 
     auto keyTable = std::make_shared<hemiola::KeyTable>();
     hemiola::KeyChords chords ( keyTable );
+    hemiola::settings::resetCache();
     chords.buildMap();
 
     EXPECT_EQ ( chords.getWord ( "hem" ), "hemiola" );

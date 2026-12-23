@@ -31,6 +31,7 @@ namespace hemiola
     {
         std::string path();
         YAML::Node load();
+        void resetCache();
     }
 
     /*!

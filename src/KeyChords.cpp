@@ -70,7 +70,7 @@ hemiola::KeyChords::KeyChords ( std::shared_ptr<KeyTable> keyTable )
 void hemiola::KeyChords::buildMap()
 {
     try {
-        auto config = settings::load();
+        const auto config = settings::load();
 
         for ( std::size_t i = 0; i < SPECIALS.size(); ++i ) {
             const auto& special = SPECIALS [i];
