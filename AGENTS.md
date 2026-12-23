@@ -39,9 +39,10 @@ between runs so the dependencies stay cached.
 
 ## Formatting
 
-Hemiola pins clang-format 22.1.5. Format changed C++ files with that version
-before committing. CI and the Docker image use the same version, so a newer or
-older clang-format can disagree with the check.
+Hemiola pins clang-format 22.1.5, and the Docker image installs the same
+version. Format changed C++ files with that version before committing. CI does
+not run clang-format or check formatting, so run the local check before you
+commit.
 
 Install the pinned version as described in the
 [Formatting section of docs/building.md](docs/building.md#formatting). Activate
@@ -63,7 +64,7 @@ Run the check on every changed C++ file before you commit. The check exits
 nonzero when a file needs formatting. Formatting catches style failures before
 the build and test steps, so run it as part of the normal edit cycle.
 
-## Repo map
+## Repository map
 
 The repository has these top level directories:
 
@@ -107,5 +108,6 @@ pass. Treat failures in those tests as failures of the change.
 ## Maintenance
 
 If a change alters the build, test, or format commands in AGENTS.md, changes
-the pinned clang-format version, or moves or renames a directory named in the
-repo map, that same change updates AGENTS.md.
+the documented commands in docs/building.md or the pinned clang-format version,
+adds a top-level directory, or moves or renames a directory named in the
+repository map, that same change updates AGENTS.md.
