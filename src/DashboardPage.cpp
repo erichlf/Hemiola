@@ -91,7 +91,8 @@ std::string hemiola::dashboard::buildPage ( const SettingsForm& form,
     html << "<p><label>Search <input id=\"search\" type=\"search\" "
             "oninput=\"filterRows()\" "
             "onkeydown=\"if(event.key==='Enter'){event.preventDefault();}\"></label>"
-            " <button type=\"button\" id=\"add-row\" onclick=\"addRow()\">Add row</button></p>";
+            " <button type=\"button\" id=\"add-row\" onclick=\"addRow()\">Add row</button>"
+            " <button type=\"submit\">Save</button></p>";
     html << "<table id=\"chords\"><thead><tr><th>Word</th><th>Chord</th><th></th></tr></thead>"
             "<tbody>";
     for ( const auto& row : form.chords ) {
@@ -122,7 +123,7 @@ std::string hemiola::dashboard::buildPage ( const SettingsForm& form,
             "var tr=document.createElement('tr');tr.className='chord-row';"
             "tr.innerHTML='<td><input name=\"word\"></td><td><input name=\"chord\"></td>"
             "<td><button type=\"button\" onclick=\"removeRow(this)\">Delete</button></td>';"
-            "t.appendChild(tr);}"
+            "t.prepend(tr);}"
             "function removeRow(b){b.closest('tr').remove();}"
             "</script>";
     html << "</body></html>";

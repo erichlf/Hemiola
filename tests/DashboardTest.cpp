@@ -869,6 +869,60 @@ TEST ( DashboardTest, searchInputSuppressesImplicitFormSubmissionOnEnter )
     EXPECT_NE ( searchTag.find ( "preventDefault" ), std::string::npos ) << searchTag;
 }
 
+TEST ( DashboardTest, saveButtonIsRenderedNextToAddRowAndAtBottom )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), baseConfig() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+
+    const auto addPos = page.body.find ( "id=\"add-row\"" );
+    ASSERT_NE ( addPos, std::string::npos );
+    const auto paragraphStart = page.body.rfind ( "<p>", addPos );
+    const auto paragraphEnd = page.body.find ( "</p>", addPos );
+    ASSERT_NE ( paragraphStart, std::string::npos );
+    ASSERT_NE ( paragraphEnd, std::string::npos );
+    const auto addParagraph = page.body.substr ( paragraphStart, paragraphEnd - paragraphStart );
+    EXPECT_NE ( addParagraph.find ( "type=\"submit\"" ), std::string::npos ) << addParagraph;
+    EXPECT_NE ( addParagraph.find ( ">Save<" ), std::string::npos ) << addParagraph;
+
+    const auto tableEnd = page.body.find ( "</table>" );
+    ASSERT_NE ( tableEnd, std::string::npos );
+    const auto bottomSave = page.body.find ( "id=\"save\"", tableEnd );
+    ASSERT_NE ( bottomSave, std::string::npos );
+    const auto bottomStart = page.body.rfind ( "<button", bottomSave );
+    const auto bottomEnd = page.body.find ( "</button>", bottomSave );
+    ASSERT_NE ( bottomStart, std::string::npos );
+    ASSERT_NE ( bottomEnd, std::string::npos );
+    const auto bottomButton
+        = page.body.substr ( bottomStart, bottomEnd - bottomStart + std::strlen ( "</button>" ) );
+    EXPECT_NE ( bottomButton.find ( "type=\"submit\"" ), std::string::npos ) << bottomButton;
+    EXPECT_NE ( bottomButton.find ( ">Save<" ), std::string::npos ) << bottomButton;
+}
+
+TEST ( DashboardTest, addRowInsertsNewChordRowAtTop )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), baseConfig() );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+
+    const auto addRowStart = page.body.find ( "function addRow()" );
+    ASSERT_NE ( addRowStart, std::string::npos );
+    const auto nextFunction = page.body.find ( "function removeRow", addRowStart );
+    ASSERT_NE ( nextFunction, std::string::npos );
+    const auto addRowFn = page.body.substr ( addRowStart, nextFunction - addRowStart );
+    const bool insertsAtTop = addRowFn.find ( ".prepend(" ) != std::string::npos
+                              || ( addRowFn.find ( ".insertBefore(" ) != std::string::npos
+                                   && addRowFn.find ( "firstChild" ) != std::string::npos );
+    EXPECT_TRUE ( insertsAtTop ) << addRowFn;
+    EXPECT_EQ ( addRowFn.find ( "appendChild" ), std::string::npos ) << addRowFn;
+}
+
 TEST ( DashboardTest, unknownTopLevelKeysArePreservedAfterKnownKeysInLoadedOrder )
 {
     TempTree tree;
