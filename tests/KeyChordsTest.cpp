@@ -17,11 +17,11 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
+#include "../src/Settings.h"
 #include "KeyChords.h"
 #include "KeyTable.h"
 #include "Logger.h"
 #include "TempConfig.h"
-#include "../src/Settings.h"
 
 #include <gtest/gtest.h>
 #include <spdlog/sinks/base_sink.h>
