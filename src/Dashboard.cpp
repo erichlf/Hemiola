@@ -173,12 +173,25 @@ hemiola::dashboard::Dashboard::LoadedPage hemiola::dashboard::Dashboard::loadPag
     page.form.past = specialValues [2];
 
     const auto chordsNode = node ["chords"];
-    if ( chordsNode && chordsNode.IsMap() ) {
+    if ( chordsNode ) {
+        if ( !chordsNode.IsMap() ) {
+            page.error = "Invalid chords in " + page.effectivePath + ": expected a map";
+            return page;
+        }
         for ( auto it = chordsNode.begin(); it != chordsNode.end(); ++it ) {
             const auto key = it->first;
             const auto value = it->second;
-            if ( key.IsScalar() && value.IsScalar() ) {
+            if ( !key.IsScalar() || !value.IsScalar() ) {
+                page.error
+                    = "Invalid chords in " + page.effectivePath
+                      + ": nested or non-scalar chord entries are not supported";
+                return page;
+            }
+            try {
                 page.form.chords.push_back ( { key.as<std::string>(), value.as<std::string>() } );
+            } catch ( const std::exception& exc ) {
+                page.error = "Invalid chords in " + page.effectivePath + ": " + exc.what();
+                return page;
             }
         }
     }
@@ -243,20 +256,29 @@ std::optional<hemiola::dashboard::Dashboard::DiskSnapshot>
     return snapshot;
 }
 
-bool hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPath,
-                                                     const std::string& contents,
-                                                     std::string& error ) const
+hemiola::dashboard::Dashboard::SaveOutcome
+    hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPath,
+                                                    const std::string& contents,
+                                                    const std::string& expectedToken,
+                                                    std::string& error ) const
 {
     const auto path = std::filesystem::path ( targetPath );
     const auto directory = path.parent_path();
     if ( directory.empty() ) {
         error = "Save directory is missing: " + targetPath;
-        return false;
+        return SaveOutcome::Error;
     }
     std::error_code ec;
     if ( !std::filesystem::is_directory ( directory, ec ) ) {
         error = "Save directory is missing: " + directory.string();
-        return false;
+        return SaveOutcome::Error;
+    }
+
+    const int dirFd = ::open ( directory.c_str(), O_RDONLY | O_DIRECTORY );
+    if ( dirFd < 0 ) {
+        error = "Cannot open save directory " + directory.string() + ": "
+                + std::strerror ( errno );
+        return SaveOutcome::Error;
     }
 
     const auto base = path.filename().string().empty() ? std::string ( "settings.yml" )
@@ -276,7 +298,8 @@ bool hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPa
     if ( fd < 0 ) {
         error = "Cannot write to save directory " + directory.string() + ": "
                 + std::strerror ( errno );
-        return false;
+        ::close ( dirFd );
+        return SaveOutcome::Error;
     }
 
     auto fail = [&] ( const std::string& reason ) {
@@ -286,7 +309,8 @@ bool hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPa
             fd = -1;
         }
         ::unlink ( tempPath.c_str() );
-        return false;
+        ::close ( dirFd );
+        return SaveOutcome::Error;
     };
 
     if ( ::fchmod ( fd, 0660 ) != 0 ) {
@@ -304,10 +328,31 @@ bool hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPa
         return fail ( reason );
     }
     fd = -1;
+
+    // Recheck the expected snapshot immediately before the rename so a hand edit or
+    // another tab save that lands after the initial token check is not overwritten.
+    const auto latest = currentDiskSnapshot();
+    if ( !latest || latest->targetPath != targetPath || latest->token != expectedToken ) {
+        ::unlink ( tempPath.c_str() );
+        ::close ( dirFd );
+        error = "Settings changed on disk. Reload the page before saving.";
+        return SaveOutcome::Stale;
+    }
     if ( ::rename ( tempPath.c_str(), targetPath.c_str() ) != 0 ) {
         return fail ( std::strerror ( errno ) );
     }
-    return true;
+    if ( ::fsync ( dirFd ) != 0 ) {
+        const auto reason = std::strerror ( errno );
+        ::close ( dirFd );
+        error = "Failed to write " + targetPath + " in " + directory.string() + ": " + reason;
+        return SaveOutcome::Error;
+    }
+    if ( ::close ( dirFd ) != 0 ) {
+        error = "Failed to write " + targetPath + " in " + directory.string() + ": "
+                + std::strerror ( errno );
+        return SaveOutcome::Error;
+    }
+    return SaveOutcome::Saved;
 }
 
 hemiola::dashboard::Response hemiola::dashboard::Dashboard::handleGet()
@@ -399,7 +444,16 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
 
     const auto contents = writeSettingsFile ( parsed.form, effectiveNode );
     std::string saveError;
-    if ( !saveAtomically ( current->targetPath, contents, saveError ) ) {
+    const auto outcome
+        = saveAtomically ( current->targetPath, contents, current->token, saveError );
+    if ( outcome == SaveOutcome::Stale ) {
+        Response response;
+        response.status = 409;
+        response.body = buildResultPage ( "Settings Changed", warnings, saveError );
+        LOG ( WARN, "Settings save refused: stale version token at commit" );
+        return response;
+    }
+    if ( outcome != SaveOutcome::Saved ) {
         Response response;
         response.status = 500;
         response.body = buildResultPage ( "Settings Save Failed", warnings, saveError );

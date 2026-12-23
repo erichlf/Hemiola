@@ -147,6 +147,7 @@ require_content "usr/share/man/man1/hemiola.1.gz"
 require_content "usr/share/man/man1/hemiola_usb.1.gz"
 require_content "usr/share/doc/hemiola/copyright"
 require_content "usr/share/doc/hemiola/changelog.Debian.gz"
+require_content "usr/share/lintian/overrides/hemiola"
 
 control_dir="$tmp/control"
 dpkg-deb --control "$deb" "$control_dir"

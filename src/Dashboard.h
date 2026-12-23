@@ -100,6 +100,13 @@ namespace hemiola
                 std::string targetPath;
             };
 
+            enum class SaveOutcome
+            {
+                Saved,
+                Stale,
+                Error,
+            };
+
             SettingsPaths resolvePaths() const;
             LoadedPage loadPage();
 
@@ -117,9 +124,10 @@ namespace hemiola
 
             std::string writeSettingsFile ( const SettingsForm& form,
                                             const YAML::Node& effectiveNode ) const;
-            bool saveAtomically ( const std::string& targetPath,
-                                  const std::string& contents,
-                                  std::string& error ) const;
+            SaveOutcome saveAtomically ( const std::string& targetPath,
+                                         const std::string& contents,
+                                         const std::string& expectedToken,
+                                         std::string& error ) const;
 
             std::shared_ptr<KeyTable> m_KeyTable;
             PathProvider m_PathProvider;

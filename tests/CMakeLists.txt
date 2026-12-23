@@ -30,6 +30,7 @@ set_target_properties(KeyMapLoaderTest
     )
 
 add_executable(HemiolaTest HemiolaTest.cpp)
+target_include_directories(HemiolaTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(HemiolaTest fakes hemiolalib hemiola_sanitizers GTest::GTest GTest::Main -no-pie)
 gtest_add_tests(TARGET HemiolaTest)
 set_target_properties(HemiolaTest

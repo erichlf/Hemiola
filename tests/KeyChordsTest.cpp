@@ -209,19 +209,44 @@ TEST_F ( KeyChordsTest, rebuildReplacesTemporaryConfig )
     EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "begun" );
 }
 
-TEST_F ( KeyChordsTest, unresolvedMarkerResolvesWithoutAsciiKeyCode )
+TEST_F ( KeyChordsTest, unmappedMarkerFailsBuildAndKeepsLastGoodMap )
 {
     hemiola::CharMap layout;
     layout [KEY_COMMA] = ";";
     auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
     ASSERT_EQ ( keyTable->getKeyCode ( "," ), KEY_RESERVED );
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    ASSERT_TRUE ( chords->buildMap (
+        YAML::Load ( "past: \";\"\nplural: \"=\"\nchords:\n  begin: bg\n" ) ) );
 
-    rebuild ( "past: \",\"\nchords:\n  begin: bg\n  began: \"bg + past\"\n", keyTable );
+    EXPECT_FALSE (
+        chords->buildMap ( YAML::Load ( "past: \",\"\nchords:\n  begin: other\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+    EXPECT_EQ ( chords->specialName ( KEY_SEMICOLON ), "past" );
+}
 
-    EXPECT_EQ ( m_KeyChords->getWord ( "bg," ), "began" );
-    EXPECT_EQ ( m_KeyChords->getWord ( "bg+past" ), "began" );
-    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_Z ).empty() );
-    EXPECT_TRUE ( m_KeyChords->specialName ( KEY_COMMA ).empty() );
+TEST_F ( KeyChordsTest, buildMapFromNodeRejectsUnknownCharactersAndSpecials )
+{
+    rebuild ( "chords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: b#\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: \"bg + foo\"\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+}
+
+TEST_F ( KeyChordsTest, buildMapFromNodeRejectsNonMapAndNestedChords )
+{
+    rebuild ( "chords:\n  begin: bg\n" );
+    auto chords = m_KeyChords;
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords: [begin]\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
+
+    EXPECT_FALSE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: [bg]\n" ) ) );
+    EXPECT_EQ ( chords->getWord ( "bg" ), "begin" );
 }
 
 TEST_F ( KeyChordsTest, chordMatchingChecksEveryKeyCodeForDuplicateSymbol )
@@ -271,14 +296,14 @@ TEST_F ( KeyChordsTest, nonScalarSpecialUsesDefaultsAndWarns )
     EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
-TEST_F ( KeyChordsTest, nonMapChordsUsesDefaults )
+TEST_F ( KeyChordsTest, nonMapChordsWarnsAndUsesDefaults )
 {
     configure ( "chords: [begin]\n" );
     std::vector<LogEntry> entries;
     EXPECT_NO_THROW ( entries = buildMapWithLogging ( m_KeyChords ) );
 
     expectDefaultState ( *m_KeyChords );
-    EXPECT_FALSE ( hasWarn ( entries ) );
+    EXPECT_TRUE ( hasWarn ( entries ) );
 }
 
 TEST_F ( KeyChordsTest, nonScalarChordValueWarnsAndUsesDefaults )

@@ -73,7 +73,8 @@ namespace
             unsigned int code = KEY_RESERVED;
             unsigned int matches = 0;
             for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
-                if ( !specialMarkers [i].empty() && token == specialMarkers [i] ) {
+                if ( specialKeys [i] != KEY_RESERVED && !specialMarkers [i].empty()
+                     && token == specialMarkers [i] ) {
                     code = kSpecialDefinitions [i].code;
                     ++matches;
                 }
@@ -111,29 +112,49 @@ namespace
                     LOG ( WARN, "Invalid {} setting; expected a scalar", special.name );
                     return false;
                 }
-                const auto key = keyTable->getKeyCode ( markers [i] );
-                keys [i] = key == KEY_RESERVED ? special.code : key;
             } else {
                 LOG ( DEBUG, "Using default {} key", special.name );
-                keys [i] = special.defaultKey;
+                markers [i] = special.defaultMarker;
+            }
+            keys [i] = keyTable->getKeyCode ( markers [i] );
+            if ( keys [i] == KEY_RESERVED ) {
+                LOG ( WARN,
+                      "Invalid {} setting; key map cannot emit marker \"{}\"",
+                      special.name,
+                      markers [i] );
+                return false;
             }
         }
 
-        if ( config ["chords"] && config ["chords"].IsMap() ) {
-            for ( auto it = config ["chords"].begin(); it != config ["chords"].end(); ++it ) {
+        const auto chordsNode = config ["chords"];
+        if ( chordsNode ) {
+            if ( !chordsNode.IsMap() ) {
+                LOG ( WARN, "Invalid chords setting; expected a map" );
+                return false;
+            }
+            for ( auto it = chordsNode.begin(); it != chordsNode.end(); ++it ) {
                 const auto key = it->first;
                 const auto value = it->second;
                 if ( key.Type() != YAML::NodeType::Scalar
                      || value.Type() != YAML::NodeType::Scalar ) {
                     LOG ( WARN, "Nested chords are not supported." );
-                    continue;
+                    return false;
                 }
                 const auto word = key.as<std::string>();
                 const auto chordValue = value.as<std::string>();
                 auto resolved
                     = hemiola::parseChordEntry ( word, chordValue, keyTable, keys, markers );
-                for ( const auto& unknown : resolved.unknownSpecials ) {
-                    LOG ( WARN, "Unknown special in chord: {}", unknown );
+                if ( !resolved.unknownCharacters.empty() ) {
+                    LOG ( WARN,
+                          "Chord \"{}\" for word \"{}\" uses unknown character \"{}\"",
+                          chordValue,
+                          word,
+                          resolved.unknownCharacters.front() );
+                    return false;
+                }
+                if ( !resolved.unknownSpecials.empty() ) {
+                    LOG ( WARN, "Unknown special in chord: {}", resolved.unknownSpecials.front() );
+                    return false;
                 }
                 hemiola::applyChordEntry ( resolved, map );
                 bool dropped = false;
@@ -180,8 +201,7 @@ std::array<unsigned int, 3> hemiola::resolveSpecialKeys (
 {
     std::array<unsigned int, 3> keys { KEY_RESERVED, KEY_RESERVED, KEY_RESERVED };
     for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
-        const auto key = keyTable->getKeyCode ( markers [i] );
-        keys [i] = key == KEY_RESERVED ? kSpecialDefinitions [i].code : key;
+        keys [i] = keyTable->getKeyCode ( markers [i] );
     }
     return keys;
 }
@@ -209,8 +229,7 @@ hemiola::ChordParseResult hemiola::parseChordCandidates (
 
     ChordParseResult result;
     result.candidates.emplace_back();
-    for ( auto c : segments.front() ) {
-        const std::string token ( 1, c );
+    for ( const auto& token : detail::utf8Characters ( segments.front() ) ) {
         bool known = false;
         const auto codes = codesForToken ( token, keyTable, specialKeys, specialMarkers, known );
         if ( !known && result.unknownCharacters.empty() ) {

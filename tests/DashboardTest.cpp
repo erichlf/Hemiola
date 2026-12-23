@@ -324,6 +324,52 @@ TEST ( DashboardTest, getReportsInvalidYamlWithoutFormAndRecovers )
     EXPECT_EQ ( extractRows ( recovered.body ).size(), 3u );
 }
 
+TEST ( DashboardTest, getRejectsNonMapChordsWithoutFormAndRecovers )
+{
+    TempTree tree;
+    const std::string invalid = "log_level: info\nchord_threshold_ms: 100\ndup: \"=\"\n"
+                                "plural: \";\"\npast: \",\"\nchords: [begin]\n";
+    writeFile ( tree.installed(), invalid );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
+
+    const auto broken = dashboard.handleGet();
+    EXPECT_NE ( broken.status, 200 );
+    EXPECT_NE ( broken.body.find ( "chords" ), std::string::npos );
+    EXPECT_EQ ( broken.body.find ( "<form" ), std::string::npos );
+    EXPECT_FALSE ( fs::exists ( tree.pi() ) );
+
+    writeFile ( tree.installed(), baseConfig() );
+    const auto recovered = dashboard.handleGet();
+    EXPECT_EQ ( recovered.status, 200 );
+    EXPECT_NE ( recovered.body.find ( "<form" ), std::string::npos );
+    EXPECT_EQ ( extractRows ( recovered.body ).size(), 3u );
+}
+
+TEST ( DashboardTest, getRejectsNestedChordEntriesWithoutFormAndRecovers )
+{
+    const std::vector<std::string> invalidChords {
+        "chords:\n  begin: [bg]\n",
+        "chords:\n  ? [begin]\n  : bg\n",
+    };
+    for ( const auto& chordBlock : invalidChords ) {
+        SCOPED_TRACE ( chordBlock );
+        TempTree tree;
+        writeFile ( tree.installed(),
+                    "log_level: info\nchord_threshold_ms: 100\ndup: \"=\"\n"
+                    "plural: \";\"\npast: \",\"\n"
+                        + chordBlock );
+        hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                                  pathsFor ( tree ) );
+
+        const auto broken = dashboard.handleGet();
+        EXPECT_NE ( broken.status, 200 );
+        EXPECT_NE ( broken.body.find ( "chords" ), std::string::npos );
+        EXPECT_EQ ( broken.body.find ( "<form" ), std::string::npos );
+        EXPECT_FALSE ( fs::exists ( tree.pi() ) );
+    }
+}
+
 TEST ( DashboardTest, firstSaveCreatesPiFileAndLeavesInstalledAndRepoUnchanged )
 {
     TempTree tree;
@@ -431,9 +477,27 @@ TEST ( DashboardTest, validationErrorsLeaveFilesUntouchedAndCreateNoPiFile )
           "100",
           "=",
           ";",
-          ",",
+          "=",
           { { "begin", "b#" } },
           "unknown character",
+          TEST_FIXTURE_DIR "/dumpkeys_fr_azerty.txt" },
+        { "untypeable word on non-US map",
+          "info",
+          "100",
+          "=",
+          ";",
+          "=",
+          { { "ba#", "bg" } },
+          "unknown character",
+          TEST_FIXTURE_DIR "/dumpkeys_fr_azerty.txt" },
+        { "unmapped special on non-US map",
+          "info",
+          "100",
+          "=",
+          ";",
+          ",",
+          { { "begin", "bg" } },
+          "past",
           TEST_FIXTURE_DIR "/dumpkeys_fr_azerty.txt" },
     };
 
@@ -581,6 +645,85 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
         EXPECT_EQ ( response.status, 409 );
         EXPECT_EQ ( readFile ( tree.pi() ), edited );
     }
+}
+
+TEST ( DashboardTest, saveRechecksDiskSnapshotImmediatelyBeforeRename )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), baseConfig() );
+    const auto basePaths = pathsFor ( tree );
+    const std::string handEdit = "chord_threshold_ms: 123\n";
+    std::atomic<bool> armed { false };
+    std::atomic<int> callsAfterArm { 0 };
+    hemiola::dashboard::Dashboard dashboard (
+        std::make_shared<hemiola::KeyTable>(),
+        [&] () {
+            if ( armed.load() && callsAfterArm.fetch_add ( 1 ) == 1 ) {
+                writeFile ( tree.pi(), handEdit );
+            }
+            return basePaths();
+        } );
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+    const auto token = extractToken ( page.body );
+    const auto form = shippedFormFromPage ( page.body );
+    armed.store ( true );
+
+    const auto response = dashboard.handlePost ( formEncode ( token, form ) );
+    EXPECT_EQ ( response.status, 409 ) << response.body;
+    EXPECT_NE ( response.body.find ( "Reload the page" ), std::string::npos );
+    EXPECT_EQ ( readFile ( tree.pi() ), handEdit );
+    int tempCount = 0;
+    for ( const auto& entry : fs::directory_iterator ( tree.piDir() ) ) {
+        if ( entry.path().filename().string().find ( ".tmp." ) != std::string::npos ) {
+            ++tempCount;
+        }
+    }
+    EXPECT_EQ ( tempCount, 0 );
+}
+
+TEST ( DashboardTest, unknownTopLevelScalarTypesAndTagsArePreserved )
+{
+    TempTree tree;
+    writeFile ( tree.installed(),
+                "log_level: info\n"
+                "zeta: 42\n"
+                "enabled: true\n"
+                "nothing: null\n"
+                "tagged: !custom hello\n"
+                "pinned: !!str 123\n"
+                "quoted_num: \"7\"\n"
+                "chord_threshold_ms: 100\n"
+                "dup: \"=\"\n"
+                "plural: \";\"\n"
+                "past: \",\"\n"
+                "chords:\n"
+                "  begin: bg\n" );
+    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
+                                              pathsFor ( tree ) );
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+    const auto response
+        = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
+                                              shippedFormFromPage ( page.body ) ) );
+    ASSERT_EQ ( response.status, 200 ) << response.body;
+
+    const auto written = readFile ( tree.pi() );
+    EXPECT_NE ( written.find ( "zeta: 42\n" ), std::string::npos ) << written;
+    EXPECT_NE ( written.find ( "enabled: true\n" ), std::string::npos ) << written;
+    EXPECT_NE ( written.find ( "nothing: ~\n" ), std::string::npos ) << written;
+    EXPECT_NE ( written.find ( "tagged: !custom hello\n" ), std::string::npos ) << written;
+    EXPECT_NE ( written.find ( "quoted_num: \"7\"\n" ), std::string::npos ) << written;
+
+    const auto node = YAML::LoadFile ( tree.pi().string() );
+    EXPECT_EQ ( node ["zeta"].as<int>(), 42 );
+    EXPECT_TRUE ( node ["enabled"].as<bool>() );
+    EXPECT_TRUE ( node ["nothing"].IsNull() );
+    EXPECT_EQ ( node ["tagged"].Scalar(), "hello" );
+    EXPECT_EQ ( node ["tagged"].Tag(), "!custom" );
+    EXPECT_EQ ( node ["pinned"].Scalar(), "123" );
+    EXPECT_EQ ( node ["pinned"].Tag(), "tag:yaml.org,2002:str" );
+    EXPECT_EQ ( node ["quoted_num"].Scalar(), "7" );
 }
 
 TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )

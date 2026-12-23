@@ -61,6 +61,17 @@ namespace
         return emitter.c_str();
     }
 
+    std::string emitYamlNode ( const YAML::Node& node )
+    {
+        YAML::Emitter emitter;
+        if ( node.IsScalar() && node.Tag() == "!" ) {
+            emitter << YAML::DoubleQuoted << node.Scalar();
+        } else {
+            emitter << node;
+        }
+        return emitter.c_str();
+    }
+
     std::string indentDump ( const std::string& dumped, const std::string& indent )
     {
         std::istringstream in ( dumped );
@@ -142,9 +153,8 @@ std::string hemiola::dashboard::Dashboard::writeSettingsFile (
                 continue;
             }
             const auto value = it->second;
-            if ( value && value.IsScalar() ) {
-                out += emitYamlScalar ( key ) + ": " + emitYamlScalar ( yamlScalarOrDump ( value ) )
-                       + "\n";
+            if ( value && ( value.IsScalar() || value.IsNull() ) ) {
+                out += emitYamlScalar ( key ) + ": " + emitYamlNode ( value ) + "\n";
             } else {
                 out += emitYamlScalar ( key ) + ":\n";
                 out += indentDump ( YAML::Dump ( value ), "  " );

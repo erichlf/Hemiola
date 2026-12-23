@@ -1,0 +1,7 @@
+# /home/pi/hemiola is required by the settings resolution spec: the dashboard
+# saves there and the service group needs mode 0770.
+hemiola: dir-or-file-in-home
+hemiola: non-standard-dir-perm
+
+# The dashboard man page is explicitly out of scope for this change.
+hemiola: no-manual-page

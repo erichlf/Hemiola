@@ -193,6 +193,17 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
     }
 
     result.specialKeys = resolveSpecialKeys ( keyTable, result.specialMarkers );
+    for ( std::size_t i = 0; i < kSpecialDefinitions.size(); ++i ) {
+        if ( result.specialKeys [i] == KEY_RESERVED ) {
+            result.errors.push_back ( std::string ( kSpecialDefinitions [i].name ) + ": special \""
+                                      + result.specialMarkers [i]
+                                      + "\" cannot be emitted by the discovered key map" );
+        }
+    }
+    if ( !result.errors.empty() ) {
+        return result;
+    }
+
     std::unordered_set<std::string> seenWords;
     seenWords.reserve ( form.chords.size() );
     for ( std::size_t i = 0; i < form.chords.size(); ++i ) {
@@ -205,6 +216,19 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
         if ( !seenWords.insert ( row.word ).second ) {
             result.errors.push_back ( "Chord row " + rowNumber + ": word \"" + row.word
                                       + "\" duplicates another word" );
+        }
+        std::string unknownWordCharacter;
+        for ( const auto& character : hemiola::detail::utf8Characters ( row.word ) ) {
+            if ( keyTable->getKeyCodes ( character ).empty() ) {
+                unknownWordCharacter = character;
+                break;
+            }
+        }
+        if ( !unknownWordCharacter.empty() ) {
+            result.errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
+                                      + "\"): word contains unknown character \""
+                                      + unknownWordCharacter + "\"" );
+            continue;
         }
         const bool onlyWhitespace
             = std::all_of ( row.chord.begin(), row.chord.end(), [] ( unsigned char c ) {

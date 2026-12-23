@@ -27,6 +27,7 @@
 #include "KeyboardEvents.h"
 #include "Logger.h"
 #include "Settings.h"
+#include "SettingsReload.h"
 #include "ShutdownState.h"
 #include "USBHID.h"
 #include "Utils.h"
@@ -126,13 +127,7 @@ try {
     hemiola.run();
 
     SettingsWatcher watcher ( [&hemiola, &keys] ( const YAML::Node& node ) {
-        auto newChords = std::make_shared<KeyChords> ( keys );
-        if ( !newChords->buildMap ( node ) ) {
-            return false;
-        }
-        const auto threshold = chordThresholdFromSettings ( [&node] { return node; } );
-        hemiola.swapSettings ( threshold, newChords );
-        return true;
+        return applyReloadedSettings ( node, keys, hemiola );
     } );
     watcher.start();
 

@@ -25,6 +25,7 @@
 #include "KeyboardEvents.h"
 #include "Logger.h"
 #include "OutputHID.h"
+#include "SettingsReload.h"
 #include "TempConfig.h"
 #include "TestFixtures.h"
 #include "Utils.h"
@@ -61,15 +62,28 @@ namespace
     public:
         const std::vector<std::string>& messages() const { return m_Messages; }
 
+        bool contains ( const std::string& text ) const
+        {
+            std::lock_guard<std::mutex> lock ( m_MessagesMutex );
+            for ( const auto& message : m_Messages ) {
+                if ( message.find ( text ) != std::string::npos ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
     protected:
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
+            std::lock_guard<std::mutex> lock ( m_MessagesMutex );
             m_Messages.emplace_back ( msg.payload.data(), msg.payload.size() );
         }
 
         void flush_() override {}
 
     private:
+        mutable std::mutex m_MessagesMutex;
         std::vector<std::string> m_Messages;
     };
 
@@ -833,6 +847,46 @@ TEST_F ( HemiolaTest, swapSettingsUpdatesThresholdAndChordMap )
     EXPECT_EQ ( keys, expected );
 }
 
+TEST_F ( HemiolaTest, reloadHelperRejectsMissingOrInvalidThreshold )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
+    ASSERT_TRUE ( chords->buildMap ( YAML::Load ( "chords:\n  begin: bg\n" ) ) );
+    auto output = std::make_shared<TestOutputHID>();
+    hemiola::Hemiola hemiola ( keyTable,
+                               chords,
+                               output,
+                               std::chrono::milliseconds ( 175 ) );
+
+    EXPECT_FALSE ( hemiola::applyReloadedSettings (
+        YAML::Load ( "chords:\n  begin: bgn\n" ), keyTable, hemiola ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 175 ) );
+
+    EXPECT_FALSE ( hemiola::applyReloadedSettings (
+        YAML::Load ( "chord_threshold_ms: fast\nchords:\n  begin: bgn\n" ),
+        keyTable,
+        hemiola ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 175 ) );
+
+    EXPECT_FALSE ( hemiola::applyReloadedSettings (
+        YAML::Load ( "chord_threshold_ms: 0\nchords:\n  begin: bgn\n" ),
+        keyTable,
+        hemiola ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 175 ) );
+
+    EXPECT_FALSE ( hemiola::applyReloadedSettings (
+        YAML::Load ( "chord_threshold_ms: 300\nchords:\n  begin: b#\n" ),
+        keyTable,
+        hemiola ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 175 ) );
+
+    EXPECT_TRUE ( hemiola::applyReloadedSettings (
+        YAML::Load ( "chord_threshold_ms: 250\nchords:\n  begin: bgn\n" ),
+        keyTable,
+        hemiola ) );
+    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 250 ) );
+}
+
 TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
 {
     hemiola::test::TempDir dir;
@@ -853,66 +907,74 @@ TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
     auto chords = std::make_shared<hemiola::KeyChords> ( keyTable );
     ASSERT_TRUE ( chords->buildMap ( hemiola::settings::load() ) );
     auto output = std::make_shared<TestOutputHID>();
-    hemiola::Hemiola hemiola ( keyTable,
-                               chords,
-                               output,
-                               hemiola::chordThresholdFromSettings ( hemiola::settings::load ) );
 
-    std::atomic<int> swaps { 0 };
-    hemiola::SettingsWatcher watcher (
-        [&] ( const YAML::Node& node ) {
-            auto newChords = std::make_shared<hemiola::KeyChords> ( keyTable );
-            if ( !newChords->buildMap ( node ) ) {
-                return false;
+    auto sink = std::make_shared<RecordingSink>();
+    {
+        hemiola::Logger logger ( sink, "trace" );
+        hemiola::Hemiola hemiola (
+            keyTable,
+            chords,
+            output,
+            hemiola::chordThresholdFromSettings ( hemiola::settings::load ) );
+
+        std::atomic<int> applies { 0 };
+        hemiola::SettingsWatcher watcher (
+            [&] ( const YAML::Node& node ) {
+                const auto applied = hemiola::applyReloadedSettings ( node, keyTable, hemiola );
+                if ( applied ) {
+                    applies.fetch_add ( 1 );
+                }
+                return applied;
+            },
+            std::chrono::milliseconds ( 10 ) );
+
+        hemiola.run();
+        watcher.start();
+        ASSERT_EQ ( applies.load(), 1 );
+        EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 100 ) );
+
+        std::atomic<bool> done { false };
+        std::thread input ( [&] {
+            while ( !done.load() ) {
+                hemiola.addKey ( KEY_B );
+                hemiola.addKey ( KEY_G );
+                hemiola.addKey ( KEY_N );
+                hemiola.addKey ( KEY_SPACE );
             }
-            const auto threshold = hemiola::chordThresholdFromSettings ( [&node] { return node; } );
-            hemiola.swapSettings ( threshold, newChords );
-            swaps.fetch_add ( 1 );
-            return true;
-        },
-        std::chrono::milliseconds ( 10 ) );
+        } );
 
-    hemiola.run();
-    watcher.start();
-
-    std::atomic<bool> done { false };
-    std::thread input ( [&] {
-        while ( !done.load() ) {
-            hemiola.addKey ( KEY_B );
-            hemiola.addKey ( KEY_G );
-            hemiola.addKey ( KEY_N );
-            hemiola.addKey ( KEY_SPACE );
-        }
-    } );
-
-    const auto waitFor = [&] ( const std::function<bool()>& predicate ) {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds ( 2000 );
-        while ( std::chrono::steady_clock::now() < deadline ) {
-            if ( predicate() ) {
-                return true;
+        const auto waitFor = [&] ( const std::function<bool()>& predicate ) {
+            const auto deadline
+                = std::chrono::steady_clock::now() + std::chrono::milliseconds ( 2000 );
+            while ( std::chrono::steady_clock::now() < deadline ) {
+                if ( predicate() ) {
+                    return true;
+                }
+                std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
             }
-            std::this_thread::sleep_for ( std::chrono::milliseconds ( 10 ) );
-        }
-        return predicate();
-    };
+            return predicate();
+        };
 
-    write ( "log_level: info\nchord_threshold_ms: 150\nchords:\n  begin: bgn\n" );
-    ASSERT_TRUE ( waitFor ( [&] { return swaps.load() >= 1; } ) );
-    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 150 ) );
+        write ( "log_level: info\nchord_threshold_ms: 150\nchords:\n  begin: bgn\n" );
+        ASSERT_TRUE ( waitFor ( [&] { return applies.load() >= 2; } ) );
+        EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 150 ) );
 
-    write ( "chord_threshold_ms: [unclosed\n" );
-    std::this_thread::sleep_for ( std::chrono::milliseconds ( 150 ) );
-    EXPECT_EQ ( swaps.load(), 1 );
-    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 150 ) );
+        write ( "chord_threshold_ms: [unclosed\n" );
+        ASSERT_TRUE ( waitFor ( [&] { return sink->contains ( "keeping previous settings" ); } ) );
+        EXPECT_EQ ( applies.load(), 2 );
+        EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 150 ) );
 
-    write ( "log_level: info\nchord_threshold_ms: 250\nchords:\n  begin: bgn2\n" );
-    ASSERT_TRUE ( waitFor ( [&] { return swaps.load() >= 2; } ) );
-    EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 250 ) );
+        write ( "log_level: info\nchord_threshold_ms: 250\nchords:\n  begin: bgn2\n" );
+        ASSERT_TRUE ( waitFor ( [&] { return applies.load() >= 3; } ) );
+        EXPECT_EQ ( hemiola.timeThreshold(), std::chrono::milliseconds ( 250 ) );
 
-    done.store ( true );
-    input.join();
-    watcher.stop();
-    hemiola.stop();
+        done.store ( true );
+        input.join();
+        watcher.stop();
+        hemiola.stop();
+    }
+    spdlog::set_default_logger (
+        std::make_shared<spdlog::logger> ( "", std::make_shared<spdlog::sinks::null_sink_mt>() ) );
 }
 
 TEST_F ( HemiolaTest, getWordWithoutSeparatorTest )

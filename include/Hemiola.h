@@ -21,7 +21,6 @@
 #include "KeyChords.h"
 #include "KeyTable.h"
 #include "OutputHID.h"
-#include "Settings.h"
 
 #include <atomic>
 #include <chrono>
@@ -60,7 +59,7 @@ namespace hemiola
         Hemiola ( std::shared_ptr<KeyTable> keyTable,
                   std::shared_ptr<KeyChords> keyChords,
                   std::shared_ptr<OutputHID> output,
-                  std::chrono::milliseconds timeThreshold = kDefaultChordThreshold,
+                  std::chrono::milliseconds timeThreshold = std::chrono::milliseconds ( 100 ),
                   std::function<void ( std::exception_ptr )> onError = {} );
         Hemiola ( const Hemiola& ) = delete;
         Hemiola ( Hemiola&& ) = delete;

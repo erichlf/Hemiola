@@ -22,7 +22,6 @@
 #include "KeyTable.h"
 
 #include <linux/input.h>
-#include <yaml-cpp/yaml.h>
 
 #include <array>
 #include <memory>
@@ -30,6 +29,11 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace YAML
+{
+    class Node;
+}
 
 namespace hemiola
 {

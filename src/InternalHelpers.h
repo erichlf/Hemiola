@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace hemiola
 {
@@ -43,6 +44,28 @@ namespace hemiola
         {
             std::error_code ec;
             return std::filesystem::exists ( path, ec );
+        }
+
+        inline std::vector<std::string> utf8Characters ( std::string_view text )
+        {
+            std::vector<std::string> characters;
+            for ( std::size_t i = 0; i < text.size(); ) {
+                const auto lead = static_cast<unsigned char> ( text [i] );
+                std::size_t length = 1;
+                if ( ( lead & 0xe0u ) == 0xc0u ) {
+                    length = 2;
+                } else if ( ( lead & 0xf0u ) == 0xe0u ) {
+                    length = 3;
+                } else if ( ( lead & 0xf8u ) == 0xf0u ) {
+                    length = 4;
+                }
+                if ( i + length > text.size() ) {
+                    length = 1;
+                }
+                characters.emplace_back ( text.substr ( i, length ) );
+                i += length;
+            }
+            return characters;
         }
     }  // namespace detail
 }  // namespace hemiola

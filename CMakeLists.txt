@@ -261,6 +261,9 @@ install(FILES udev/99-hemiola.rules DESTINATION "lib/udev/rules.d")
 
 install(FILES packaging/debian/copyright
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/doc/hemiola")
+install(FILES packaging/debian/hemiola.lintian-overrides
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/lintian/overrides"
+    RENAME hemiola)
 
 # Generate man pages from PROJECT_VERSION and compress them with the changelog
 # at install time so they follow --prefix.

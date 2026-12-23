@@ -19,8 +19,12 @@
 */
 #include "Settings.h"
 
+#include "Hemiola.h"
 #include "InternalHelpers.h"
+#include "KeyChords.h"
+#include "KeyTable.h"
 #include "Logger.h"
+#include "SettingsReload.h"
 
 #include <exception>
 #include <filesystem>
@@ -70,6 +74,22 @@ namespace
         }
         return candidates.repo;
     }
+
+    std::optional<std::chrono::milliseconds> thresholdFromSettingsNode ( const YAML::Node& node )
+    {
+        if ( !node || !node.IsMap() ) {
+            return std::nullopt;
+        }
+        const auto thresholdNode = node ["chord_threshold_ms"];
+        if ( !thresholdNode || !thresholdNode.IsScalar() ) {
+            return std::nullopt;
+        }
+        try {
+            return hemiola::parseChordThresholdMs ( thresholdNode.as<std::string>() );
+        } catch ( ... ) {
+            return std::nullopt;
+        }
+    }
 }
 
 std::string hemiola::settings::path()
@@ -102,6 +122,12 @@ bool hemiola::settings::reload()
     const auto resolved = resolvePath();
     try {
         auto parsed = YAML::LoadFile ( resolved );
+        if ( !thresholdFromSettingsNode ( parsed ) ) {
+            LOG ( WARN,
+                  "Failed to reload settings from {}: missing or invalid chord_threshold_ms",
+                  resolved );
+            return false;
+        }
         cachedSettings = std::move ( parsed );
         return true;
     } catch ( const std::exception& exc ) {
@@ -193,6 +219,23 @@ std::chrono::milliseconds hemiola::chordThresholdFromSettings (
     }
 }
 
+bool hemiola::applyReloadedSettings ( const YAML::Node& node,
+                                      const std::shared_ptr<KeyTable>& keyTable,
+                                      Hemiola& hemiola )
+{
+    const auto threshold = thresholdFromSettingsNode ( node );
+    if ( !threshold ) {
+        LOG ( WARN, "Settings reload rejected: missing or invalid chord_threshold_ms" );
+        return false;
+    }
+    auto newChords = std::make_shared<KeyChords> ( keyTable );
+    if ( !newChords->buildMap ( node ) ) {
+        return false;
+    }
+    hemiola.swapSettings ( *threshold, newChords );
+    return true;
+}
+
 hemiola::SettingsWatcher::SettingsWatcher ( Apply apply, std::chrono::milliseconds interval )
     : m_Apply ( std::move ( apply ) )
     , m_Interval ( interval )
@@ -222,8 +265,8 @@ void hemiola::SettingsWatcher::start()
         return;
     }
     m_Stop.store ( false );
-    m_LastState = currentState();
-    m_HasState = true;
+    m_HasState = false;
+    pollOnce();
     m_Thread = std::thread ( [this] {
         while ( !m_Stop.load() ) {
             pollOnce();
