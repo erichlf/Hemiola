@@ -1130,9 +1130,9 @@ TEST ( DashboardTest, scalarQuotingRoundTripsTrickyWords )
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
-    const std::vector<std::pair<std::string, std::string>> rows { { "trailing:", "bg" },
-                                                                  { "hash # comment", "bg" },
-                                                                  { "quote\"word", "bn" } };
+    const std::vector<std::pair<std::string, std::string>> rows { { "null", "bg" },
+                                                                  { "[bracket", "bg" },
+                                                                  { "'quote", "bn" } };
     const auto response
         = dashboard.handlePost ( formEncode ( token, "info", "100", "=", ";", ",", rows ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
@@ -1155,8 +1155,10 @@ TEST ( DashboardTest, scalarValueEndingInColonIsQuoted )
 {
     TempTree tree;
     writeFile ( tree.installed(), baseConfig() );
-    hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>(),
-                                              pathsFor ( tree ) );
+    hemiola::CharMap layout;
+    layout [KEY_EQUAL] = "x:";
+    auto keyTable = std::make_shared<hemiola::KeyTable> ( layout );
+    hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto response = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
@@ -1236,7 +1238,7 @@ TEST ( DashboardTest, parseFormFieldsAndValidateFormShareChordRules )
 
     const auto parsed = hemiola::dashboard::parseFormFields (
         "token=abc&log_level=DEBUG&chord_threshold_ms=75&dup=%3D&plural=%3B&past=%2C"
-        "&word=begin&chord=bg&word=began&chord=bg&word=foo&chord=qq" );
+        "&word=begin&chord=bg&word=begun&chord=bg&word=foo&chord=qq" );
     ASSERT_TRUE ( parsed.rowsComplete );
     EXPECT_EQ ( parsed.token, "abc" );
     ASSERT_EQ ( parsed.form.chords.size(), 3u );
