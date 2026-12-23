@@ -64,7 +64,7 @@ hemiola::Hemiola::~Hemiola()
 }
 
 void hemiola::Hemiola::swapSettings ( std::chrono::milliseconds timeThreshold,
-                                       std::shared_ptr<KeyChords> keyChords )
+                                      std::shared_ptr<KeyChords> keyChords )
 {
     std::lock_guard<std::mutex> lock ( m_Mutex );
     m_TimeThreshold = timeThreshold;

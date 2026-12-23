@@ -21,9 +21,8 @@
 
 #include "KeyTable.h"
 
-#include <yaml-cpp/yaml.h>
-
 #include <linux/input.h>
+#include <yaml-cpp/yaml.h>
 
 #include <array>
 #include <memory>
@@ -56,9 +55,8 @@ namespace hemiola
         std::vector<std::string> unknownSpecials;
     };
 
-    std::array<unsigned int, 3> resolveSpecialKeys (
-        const std::shared_ptr<KeyTable>& keyTable,
-        const std::array<std::string, 3>& markers );
+    std::array<unsigned int, 3> resolveSpecialKeys ( const std::shared_ptr<KeyTable>& keyTable,
+                                                     const std::array<std::string, 3>& markers );
 
     ChordParseResult parseChordCandidates ( const std::string& chord,
                                             const std::shared_ptr<KeyTable>& keyTable,

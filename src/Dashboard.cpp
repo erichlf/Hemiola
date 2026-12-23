@@ -23,18 +23,20 @@
 #include "Logger.h"
 #include "Settings.h"
 
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cerrno>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -42,8 +44,6 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -61,12 +61,9 @@ namespace
 
     const std::array<std::string, 3> kSpecialNames { "dup", "plural", "past" };
     const std::array<std::string, 3> kDefaultSpecials { "=", ";", "," };
-    const std::array<std::string, 6> kKnownKeys { "log_level",
-                                                  "chord_threshold_ms",
-                                                  "dup",
-                                                  "plural",
-                                                  "past",
-                                                  "chords" };
+    const std::array<std::string, 6> kKnownKeys { "log_level", "chord_threshold_ms",
+                                                  "dup",       "plural",
+                                                  "past",      "chords" };
 
     std::string toLower ( std::string text )
     {
@@ -156,15 +153,16 @@ namespace
         std::size_t start = 0;
         while ( start <= body.size() ) {
             const auto amp = body.find ( '&', start );
-            const auto part = body.substr ( start, amp == std::string::npos ? std::string::npos
-                                                                           : amp - start );
+            const auto part
+                = body.substr ( start, amp == std::string::npos ? std::string::npos : amp - start );
             if ( !part.empty() ) {
                 const auto eq = part.find ( '=' );
                 if ( eq == std::string::npos ) {
                     params.emplace_back ( percentDecode ( part ), "" );
                 } else {
-                    params.emplace_back ( percentDecode ( std::string_view ( part ).substr ( 0, eq ) ),
-                                          percentDecode ( std::string_view ( part ).substr ( eq + 1 ) ) );
+                    params.emplace_back (
+                        percentDecode ( std::string_view ( part ).substr ( 0, eq ) ),
+                        percentDecode ( std::string_view ( part ).substr ( eq + 1 ) ) );
                 }
             }
             if ( amp == std::string::npos ) {
@@ -177,7 +175,7 @@ namespace
 
     std::string hexEncode ( const std::string& bytes )
     {
-        static constexpr char digits[] = "0123456789abcdef";
+        static constexpr char digits [] = "0123456789abcdef";
         std::string out;
         out.reserve ( bytes.size() * 2 );
         for ( const auto c : bytes ) {
@@ -374,7 +372,8 @@ namespace
                 ".warning{color:#8a5a00}"
                 ".hidden-row{display:none}"
                 "</style></head><body><h1>Hemiola Settings</h1>";
-        html << "<p>Effective settings file: <code>" << htmlEscape ( effectivePath ) << "</code></p>";
+        html << "<p>Effective settings file: <code>" << htmlEscape ( effectivePath )
+             << "</code></p>";
         html << "<p>Save target: <code>" << htmlEscape ( targetPath ) << "</code></p>";
         html << "<form method=\"post\" action=\"/api/settings\">";
         html << "<input type=\"hidden\" name=\"token\" value=\"" << htmlEscape ( token ) << "\">";
@@ -389,16 +388,18 @@ namespace
         html << "<p><label>past <input name=\"past\" value=\"" << htmlEscape ( form.past )
              << "\"></label></p>";
         html << "<h2>Chords</h2>";
-        html << "<p><label>Search <input id=\"search\" type=\"search\" oninput=\"filterRows()\"></label>"
+        html << "<p><label>Search <input id=\"search\" type=\"search\" "
+                "oninput=\"filterRows()\"></label>"
                 " <button type=\"button\" id=\"add-row\" onclick=\"addRow()\">Add row</button></p>";
         html << "<table id=\"chords\"><thead><tr><th>Word</th><th>Chord</th><th></th></tr></thead>"
                 "<tbody>";
         for ( const auto& row : form.chords ) {
-            html << "<tr class=\"chord-row\"><td><input name=\"word\" value=\""
-                 << htmlEscape ( row.word ) << "\"></td><td><input name=\"chord\" value=\""
-                 << htmlEscape ( row.chord )
-                 << "\"></td><td><button type=\"button\" onclick=\"removeRow(this)\">Delete</button>"
-                    "</td></tr>";
+            html
+                << "<tr class=\"chord-row\"><td><input name=\"word\" value=\""
+                << htmlEscape ( row.word ) << "\"></td><td><input name=\"chord\" value=\""
+                << htmlEscape ( row.chord )
+                << "\"></td><td><button type=\"button\" onclick=\"removeRow(this)\">Delete</button>"
+                   "</td></tr>";
         }
         html << "</tbody></table>";
         if ( !unknownKeys.empty() ) {
@@ -471,8 +472,7 @@ hemiola::dashboard::Dashboard::LoadedPage hemiola::dashboard::Dashboard::loadPag
         return page;
     }
     if ( !node || !node.IsMap() ) {
-        page.error = "Effective settings file " + page.effectivePath
-                     + " is not a YAML map";
+        page.error = "Effective settings file " + page.effectivePath + " is not a YAML map";
         return page;
     }
 
@@ -509,8 +509,7 @@ hemiola::dashboard::Dashboard::LoadedPage hemiola::dashboard::Dashboard::loadPag
             const auto key = it->first;
             const auto value = it->second;
             if ( key.IsScalar() && value.IsScalar() ) {
-                page.form.chords.push_back (
-                    { key.as<std::string>(), value.as<std::string>() } );
+                page.form.chords.push_back ( { key.as<std::string>(), value.as<std::string>() } );
             }
         }
     }
@@ -540,8 +539,8 @@ hemiola::dashboard::Dashboard::LoadedPage hemiola::dashboard::Dashboard::loadPag
 }
 
 std::string hemiola::dashboard::Dashboard::makeToken ( const std::string& effectiveBytes,
-                                                        const std::string& targetPath,
-                                                        bool& ok ) const
+                                                       const std::string& targetPath,
+                                                       bool& ok ) const
 {
     std::string snapshot;
     appendLengthPrefixed ( snapshot, "hemiola-settings-v1" );
@@ -575,15 +574,15 @@ bool hemiola::dashboard::Dashboard::currentDiskSnapshot ( std::string& snapshot,
 }
 
 std::string hemiola::dashboard::Dashboard::writeSettingsFile (
-    const SettingsForm& form, const YAML::Node& effectiveNode ) const
+    const SettingsForm& form,
+    const YAML::Node& effectiveNode ) const
 {
     std::string out;
     out += kLogBlock;
     out += "log_level: " + quoteScalar ( toLower ( form.logLevel ) ) + "\n";
     out += kThresholdBlock;
     const auto threshold = parseChordThresholdMs ( form.threshold );
-    out += "chord_threshold_ms: "
-           + std::to_string ( threshold ? threshold->count() : 100 ) + "\n";
+    out += "chord_threshold_ms: " + std::to_string ( threshold ? threshold->count() : 100 ) + "\n";
     out += "dup: " + quoteScalar ( form.dup ) + "\n";
     out += "plural: " + quoteScalar ( form.plural ) + "\n";
     out += "past: " + quoteScalar ( form.past ) + "\n";
@@ -642,9 +641,10 @@ bool hemiola::dashboard::Dashboard::saveAtomically ( const std::string& targetPa
     for ( int attempt = 0; attempt < 100 && fd < 0; ++attempt ) {
         static std::atomic<unsigned long> sequence { 0 };
         const auto seq = sequence.fetch_add ( 1, std::memory_order_relaxed );
-        tempPath = ( directory / ( "." + base + ".tmp." + std::to_string ( pid ) + "."
-                                    + std::to_string ( seq ) ) )
-                       .string();
+        tempPath
+            = ( directory
+                / ( "." + base + ".tmp." + std::to_string ( pid ) + "." + std::to_string ( seq ) ) )
+                  .string();
         fd = ::open ( tempPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_TRUNC, 0660 );
     }
     if ( fd < 0 ) {
@@ -695,8 +695,11 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handleGet()
         return response;
     }
     Response response;
-    response.body = buildPage (
-        page.form, page.unknownKeys, page.token, page.effectivePath, page.targetPath );
+    response.body = buildPage ( page.form,
+                                page.unknownKeys,
+                                page.token,
+                                page.effectivePath,
+                                page.targetPath );
     return response;
 }
 
@@ -742,8 +745,10 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
     if ( words.size() != chords.size() ) {
         Response response;
         response.status = 400;
-        response.body = buildResultPage (
-            "Invalid Submission", {}, "Chord row fields are incomplete. Reload the page and retry." );
+        response.body
+            = buildResultPage ( "Invalid Submission",
+                                {},
+                                "Chord row fields are incomplete. Reload the page and retry." );
         return response;
     }
     for ( std::size_t i = 0; i < words.size(); ++i ) {
@@ -758,8 +763,10 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
          || token != currentSnapshot ) {
         Response response;
         response.status = 409;
-        response.body = buildResultPage (
-            "Settings Changed", {}, "Settings changed on disk. Reload the page before saving." );
+        response.body
+            = buildResultPage ( "Settings Changed",
+                                {},
+                                "Settings changed on disk. Reload the page before saving." );
         LOG ( WARN, "Settings save refused: stale version token" );
         return response;
     }
@@ -770,8 +777,10 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
     } catch ( const std::exception& exc ) {
         Response response;
         response.status = 409;
-        response.body = buildResultPage (
-            "Settings Changed", {}, "Settings cannot be parsed. Reload the page before saving." );
+        response.body
+            = buildResultPage ( "Settings Changed",
+                                {},
+                                "Settings cannot be parsed. Reload the page before saving." );
         LOG ( WARN, "Settings save refused: invalid effective settings: {}", exc.what() );
         return response;
     }
@@ -793,21 +802,19 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
         }
     }
 
-    auto validateSpecial = [&errors] ( const std::string& name,
-                                       const std::string& value,
-                                       bool present ) {
-        bool invalid = !present || value.empty();
-        for ( const auto c : value ) {
-            if ( c == '+'
-                 || std::isspace ( static_cast<unsigned char> ( c ) ) != 0 ) {
-                invalid = true;
-            }
-        }
-        if ( invalid ) {
-            errors.push_back ( name + ": special must not be empty, contain '+', or contain "
+    auto validateSpecial
+        = [&errors] ( const std::string& name, const std::string& value, bool present ) {
+              bool invalid = !present || value.empty();
+              for ( const auto c : value ) {
+                  if ( c == '+' || std::isspace ( static_cast<unsigned char> ( c ) ) != 0 ) {
+                      invalid = true;
+                  }
+              }
+              if ( invalid ) {
+                  errors.push_back ( name + ": special must not be empty, contain '+', or contain "
                                       "whitespace" );
-        }
-    };
+              }
+          };
     validateSpecial ( "dup", form.dup, hasDup );
     validateSpecial ( "plural", form.plural, hasPlural );
     validateSpecial ( "past", form.past, hasPast );
@@ -831,28 +838,28 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
                     break;
                 }
             }
-            const bool onlyWhitespace = std::all_of (
-                row.chord.begin(), row.chord.end(), [] ( unsigned char c ) {
-                    return std::isspace ( c ) != 0;
-                } );
+            const bool onlyWhitespace
+                = std::all_of ( row.chord.begin(), row.chord.end(), [] ( unsigned char c ) {
+                      return std::isspace ( c ) != 0;
+                  } );
             if ( row.chord.empty() || onlyWhitespace ) {
                 errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
                                    + "\"): chord is empty" );
                 continue;
             }
 
-            const auto parsed = parseChordCandidates (
-                row.chord, m_KeyTable, specialKeys, markers );
+            const auto parsed
+                = parseChordCandidates ( row.chord, m_KeyTable, specialKeys, markers );
             if ( !parsed.unknownCharacters.empty() ) {
                 errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                   + "\"): unknown character \""
-                                   + parsed.unknownCharacters.front() + "\"" );
+                                   + "\"): unknown character \"" + parsed.unknownCharacters.front()
+                                   + "\"" );
                 continue;
             }
             if ( !parsed.unknownSpecials.empty() ) {
                 errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                   + "\"): unknown special \""
-                                   + parsed.unknownSpecials.front() + "\"" );
+                                   + "\"): unknown special \"" + parsed.unknownSpecials.front()
+                                   + "\"" );
                 continue;
             }
 
@@ -871,15 +878,13 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
                     effectiveMap.emplace ( candidate, row.word );
                 } else if ( found->second != row.word ) {
                     warnings.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                         + "\"): chord \"" + row.chord
-                                         + "\" clashes with word \"" + found->second
-                                         + "\"; the earlier word wins" );
+                                         + "\"): chord \"" + row.chord + "\" clashes with word \""
+                                         + found->second + "\"; the earlier word wins" );
                 }
             }
             if ( !keptAny ) {
-                errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word
-                                   + "\"): chord \"" + row.chord
-                                   + "\" resolves to fewer than two distinct keys" );
+                errors.push_back ( "Chord row " + rowNumber + " (\"" + row.word + "\"): chord \""
+                                   + row.chord + "\" resolves to fewer than two distinct keys" );
             }
         }
     }
@@ -902,8 +907,9 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
         loadedLog = toLower ( loadedLogNode.as<std::string>() );
     }
     if ( toLower ( form.logLevel ) != loadedLog ) {
-        warnings.push_back ( "log_level changed; it takes effect only after a hemiola restart. Run: "
-                             "sudo systemctl restart hemiola.service" );
+        warnings.push_back (
+            "log_level changed; it takes effect only after a hemiola restart. Run: "
+            "sudo systemctl restart hemiola.service" );
     }
 
     const auto contents = writeSettingsFile ( form, effectiveNode );
@@ -917,8 +923,8 @@ hemiola::dashboard::Response hemiola::dashboard::Dashboard::handlePost (
     }
 
     Response response;
-    response.body = buildResultPage (
-        "Settings Saved", warnings, "Saved settings to " + targetPath );
+    response.body
+        = buildResultPage ( "Settings Saved", warnings, "Saved settings to " + targetPath );
     LOG ( INFO, "Saved settings to {}", targetPath );
     return response;
 }

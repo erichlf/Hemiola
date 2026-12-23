@@ -220,8 +220,8 @@ hemiola::ChordParseResult hemiola::parseChordCandidates (
 {
     std::string cleaned = chord;
     cleaned.erase ( std::remove_if ( cleaned.begin(),
-                                    cleaned.end(),
-                                    [] ( unsigned char c ) { return std::isspace ( c ) != 0; } ),
+                                     cleaned.end(),
+                                     [] ( unsigned char c ) { return std::isspace ( c ) != 0; } ),
                     cleaned.end() );
 
     std::vector<std::string> segments;
@@ -238,8 +238,7 @@ hemiola::ChordParseResult hemiola::parseChordCandidates (
     for ( auto c : segments.front() ) {
         const std::string token ( 1, c );
         bool known = false;
-        const auto codes = codesForToken (
-            token, keyTable, specialKeys, specialMarkers, known );
+        const auto codes = codesForToken ( token, keyTable, specialKeys, specialMarkers, known );
         if ( !known && result.unknownCharacters.empty() ) {
             result.unknownCharacters.push_back ( token );
         }
@@ -322,8 +321,7 @@ void hemiola::KeyChords::buildMap()
 
 std::vector<std::set<unsigned int>> hemiola::KeyChords::parseChord ( std::string chord )
 {
-    const auto parsed
-        = parseChordCandidates ( chord, m_KeyTable, m_SpecialKeys, m_SpecialMarkers );
+    const auto parsed = parseChordCandidates ( chord, m_KeyTable, m_SpecialKeys, m_SpecialMarkers );
     for ( const auto& unknown : parsed.unknownSpecials ) {
         LOG ( WARN, "Unknown special in chord: {}", unknown );
     }

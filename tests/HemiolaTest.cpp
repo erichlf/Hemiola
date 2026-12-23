@@ -823,26 +823,22 @@ TEST_F ( HemiolaTest, swapSettingsUpdatesThresholdAndChordMap )
     std::this_thread::sleep_for ( kExpiryWait );
     hemiola.stop();
     const auto keys = pressedKeys ( *output );
-    const std::vector<uint8_t> expected { keyTable->scanToHex ( KEY_BACKSPACE ),
-                                          keyTable->scanToHex ( KEY_BACKSPACE ),
-                                          keyTable->scanToHex ( KEY_BACKSPACE ),
-                                          keyTable->scanToHex ( KEY_B ),
-                                          keyTable->scanToHex ( KEY_E ),
-                                          keyTable->scanToHex ( KEY_G ),
-                                          keyTable->scanToHex ( KEY_I ),
-                                          keyTable->scanToHex ( KEY_N ) };
+    const std::vector<uint8_t> expected {
+        keyTable->scanToHex ( KEY_BACKSPACE ), keyTable->scanToHex ( KEY_BACKSPACE ),
+        keyTable->scanToHex ( KEY_BACKSPACE ), keyTable->scanToHex ( KEY_B ),
+        keyTable->scanToHex ( KEY_E ),         keyTable->scanToHex ( KEY_G ),
+        keyTable->scanToHex ( KEY_I ),         keyTable->scanToHex ( KEY_N )
+    };
     EXPECT_EQ ( keys, expected );
 }
-
 
 TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
 {
     namespace fs = std::filesystem;
-    const auto dir = fs::temp_directory_path()
-                     / ( "hemiola-reload-test-"
-                         + std::to_string ( std::chrono::steady_clock::now()
-                                                .time_since_epoch()
-                                                .count() ) );
+    const auto dir
+        = fs::temp_directory_path()
+          / ( "hemiola-reload-test-"
+              + std::to_string ( std::chrono::steady_clock::now().time_since_epoch().count() ) );
     fs::create_directories ( dir );
     const auto installed = dir / "installed.yml";
     const auto pi = dir / "pi.yml";
@@ -890,8 +886,7 @@ TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
             if ( !newChords->buildMap ( node ) ) {
                 return false;
             }
-            const auto threshold
-                = hemiola::chordThresholdFromSettings ( [&node] { return node; } );
+            const auto threshold = hemiola::chordThresholdFromSettings ( [&node] { return node; } );
             hemiola.swapSettings ( threshold, newChords );
             swaps.fetch_add ( 1 );
             return true;
@@ -912,8 +907,7 @@ TEST_F ( HemiolaTest, watcherReloadsDuringCaptureAndKeepsLastGoodOnFailure )
     } );
 
     const auto waitFor = [&] ( const std::function<bool()>& predicate ) {
-        const auto deadline
-            = std::chrono::steady_clock::now() + std::chrono::milliseconds ( 2000 );
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds ( 2000 );
         while ( std::chrono::steady_clock::now() < deadline ) {
             if ( predicate() ) {
                 return true;

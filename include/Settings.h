@@ -80,9 +80,9 @@ namespace hemiola
     public:
         using Apply = std::function<bool ( const YAML::Node& )>;
 
-        explicit SettingsWatcher (
-            Apply apply,
-            std::chrono::milliseconds interval = std::chrono::milliseconds ( 1000 ) );
+        explicit SettingsWatcher ( Apply apply,
+                                   std::chrono::milliseconds interval
+                                   = std::chrono::milliseconds ( 1000 ) );
         ~SettingsWatcher();
 
         SettingsWatcher ( const SettingsWatcher& ) = delete;

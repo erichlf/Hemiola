@@ -40,25 +40,18 @@ namespace
         TempDir()
             : m_Path { std::filesystem::temp_directory_path()
                        / ( "hemiola-settings-test-"
-                           + std::to_string ( std::chrono::steady_clock::now()
-                                                  .time_since_epoch()
-                                                  .count() ) ) }
+                           + std::to_string (
+                               std::chrono::steady_clock::now().time_since_epoch().count() ) ) }
         {
             std::filesystem::create_directories ( m_Path );
         }
 
-        ~TempDir()
-        {
-            std::filesystem::remove_all ( m_Path );
-        }
+        ~TempDir() { std::filesystem::remove_all ( m_Path ); }
 
         TempDir ( const TempDir& ) = delete;
         TempDir& operator= ( const TempDir& ) = delete;
 
-        std::filesystem::path file ( const std::string& name ) const
-        {
-            return m_Path / name;
-        }
+        std::filesystem::path file ( const std::string& name ) const { return m_Path / name; }
 
         void write ( const std::filesystem::path& path, const std::string& contents ) const
         {
@@ -74,10 +67,10 @@ namespace
     {
     public:
         ScopedResolutionPaths ( const std::string& pi,
-                               const std::string& installed,
-                               const std::string& repo )
-            : m_Previous ( hemiola::settings::setResolutionPathsForTest (
-                  { pi, installed, repo } ) )
+                                const std::string& installed,
+                                const std::string& repo )
+            : m_Previous (
+                  hemiola::settings::setResolutionPathsForTest ( { pi, installed, repo } ) )
         {}
 
         ~ScopedResolutionPaths()

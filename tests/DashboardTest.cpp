@@ -23,9 +23,9 @@
 #include "KeyTable.h"
 #include "Settings.h"
 
-#include <yaml-cpp/yaml.h>
-
 #include <gtest/gtest.h>
+#include <sys/stat.h>
+#include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <atomic>
@@ -40,7 +40,6 @@
 #include <regex>
 #include <sstream>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -69,9 +68,8 @@ namespace
         TempTree()
             : m_Root { fs::temp_directory_path()
                        / ( "hemiola-dashboard-test-"
-                           + std::to_string ( std::chrono::steady_clock::now()
-                                                  .time_since_epoch()
-                                                  .count() ) ) }
+                           + std::to_string (
+                               std::chrono::steady_clock::now().time_since_epoch().count() ) ) }
         {
             fs::create_directories ( m_Root / "pi" );
         }
@@ -79,9 +77,10 @@ namespace
         ~TempTree()
         {
             std::error_code ec;
-            fs::permissions ( m_Root / "pi", fs::perms::owner_all | fs::perms::group_all
-                                                | fs::perms::others_all,
-                              fs::perm_options::replace, ec );
+            fs::permissions ( m_Root / "pi",
+                              fs::perms::owner_all | fs::perms::group_all | fs::perms::others_all,
+                              fs::perm_options::replace,
+                              ec );
             fs::remove_all ( m_Root, ec );
         }
 
@@ -165,8 +164,7 @@ namespace
         return "";
     }
 
-    std::vector<std::string> extractInputValues ( const std::string& html,
-                                                  const std::string& name )
+    std::vector<std::string> extractInputValues ( const std::string& html, const std::string& name )
     {
         std::vector<std::string> values;
         const std::regex re ( "name=\"" + name + "\" value=\"([^\"]*)\"" );
@@ -212,12 +210,8 @@ namespace
             return out.str();
         };
         std::vector<std::pair<std::string, std::string>> fields {
-            { "token", token },
-            { "log_level", logLevel },
-            { "chord_threshold_ms", threshold },
-            { "dup", dup },
-            { "plural", plural },
-            { "past", past },
+            { "token", token }, { "log_level", logLevel }, { "chord_threshold_ms", threshold },
+            { "dup", dup },     { "plural", plural },      { "past", past },
         };
         for ( const auto& row : rows ) {
             fields.emplace_back ( "word", row.first );
@@ -240,8 +234,13 @@ namespace
         for ( const auto& row : form.chords ) {
             rows.emplace_back ( row.word, row.chord );
         }
-        return formEncode (
-            token, form.logLevel, form.threshold, form.dup, form.plural, form.past, rows );
+        return formEncode ( token,
+                            form.logLevel,
+                            form.threshold,
+                            form.dup,
+                            form.plural,
+                            form.past,
+                            rows );
     }
 
     std::string shippedConfigPath()
@@ -390,25 +389,58 @@ TEST ( DashboardTest, validationErrorsLeaveFilesUntouchedAndCreateNoPiFile )
         std::string fixture;
     };
     const std::vector<ErrorCase> cases {
-        { "bad log level", "verbose", "100", "=", ";", ",", { { "begin", "bg" } }, "log_level",
+        { "bad log level",
+          "verbose",
+          "100",
+          "=",
+          ";",
+          ",",
+          { { "begin", "bg" } },
+          "log_level",
           "" },
-        { "bad threshold", "info", "75ms", "=", ";", ",", { { "begin", "bg" } },
-          "chord_threshold_ms", "" },
-        { "zero threshold", "info", "0", "=", ";", ",", { { "begin", "bg" } },
-          "chord_threshold_ms", "" },
+        { "bad threshold",
+          "info",
+          "75ms",
+          "=",
+          ";",
+          ",",
+          { { "begin", "bg" } },
+          "chord_threshold_ms",
+          "" },
+        { "zero threshold",
+          "info",
+          "0",
+          "=",
+          ";",
+          ",",
+          { { "begin", "bg" } },
+          "chord_threshold_ms",
+          "" },
         { "empty special", "info", "100", "", ";", ",", { { "begin", "bg" } }, "dup", "" },
         { "special plus", "info", "100", "+", ";", ",", { { "begin", "bg" } }, "dup", "" },
-        { "special whitespace", "info", "100", "=", ";", ", ", { { "begin", "bg" } }, "past",
-          "" },
+        { "special whitespace", "info", "100", "=", ";", ", ", { { "begin", "bg" } }, "past", "" },
         { "empty word", "info", "100", "=", ";", ",", { { "", "bg" } }, "word", "" },
-        { "duplicate word", "info", "100", "=", ";", ",", { { "begin", "bg" }, { "begin", "bn" } },
-          "duplicates", "" },
-        { "empty chord", "info", "100", "=", ";", ",", { { "begin", "" } }, "chord", "" },
-        { "unknown special", "info", "100", "=", ";", ",", { { "begin", "bg+foo" } }, "begin",
+        { "duplicate word",
+          "info",
+          "100",
+          "=",
+          ";",
+          ",",
+          { { "begin", "bg" }, { "begin", "bn" } },
+          "duplicates",
           "" },
+        { "empty chord", "info", "100", "=", ";", ",", { { "begin", "" } }, "chord", "" },
+        { "unknown special", "info", "100", "=", ";", ",", { { "begin", "bg+foo" } }, "begin", "" },
         { "single letter chord", "info", "100", "=", ";", ",", { { "a", "a" } }, "row 1", "" },
-        { "unknown character on non-US map", "info", "100", "=", ";", ",", { { "begin", "b#" } },
-          "unknown character", TEST_FIXTURE_DIR "/dumpkeys_fr_azerty.txt" },
+        { "unknown character on non-US map",
+          "info",
+          "100",
+          "=",
+          ";",
+          ",",
+          { { "begin", "b#" } },
+          "unknown character",
+          TEST_FIXTURE_DIR "/dumpkeys_fr_azerty.txt" },
     };
 
     for ( const auto& errorCase : cases ) {
@@ -428,12 +460,12 @@ TEST ( DashboardTest, validationErrorsLeaveFilesUntouchedAndCreateNoPiFile )
         const auto token = extractToken ( page.body );
 
         const auto response = dashboard.handlePost ( formEncode ( token,
-                                                                 errorCase.logLevel,
-                                                                 errorCase.threshold,
-                                                                 errorCase.dup,
-                                                                 errorCase.plural,
-                                                                 errorCase.past,
-                                                                 errorCase.rows ) );
+                                                                  errorCase.logLevel,
+                                                                  errorCase.threshold,
+                                                                  errorCase.dup,
+                                                                  errorCase.plural,
+                                                                  errorCase.past,
+                                                                  errorCase.rows ) );
         EXPECT_EQ ( response.status, 400 ) << response.body;
         EXPECT_FALSE ( fs::exists ( tree.pi() ) );
         EXPECT_EQ ( readFile ( tree.installed() ), initial );
@@ -451,7 +483,7 @@ TEST ( DashboardTest, validationErrorsLeaveFilesUntouchedAndCreateNoPiFile )
 TEST ( DashboardTest, droppedCandidateGivesWarningAndSaves )
 {
     TempTree tree;
-    writeFile ( tree.installed(), baseConfig( "  begin_alt: bg\n" ) );
+    writeFile ( tree.installed(), baseConfig ( "  begin_alt: bg\n" ) );
     ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
     hemiola::CharMap layout;
     layout [KEY_A] = "q";
@@ -462,14 +494,14 @@ TEST ( DashboardTest, droppedCandidateGivesWarningAndSaves )
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
 
-    const auto response = dashboard.handlePost (
-        formEncode ( token,
-                     "info",
-                     "100",
-                     "=",
-                     ";",
-                     ",",
-                     { { "foo", "qq" }, { "begin", "bg" } } ) );
+    const auto response
+        = dashboard.handlePost ( formEncode ( token,
+                                              "info",
+                                              "100",
+                                              "=",
+                                              ";",
+                                              ",",
+                                              { { "foo", "qq" }, { "begin", "bg" } } ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
     EXPECT_NE ( response.body.find ( "fewer than two distinct keys" ), std::string::npos );
     EXPECT_NE ( response.body.find ( "foo" ), std::string::npos );
@@ -544,7 +576,7 @@ TEST ( DashboardTest, staleTokenIsRejectedForEffectiveFileAndPiChanges )
         TempTree tree;
         const std::string initial = baseConfig();
         writeFile ( tree.pi(), initial );
-        writeFile ( tree.installed(), baseConfig( "  other: xy\n" ) );
+        writeFile ( tree.installed(), baseConfig ( "  other: xy\n" ) );
         ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
         hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
         const auto page = dashboard.handleGet();
@@ -582,7 +614,7 @@ TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
     EXPECT_NE ( response.body.find ( "there" ), std::string::npos );
     EXPECT_NE ( response.body.find ( "clash" ), std::string::npos );
     EXPECT_EQ ( response.body.find ( "sudo systemctl restart hemiola.service" ),
-               std::string::npos );
+                std::string::npos );
 
     const auto written = readFile ( tree.pi() );
     const auto shipped = readFile ( shippedConfigPath() );
@@ -732,8 +764,7 @@ TEST ( DashboardTest, saveFailureNamesMissingDirectoryAndChangesNothing )
     const auto form = shippedFormFromPage ( page.body );
     const auto response = dashboard.handlePost ( formEncode ( token, form ) );
     EXPECT_EQ ( response.status, 500 );
-    EXPECT_NE ( response.body.find ( ( tree.root() / "missing" ).string() ),
-                std::string::npos );
+    EXPECT_NE ( response.body.find ( ( tree.root() / "missing" ).string() ), std::string::npos );
     EXPECT_FALSE ( fs::exists ( missingPi ) );
     EXPECT_EQ ( readFile ( tree.installed() ), initial );
 }
@@ -768,7 +799,7 @@ TEST ( DashboardTest, concurrentSavesNeverLeavePartialFile )
 TEST ( DashboardTest, hiddenRowsStayInFormAndAreSaved )
 {
     TempTree tree;
-    writeFile ( tree.installed(), baseConfig( "  hidden: hd\n" ) );
+    writeFile ( tree.installed(), baseConfig ( "  hidden: hd\n" ) );
     ScopedPaths paths { tree.pi(), tree.installed(), tree.repo() };
     hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
     const auto page = dashboard.handleGet();
@@ -799,14 +830,14 @@ TEST ( DashboardTest, specialsMayShareAValue )
     hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
-    const auto response = dashboard.handlePost (
-        formEncode ( extractToken ( page.body ),
-                     "info",
-                     "100",
-                     "=",
-                     "=",
-                     ",",
-                     { { "begin", "bg" }, { "earth", "e + dup" } } ) );
+    const auto response
+        = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
+                                              "info",
+                                              "100",
+                                              "=",
+                                              "=",
+                                              ",",
+                                              { { "begin", "bg" }, { "earth", "e + dup" } } ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
     const auto saved = YAML::LoadFile ( tree.pi().string() );
     EXPECT_EQ ( saved ["dup"].as<std::string>(), "=" );
@@ -842,8 +873,9 @@ TEST ( DashboardTest, saveRacingHandEditAndReaderNeverLeavesPartialFile )
     const auto firstPage = dashboard.handleGet();
     ASSERT_EQ ( firstPage.status, 200 );
     auto form = shippedFormFromPage ( firstPage.body );
-    ASSERT_EQ ( dashboard.handlePost ( formEncode ( extractToken ( firstPage.body ), form ) ).status,
-               200 );
+    ASSERT_EQ (
+        dashboard.handlePost ( formEncode ( extractToken ( firstPage.body ), form ) ).status,
+        200 );
 
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
@@ -885,7 +917,7 @@ TEST ( DashboardTest, saveRacingHandEditAndReaderNeverLeavesPartialFile )
         }
         static std::atomic<int> seq { 0 };
         const auto temp = tree.piDir() / ( ".hand." + std::to_string ( seq.fetch_add ( 1 ) ) );
-        writeFile ( temp, baseConfig( "  hand: hn\n" ) );
+        writeFile ( temp, baseConfig ( "  hand: hn\n" ) );
         fs::rename ( temp, tree.pi() );
     } );
 
@@ -918,10 +950,11 @@ TEST ( DashboardTest, scalarQuotingRoundTripsTrickyWords )
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
-    const std::vector<std::pair<std::string, std::string>> rows {
-        { "trailing:", "bg" }, { "hash # comment", "bg" }, { "quote\"word", "bn" } };
-    const auto response = dashboard.handlePost (
-        formEncode ( token, "info", "100", "=", ";", ",", rows ) );
+    const std::vector<std::pair<std::string, std::string>> rows { { "trailing:", "bg" },
+                                                                  { "hash # comment", "bg" },
+                                                                  { "quote\"word", "bn" } };
+    const auto response
+        = dashboard.handlePost ( formEncode ( token, "info", "100", "=", ";", ",", rows ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
     const auto saved = YAML::LoadFile ( tree.pi().string() );
     for ( const auto& row : rows ) {
@@ -946,14 +979,13 @@ TEST ( DashboardTest, scalarValueEndingInColonIsQuoted )
     hemiola::dashboard::Dashboard dashboard ( std::make_shared<hemiola::KeyTable>() );
     const auto page = dashboard.handleGet();
     ASSERT_EQ ( page.status, 200 );
-    const auto response = dashboard.handlePost (
-        formEncode ( extractToken ( page.body ),
-                     "info",
-                     "100",
-                     "x:",
-                     ";",
-                     ",",
-                     { { "begin", "bg" } } ) );
+    const auto response = dashboard.handlePost ( formEncode ( extractToken ( page.body ),
+                                                              "info",
+                                                              "100",
+                                                              "x:",
+                                                              ";",
+                                                              ",",
+                                                              { { "begin", "bg" } } ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
     const auto saved = YAML::LoadFile ( tree.pi().string() );
     ASSERT_TRUE ( saved ["dup"] );

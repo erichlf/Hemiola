@@ -135,8 +135,8 @@ std::string hemiola::settings::setPathForTest ( const std::string& path )
     return previous;
 }
 
-hemiola::settings::ResolutionPaths
-hemiola::settings::setResolutionPathsForTest ( const ResolutionPaths& paths )
+hemiola::settings::ResolutionPaths hemiola::settings::setResolutionPathsForTest (
+    const ResolutionPaths& paths )
 {
     std::lock_guard<std::mutex> lock { cacheMutex };
     const auto previous = currentPaths();
@@ -152,8 +152,7 @@ hemiola::settings::setResolutionPathsForTest ( const ResolutionPaths& paths )
     return previous;
 }
 
-std::optional<std::chrono::milliseconds>
-hemiola::parseChordThresholdMs ( std::string_view text )
+std::optional<std::chrono::milliseconds> hemiola::parseChordThresholdMs ( std::string_view text )
 {
     const std::string valueText { text };
     try {
@@ -194,8 +193,7 @@ std::chrono::milliseconds hemiola::chordThresholdFromSettings (
     }
 }
 
-hemiola::SettingsWatcher::SettingsWatcher ( Apply apply,
-                                            std::chrono::milliseconds interval )
+hemiola::SettingsWatcher::SettingsWatcher ( Apply apply, std::chrono::milliseconds interval )
     : m_Apply ( std::move ( apply ) )
     , m_Interval ( interval )
 {}
@@ -205,8 +203,7 @@ hemiola::SettingsWatcher::~SettingsWatcher()
     stop();
 }
 
-hemiola::SettingsWatcher::FileState
-hemiola::SettingsWatcher::currentState() const
+hemiola::SettingsWatcher::FileState hemiola::SettingsWatcher::currentState() const
 {
     FileState state;
     state.path = hemiola::settings::path();
@@ -231,8 +228,7 @@ void hemiola::SettingsWatcher::start()
         while ( !m_Stop.load() ) {
             pollOnce();
             std::unique_lock<std::mutex> lock ( m_LoopMutex );
-            m_LoopCv.wait_for (
-                lock, m_Interval, [this] { return m_Stop.load(); } );
+            m_LoopCv.wait_for ( lock, m_Interval, [this] { return m_Stop.load(); } );
         }
     } );
 }
