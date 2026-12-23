@@ -1,204 +1,66 @@
 # Hemiola
+
 ## About Hemiola
 
 Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.
 Instead of typing one letter at a time one would press multiple letters at
 the same time and the letters would show as if one had typed the letters
-in order. The only physical requirements are a usb keyboard and a
-Rapberry Pi Zero.
+in order. The only physical requirements are a USB keyboard and a
+Raspberry Pi Zero.
 
-## Building Hemiola
-### Build Dependencies
-- C++17 compiler, GCC >= v8, Clang >= v7, MSVC >= 2017
-- CMake >= v3.12
-- ICU4C
-- libsystemd-dev
+## Quick Start
 
-We also provide a `Dockerfile` and `devcontainer` for convenience.
+Download the deb artifact for your Raspberry Pi target from the latest
+successful `CMake` workflow run on `main`:
 
-### Building on GNU/Linux and Unixes
+- `hemiola-arm64-deb` for 64-bit Raspberry Pi OS
+- `hemiola-armhf-deb` for 32-bit Raspberry Pi OS and Pi Zero
 
-We first need to download the dependencies. Some may already be
-preinstalled.
-
-For Ubuntu and Debian:
+Unzip the Raspberry Pi artifact, install it with apt, and reboot:
 
 ```bash
-sudo apt install gcc git cmake libicu-dev libsystemd-dev
+unzip hemiola-<arch>-deb.zip
+sudo apt install ./hemiola_*.deb
+sudo reboot
 ```
 
-To get the source code clone the repository
+To build the deb locally instead, see [Building Hemiola](docs/building.md).
 
-```bash
-git clone --recurse-submodules https://github.com/erichlf/Hemiola.git
-```
+## NKRO report protocol
 
-To build Hemiola
+Hemiola sends a 33-byte NKRO keyboard report: one modifier byte followed by a
+256-bit key bitmap covering HID usages 0x00 to 0xFF. Any number of keys can be
+held at once. The gadget uses the HID report protocol (`protocol=0`,
+`subclass=0`) and `report_length=33`. Boot protocol compatibility is out of
+scope, so the device is not a BIOS/UEFI boot keyboard.
 
-```bash
-cd Hemiola
-mkdir build
-cmake -B ./build .
-cmake --build ./build
-cmake --install ./build
-```
-
-#### Sanitizer builds
-
-Configure with `-DHEMIOLA_ENABLE_SANITIZERS=ON` to compile and link the
-first-party targets with AddressSanitizer and UndefinedBehaviorSanitizer:
-
-```bash
-cmake -B ./build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEMIOLA_ENABLE_SANITIZERS=ON
-cmake --build ./build-asan
-cd ./build-asan
-UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ctest --output-on-failure
-```
-
-`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1` makes UBSan reports exit
-nonzero and print a stack trace, so `ctest` fails on them.
-
-#### Valgrind
-
-Install valgrind before configuring so CTest can find it on `PATH`:
-
-```bash
-sudo apt install valgrind
-cmake -B ./build-valgrind -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build ./build-valgrind
-cd ./build-valgrind
-ctest -T memcheck --output-on-failure
-```
-
-`ctest -T memcheck` runs each test under
-`valgrind --leak-check=full --errors-for-leak-kinds=all --error-exitcode=1`,
-so any error or leak fails the run.
-
-Valgrind has a high memory overhead, so it may need testing on a Raspberry
-Pi 3 or 4.
-
-### Cross-compiling for Raspberry Pi
-
-Cross builds start from an Ubuntu 22.04 x86_64 host. Tests are turned off with
-`-DBUILD_TESTING=OFF` because `tests/CMakeLists.txt` needs GTest and no cross
-GTest is present in either sysroot.
-
-For 64-bit Raspberry Pi OS (Bookworm or newer):
-
-```bash
-sudo apt update
-sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake git curl
-
-# Provision target libsystemd, so pkg-config does not pick up the host x86_64
-# library. The script uses Ubuntu ports jammy arm64, matching this Ubuntu cross
-# toolchain, and extracts into /usr/aarch64-linux-gnu.
-./scripts/provision-cross-libsystemd.sh aarch64
-
-cmake -B build-aarch64 \
-  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" \
-  -DBUILD_TESTING=OFF .
-cmake --build build-aarch64
-```
-
-`build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so` are dynamically
-linked aarch64 binaries. The Ubuntu 22.04 toolchain uses glibc 2.35, so they
-run on 64-bit Raspberry Pi OS Bookworm (glibc 2.36) and newer, and not on
-Bullseye.
-
-For the original Pi Zero the target is ARMv6 hard-float. Ubuntu's
-`arm-linux-gnueabihf` GCC targets ARMv7, so it cannot build a Pi Zero binary.
-The `raspberrypi/rpi-distro` sysroot named in the original design is no longer
-published, so the pinned ARMv6 toolchain and sysroot from
-[tttapa/docker-arm-cross-toolchain 1.3.0](https://github.com/tttapa/docker-arm-cross-toolchain/releases/tag/1.3.0)
-is used instead:
-
-```bash
-sudo apt update
-sudo apt install -y cmake git curl xz-utils
-
-mkdir -p "$HOME/opt"
-tmpdir="$(mktemp -d)"
-curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
-  https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c - &&
-  tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
-rm -rf "$tmpdir"
-
-# Provision target libsystemd, so pkg-config does not pick up the host x86_64
-# library. The script uses Debian bullseye armhf, matching the tttapa sysroot's
-# glibc 2.31, and extracts into the ARMv6 sysroot.
-./scripts/provision-cross-libsystemd.sh armhf
-
-cmake -B build-armhf \
-  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" \
-  -DBUILD_TESTING=OFF .
-cmake --build build-armhf
-```
-
-The toolchain is expected under
-`$HOME/opt/x-tools/armv6-rpi-linux-gnueabihf`; pass
-`-DARMHF_TOOLCHAIN_DIR=...` to use another location. `build-armhf/hemiola` and
-`build-armhf/libhemiolalib.so` are dynamically linked ARMv6 hard-float binaries
-and need 32-bit Raspberry Pi OS Bookworm or newer.
-
-## Setting Up HID
-### Dependencies
-- Raspberry Pi Zero Running Raspberry Pi OS
-- Micro USB Cable
-
-### Setting up Raspberry Pi
-
-```bash
-ssh pi@<ip-address-of-rpi>
-
-sudo apt install git
-
-git clone https://github.com/erichlf/hemiola
-cd hemiola/hid
-
-chmod +x install.sh
-chmod +x enableModules.sh
-
-sudo ./install.sh
-
-sudo shutdown
-```
-
-Now plug your raspberry pi into your computer. To test that things are working:
-1. on the machine connected to the rpi open a text editor and let it sit open
-2. on a separate machine from the one that is connected to your rpi
-```bash
-ssh pi@<ip-address-of-rpi>
-
-cd hemiola/hid
-sudo python3 testHID.py
-```
-3. on the machine connected to the rpi you should see
-> Hemiola
-> works
-in the editor that you left open.
+To verify on a Pi Zero manually, run `sudo python3 testHID.py` as described in
+[Setting Up HID and Running Hemiola](docs/hid.md). It types "Hemiola" and
+"works", then sends a single 33-byte report holding seven keys (A through G)
+at once and releases them, to confirm NKRO works.
 
 ## Running Hemiola
-To run hemiola one simply can execute the following command on your rpi:
-```bash
-sudo ./hemiola/build/hemiola
-```
 
-## Logs
-Hemiola logs to the systemd journal. To view the logs:
+See [Setting Up HID and Running Hemiola](docs/hid.md) for HID setup, deb
+install, running as a service or in the foreground, and logs.
 
-```bash
-journalctl -t hemiola
-```
+### Stopping hemiola
 
-Logger keeps 8192 records queued and drops the oldest log record when journald falls behind. At
-each flush, which runs every 3 seconds and on explicit flushes, any log records dropped since the
-previous report appear as one WARN summary line in the journal. The summary gives the count of log
-records dropped since the previous summary, for example a `Logger queue overflow` line in the
-`journalctl -t hemiola` output. Evicted flush requests are not counted as dropped records.
+Pressing Ctrl+C in the SSH terminal, running `kill -TERM <pid>`, or closing the SSH session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
 
-For priority and source location fields:
+Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
 
-```bash
-journalctl -t hemiola -o verbose
-```
+SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
+
+## Documentation
+
+- [Building Hemiola](docs/building.md): build dependencies, formatting, native,
+  Debian package, sanitizer, Valgrind, and Docker builds.
+- [Cross-compiling for Raspberry Pi](docs/cross-compiling.md): cross builds for
+  64-bit Raspberry Pi OS and the Pi Zero.
+- [Setting Up HID and Running Hemiola](docs/hid.md): HID setup, deb install,
+  running as a service or in the foreground, and logs.
+
+## License
+
+Hemiola is licensed under the [MIT License](LICENSE).

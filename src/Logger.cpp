@@ -19,19 +19,27 @@
 */
 #include "Logger.h"
 
+#include "LogLevel.h"
+#include "Settings.h"
+
+#include <spdlog/async.h>
 #include <spdlog/details/log_msg_buffer.h>
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/sinks/systemd_sink.h>
 
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -39,6 +47,17 @@ using namespace hemiola;
 
 namespace
 {
+    std::string toLower ( std::string_view value )
+    {
+        std::string lowered;
+        lowered.reserve ( value.size() );
+        for ( const auto character : value ) {
+            lowered.push_back (
+                static_cast<char> ( std::tolower ( static_cast<unsigned char> ( character ) ) ) );
+        }
+        return lowered;
+    }
+
     class FallbackSink : public spdlog::sinks::base_sink<std::mutex>
     {
     public:
@@ -219,9 +238,60 @@ namespace
     };
 }
 
+std::optional<level_enum> hemiola::logLevelFromName ( std::string_view name )
+{
+    static const std::map<std::string, level_enum> levels {
+        { "trace", level_enum::trace }, { "debug", level_enum::debug },
+        { "info", level_enum::info },   { "warn", level_enum::warn },
+        { "error", level_enum::err },   { "critical", level_enum::critical },
+        { "off", level_enum::off },
+    };
+    const auto found = levels.find ( toLower ( name ) );
+    if ( found == levels.end() ) {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
+void hemiola::applyLogLevelName ( std::string_view name, spdlog::logger& logger )
+{
+    const auto level = logLevelFromName ( name );
+    if ( !level ) {
+        logger.warn ( "Invalid log_level \"{}\"; using info", std::string ( name ) );
+        return;
+    }
+    logger.set_level ( *level );
+}
+
+void hemiola::applyLogLevelFromSettings ( spdlog::logger& logger,
+                                          const std::function<YAML::Node()>& load )
+{
+    try {
+        const auto config = load();
+        const auto node = config ["log_level"];
+        if ( !node ) {
+            return;
+        }
+        if ( !node.IsScalar() ) {
+            logger.warn ( "Invalid log_level; using info" );
+            return;
+        }
+        applyLogLevelName ( node.as<std::string>(), logger );
+    } catch ( ... ) {
+        // Unreadable or malformed settings keep the default info level.
+    }
+}
+
 Logger::Logger()
-    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>() )
+    : Logger ( std::make_shared<spdlog::sinks::systemd_sink_mt>(), settings::load )
 {}
+
+Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink,
+                 const std::function<YAML::Node()>& load )
+    : Logger ( std::move ( sink ) )
+{
+    applyLogLevelFromSettings ( *m_Log, load );
+}
 
 Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSize )
 {
@@ -236,9 +306,22 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSiz
     wrapped->set_pattern ( "[%t] %v" );
     auto log = std::make_shared<OverflowQueueLogger> ( wrapped, queueSize, dropped );
     spdlog::flush_every ( std::chrono::seconds ( 3 ) );
+    log->set_level ( level_enum::info );
     spdlog::register_logger ( log );
+    m_Log = log.get();
     spdlog::enable_backtrace ( 32 );
     spdlog::set_default_logger ( log );
+}
+
+Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::string_view levelName )
+    : Logger ( std::move ( sink ) )
+{
+    applyLevel ( levelName );
+}
+
+void Logger::applyLevel ( std::string_view levelName )
+{
+    applyLogLevelName ( levelName, *m_Log );
 }
 
 Logger::~Logger()

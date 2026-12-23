@@ -53,10 +53,11 @@ namespace hemiola
         /*!
          * @brief read event from device
          * @param event input_event that we are going to save
-         * @throw IoException if there is no more data to read
+         * @return false if there is no data, true if an event was read
+         * @throw IoException if there is no more data to read and disconnect is set
          * @assumption device has been opened for reading
          */
-        void read ( input_event& event ) override;
+        bool read ( input_event& event ) override;
 
         /*!
          * @brief sets the data to send to whatever calls read
@@ -64,10 +65,21 @@ namespace hemiola
          */
         void setData ( const std::queue<input_event>& events );
 
+        /*!
+         * @brief sets whether reading from an empty queue simulates a disconnect
+         * @param disconnect true to throw IoException when the queue is empty
+         */
+        void setDisconnect ( bool disconnect );
+
     private:
         /*!
          * @brief data to be output from read
          */
         std::queue<input_event> m_Data;
+
+        /*!
+         * @brief flag indicating an empty queue should throw a disconnect exception
+         */
+        bool m_Disconnect { false };
     };
 }  // namespace hemiola

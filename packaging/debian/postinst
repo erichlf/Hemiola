@@ -1,0 +1,55 @@
+#!/bin/sh
+set -e
+
+# Append a line, adding a missing trailing newline to the file first.
+append_line() {
+    if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then
+        printf '\n' >> "$1"
+    fi
+    printf '%s\n' "$2" >> "$1"
+}
+
+case "$1" in
+configure)
+    # Prepare the Pi Zero HID boot settings, matching hid/enableModules.sh.
+    if [ -f /boot/config.txt ] && ! grep -qxF 'dtoverlay=dwc2' /boot/config.txt; then
+        if [ ! -e /boot/config.txt.bak ]; then
+            cp -p /boot/config.txt /boot/config.txt.bak
+        fi
+        append_line /boot/config.txt 'dtoverlay=dwc2'
+    fi
+
+    if [ -f /etc/modules ]; then
+        need_dwc2=no
+        need_libcomposite=no
+        grep -qxF 'dwc2' /etc/modules || need_dwc2=yes
+        grep -qxF 'libcomposite' /etc/modules || need_libcomposite=yes
+        if [ "$need_dwc2" = yes ] || [ "$need_libcomposite" = yes ]; then
+            if [ ! -e /etc/modules.bak ]; then
+                cp -p /etc/modules /etc/modules.bak
+            fi
+            if [ "$need_dwc2" = yes ]; then
+                append_line /etc/modules 'dwc2'
+            fi
+            if [ "$need_libcomposite" = yes ]; then
+                append_line /etc/modules 'libcomposite'
+            fi
+        fi
+    fi
+
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        systemd-sysusers
+        if command -v udevadm >/dev/null 2>&1; then
+            udevadm control --reload-rules
+            udevadm trigger
+        fi
+        systemctl daemon-reload
+        command systemctl enable hemiola-gadget.service hemiola.service
+        if ! systemctl start hemiola-gadget.service hemiola.service; then
+            echo "Warning: failed to start hemiola services. Check 'systemctl status hemiola-gadget.service hemiola.service' and 'journalctl -t hemiola' after the required reboot." >&2
+        fi
+    fi
+    ;;
+esac
+
+exit 0

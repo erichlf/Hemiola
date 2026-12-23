@@ -1,7 +1,3 @@
 {
-  "ignore": [
-    "**/build/**",
-    "**/.git/**",
-    "**/.github/**"
-  ]
+  "ignore": ["**/build/**", "**/.git/**", "**/.github/**"]
 }

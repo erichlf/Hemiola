@@ -2,13 +2,16 @@ name: CMake
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
   BUILD_TYPE: Release
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -18,132 +21,138 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Install dependencies
-      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
-   
-    - uses: actions/checkout@v2
+      - name: Install dependencies
+        run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
-    - name: Configure CMake
-      # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
-      # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+      - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2
+        with:
+          persist-credentials: false
 
-    - name: Build
-      # Build your program with the given configuration
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+      - name: Configure CMake
+        # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
+        # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
+        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
 
-    - name: Test
-      working-directory: ${{github.workspace}}/build/
-      # Execute tests defined by the CMake configuration.  
-      # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
-      run: ctest -C ${{env.BUILD_TYPE}}
+      - name: Build
+        # Build your program with the given configuration
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+
+      - name: Test
+        working-directory: ${{github.workspace}}/build/
+        # Execute tests defined by the CMake configuration.
+        # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
+        run: ctest -C ${{env.BUILD_TYPE}}
 
   sanitizers:
-    # TODO: remove continue-on-error and make this job required after https://github.com/erichlf/Hemiola/issues/49
-    continue-on-error: true
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        cxx: [ g++, clang++ ]
+        cxx: [g++, clang++]
     env:
       BUILD_TYPE: RelWithDebInfo
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
-    - name: Install dependencies
-      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+      - name: Install dependencies
+        run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-    - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_CXX_COMPILER=${{matrix.cxx}} -DHEMIOLA_ENABLE_SANITIZERS=ON
+      - name: Configure CMake
+        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_CXX_COMPILER=${{matrix.cxx}} -DHEMIOLA_ENABLE_SANITIZERS=ON
 
-    - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
-    - name: Test
-      working-directory: ${{github.workspace}}/build/
-      run: ctest --output-on-failure
+      - name: Test
+        working-directory: ${{github.workspace}}/build/
+        run: ctest --output-on-failure
 
   valgrind:
-    # TODO: remove continue-on-error and make this job required after https://github.com/erichlf/Hemiola/issues/49
-    continue-on-error: true
     runs-on: ubuntu-latest
     env:
       BUILD_TYPE: RelWithDebInfo
 
     steps:
-    - name: Install dependencies
-      run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
+      - name: Install dependencies
+        run: sudo apt install -y libgtest-dev libsystemd-dev && cd /usr/src/gtest && sudo mkdir build && sudo cmake -B build . && sudo cmake --build build/ && sudo cp build/lib/*.a /usr/lib && sudo ln -s /usr/lib/libgtest.a /usr/local/lib/libgtest.a && sudo ln -s /usr/lib/libgtest_main.a /usr/local/lib/libgtest_main.a
 
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-    # valgrind must be installed before configure so CTest finds it on PATH
-    - name: Install valgrind
-      run: sudo apt-get update && sudo apt-get install -y valgrind
+      # valgrind must be installed before configure so CTest finds it on PATH
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
 
-    - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+      - name: Configure CMake
+        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
 
-    - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
-    - name: Memcheck
-      working-directory: ${{github.workspace}}/build/
-      run: ctest -T memcheck --output-on-failure
+      - name: Memcheck
+        working-directory: ${{github.workspace}}/build/
+        run: ctest -T memcheck -LE install --output-on-failure
 
-  cross:
-    runs-on: ubuntu-22.04
+  package:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, armhf]
+    container: debian:bullseye
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-    - name: Install aarch64 cross compiler
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+      - name: Install packaging tools
+        run: |
+          cat > /etc/apt/sources.list <<'EOF'
+          deb http://snapshot.debian.org/archive/debian/20260824T000000Z bullseye main
+          deb http://snapshot.debian.org/archive/debian-security/20260824T000000Z bullseye-security main
+          EOF
+          apt-get -o Acquire::Check-Valid-Until=false update
+          apt-get -o Acquire::Check-Valid-Until=false install -y build-essential cmake git curl ca-certificates dpkg-dev libsystemd-dev lintian file
 
-    - name: Install armhf ARMv6 toolchain
-      run: |
-        mkdir -p "$HOME/opt"
-        tmpdir="$(mktemp -d)"
-        curl -fsSL -o "$tmpdir/toolchain.tar.xz" \
-          https://github.com/tttapa/docker-arm-cross-toolchain/releases/download/1.3.0/x-tools-armv6-rpi-linux-gnueabihf-gcc12.tar.xz
-        echo "3b4045afe0e2590bc2cc845c258f2473e44f264ace3cb0f680ae1fa56d96d398  $tmpdir/toolchain.tar.xz" | sha256sum -c -
-        tar -xJf "$tmpdir/toolchain.tar.xz" -C "$HOME/opt"
-        rm -rf "$tmpdir"
+      - name: Install arm64 cross compiler
+        if: matrix.arch == 'arm64'
+        run: |
+          apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-arm64
+          ./scripts/provision-cross-libsystemd.sh aarch64
 
-    - name: Provision aarch64 libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh aarch64
+      - name: Install armhf cross compiler and sysroot
+        if: matrix.arch == 'armhf'
+        run: |
+          apt-get -o Acquire::Check-Valid-Until=false install -y crossbuild-essential-armhf
+          ./scripts/provision-cross-libsystemd.sh armhf
 
-    - name: Provision armhf libsystemd
-      run: ./scripts/provision-cross-libsystemd.sh armhf
+      - name: Configure, build, and package
+        run: |
+          umask 022
+          set -- -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DHEMIOLA_INSTALL_STRIP=ON -DBUILD_TESTING=OFF
+          case "${{ matrix.arch }}" in
+            arm64) set -- "$@" "-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" ;;
+            armhf) set -- "$@" "-DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/armhf-raspberrypi.cmake" ;;
+          esac
+          cmake -B "build-${{ matrix.arch }}" "$@" .
+          cmake --build "build-${{ matrix.arch }}"
+          (cd "build-${{ matrix.arch }}" && cpack -G DEB)
 
-    - name: Build aarch64
-      run: |
-        cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-aarch64
+      - name: Check package and lintian
+        run: |
+          deb="$(ls build-${{ matrix.arch }}/hemiola_*.deb)"
+          ./scripts/check-deb.sh "$deb" "${{ matrix.arch }}"
+          lintian --fail-on warning "$deb"
 
-    - name: Build armhf
-      run: |
-        cmake -B build-armhf -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/armhf-raspberrypi.cmake" -DBUILD_TESTING=OFF .
-        cmake --build build-armhf
-
-    - name: Check architectures
-      run: |
-        check() {
-          dir="$1"; file_match="$2"; machine="$3"
-          for bin in hemiola libhemiolalib.so; do
-            file "$dir/$bin"
-            file "$dir/$bin" | grep -q "$file_match" || { echo "::error::$dir/$bin is not $file_match"; exit 1; }
-            readelf -h "$dir/$bin" | grep -qE "Machine:[[:space:]]+$machine$" || { echo "::error::$dir/$bin Machine is not $machine"; exit 1; }
-          done
-        }
-        check build-aarch64 "ARM aarch64" "AArch64"
-        check build-armhf "ARM," "ARM"
-      
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hemiola-${{ matrix.arch }}-deb
+          path: build-${{ matrix.arch }}/hemiola_*.deb

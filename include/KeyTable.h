@@ -35,13 +35,34 @@
 namespace hemiola
 {
     /*!
+     * @brief map of linux key code to its character representation
+     */
+    using CharMap = std::unordered_map<unsigned int, std::string>;
+
+    /*!
      * @brief class which contains the system key map
      */
     class KeyTable
     {
     public:
         KeyTable();
+        explicit KeyTable ( const CharMap& charMap );
         ~KeyTable() = default;
+
+        /*!
+         * @brief access the hardcoded US character map
+         */
+        static const CharMap& defaultCharKeys();
+
+        /*!
+         * @brief check if the key uses one of the hardcoded special placeholders
+         */
+        static bool isSpecialCharKey ( unsigned int key );
+
+        /*!
+         * @brief check if the key is a non-special character key in the default US set
+         */
+        static bool isPrintableCharKey ( unsigned int key );
 
         /*!
          * @brief convert a scan code (keyboard position) to the corresponding hex value
@@ -144,6 +165,13 @@ namespace hemiola
          */
         unsigned int getKeyCode ( const std::string& key ) const;
 
+        /*!
+         * @brief Get every key code for the given key string representation
+         * @param key The string representation to look up
+         * @return all key codes corresponding to the key string representation
+         */
+        std::vector<unsigned int> getKeyCodes ( const std::string& key ) const;
+
     private:
         /*!
          * @brief check if the key is a modifier matching the predicate
@@ -156,72 +184,19 @@ namespace hemiola
             std::function<std::string ( const unsigned int )> typePredicate ) const;
 
         /*!
+         * @brief rebuild the reverse lookup map from the current character and modifier maps
+         */
+        void buildKeyCodeMap();
+
+        /*!
          * @brief Character Keys
          */
-        std::unordered_map<unsigned int, std::string> m_CharKeys = {
-            { KEY_A, "a" },  // Keyboard a and A
-            { KEY_B, "b" },  // Keyboard b and B
-            { KEY_C, "c" },  // Keyboard c and C
-            { KEY_D, "d" },  // Keyboard d and D
-            { KEY_E, "e" },  // Keyboard e and E
-            { KEY_F, "f" },  // Keyboard f and F
-            { KEY_G, "g" },  // Keyboard g and G
-            { KEY_H, "h" },  // Keyboard h and H
-            { KEY_I, "i" },  // Keyboard i and I
-            { KEY_J, "j" },  // Keyboard j and J
-            { KEY_K, "k" },  // Keyboard k and K
-            { KEY_L, "l" },  // Keyboard l and L
-            { KEY_M, "m" },  // Keyboard m and M
-            { KEY_N, "n" },  // Keyboard n and N
-            { KEY_O, "o" },  // Keyboard o and O
-            { KEY_P, "p" },  // Keyboard p and P
-            { KEY_Q, "q" },  // Keyboard q and Q
-            { KEY_R, "r" },  // Keyboard r and R
-            { KEY_S, "s" },  // Keyboard s and S
-            { KEY_T, "t" },  // Keyboard t and T
-            { KEY_U, "u" },  // Keyboard u and U
-            { KEY_V, "v" },  // Keyboard v and V
-            { KEY_W, "w" },  // Keyboard w and W
-            { KEY_X, "x" },  // Keyboard x and X
-            { KEY_Y, "y" },  // Keyboard y and Y
-            { KEY_Z, "z" },  // Keyboard z and Z
-
-            { KEY_1, "1" },  // Keyboard 1 and !
-            { KEY_2, "2" },  // Keyboard 2 and @
-            { KEY_3, "3" },  // Keyboard 3 and #
-            { KEY_4, "4" },  // Keyboard 4 and $
-            { KEY_5, "5" },  // Keyboard 5 and %
-            { KEY_6, "6" },  // Keyboard 6 and ^
-            { KEY_7, "7" },  // Keyboard 7 and &
-            { KEY_8, "8" },  // Keyboard 8 and *
-            { KEY_9, "9" },  // Keyboard 9 and (
-            { KEY_0, "0" },  // Keyboard 0 and )
-
-            { KEY_ENTER, "<ENTER/>" },          // Keyboard Return (ENTER)
-            { KEY_ESC, "<ESC/>" },              // Keyboard ESCAPE
-            { KEY_BACKSPACE, "<BACKSPACE/>" },  // Keyboard DELETE (Backspace)
-            { KEY_TAB, "<TAB/>" },              // Keyboard Tab
-            { KEY_SPACE, "<SPACE/>" },          // Keyboard Spacebar
-            { KEY_MINUS, "-" },                 // Keyboard - and _
-            { KEY_EQUAL, "=" },                 // Keyboard = and +
-            { KEY_LEFTBRACE, "[" },             // Keyboard [ and {
-            { KEY_RIGHTBRACE, "]" },            // Keyboard ] and }
-            { KEY_BACKSLASH, "\\" },            // Keyboard \ and |
-            { KEY_SEMICOLON, ";" },             // Keyboard ; and :
-            { KEY_APOSTROPHE, "'" },            // Keyboard ' and "
-            { KEY_GRAVE, "`" },                 // Keyboard ` and ~
-            { KEY_COMMA, "," },                 // Keyboard , and <
-            { KEY_DOT, "." },                   // Keyboard . and >
-            { KEY_SLASH, "/" },                 // Keyboard / and ?
-            { KEY_CAPSLOCK, "<CAPSLOCK/>" },    // Keyboard Caps Lock
-
-            { KEY_DELETE, "<DELETE/>" },  // Keyboard Delete Forward
-        };
+        CharMap m_CharKeys;
 
         /*!
          * Reverse lookup for the character map;
          */
-        std::unordered_map<std::string, unsigned int> m_KeyCodeMap;
+        std::unordered_map<std::string, std::vector<unsigned int>> m_KeyCodeMap;
 
         /*!
          * @brief Function Keys these will have slightly different representation since
@@ -239,24 +214,10 @@ namespace hemiola
         };
 
         /*!
-         * @brief map of key code to hex value for key reports
+         * @brief map of key code to HID usage for key reports
          */
-        // TODO: update this from key map
+        // Usages index the 256-bit NKRO bitmap in KeyReport: byte usage >> 3, bit usage & 7.
         std::unordered_map<unsigned int, uint8_t> m_HexValues = {
-            /**
-             * Scan codes - last N slots in the HID report (usually 6).
-             * 0x00 if no key pressed.
-             *
-             * If more than N keys are pressed, the HID reports
-             * KEY_ERR_OVF in all slots to indicate this condition.
-             */
-
-            // { KEY_NONE, "NONE" },     // No key pressed
-            // { KEY_ERR_OVF, "ERR_OVF" },  //  Keyboard Error Roll Over - used for all slots if too
-            // many
-            //  keys are pressed ("Phantom key")
-            // 0x02 //  Keyboard POST Fail
-            // 0x03 //  Keyboard Error Undefined
             { KEY_A, 0x04 },  // Keyboard a and A
             { KEY_B, 0x05 },  // Keyboard b and B
             { KEY_C, 0x06 },  // Keyboard c and C
