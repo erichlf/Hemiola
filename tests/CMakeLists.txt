@@ -25,3 +25,11 @@ set_target_properties(HemiolaTest
     PROPERTIES
     CXX_STANDARD 17
     )
+
+add_executable(LoggerTest LoggerTest.cpp)
+target_link_libraries(LoggerTest fakes hemiolalib GTest::GTest GTest::Main -no-pie)
+gtest_add_tests(TARGET LoggerTest)
+set_target_properties(LoggerTest
+    PROPERTIES
+    CXX_STANDARD 17
+    )

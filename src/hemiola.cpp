@@ -52,6 +52,7 @@ static void signalHandler ( int sig )
 
     LOG ( ERROR, "Caught signal: {}", sig );
     spdlog::dump_backtrace();
+    spdlog::default_logger()->flush();
     abort();
 }
 
@@ -114,9 +115,11 @@ try {
 } catch ( const hemiola::CodedException& exc ) {
     LOG ( ERROR, "Exception caught: {}, {}", exc.what(), exc.code() );
     spdlog::dump_backtrace();
+    spdlog::default_logger()->flush();
     return EXIT_FAILURE;
 } catch ( const std::exception& exc ) {
     LOG ( ERROR, "Exception caught: {}", exc.what() );
     spdlog::dump_backtrace();
+    spdlog::default_logger()->flush();
     return EXIT_FAILURE;
 }
