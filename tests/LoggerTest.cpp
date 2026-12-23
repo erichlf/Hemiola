@@ -857,3 +857,45 @@ TEST ( LoggerTest, destructorDrainsQueuedRecords )
     }
     EXPECT_FALSE ( sink->messages().empty() );
 }
+
+TEST ( LoggerTest, backtraceDumpsLast32Messages )
+{
+    auto sink = std::make_shared<RecordingSink>();
+    {
+        hemiola::Logger logger ( sink );
+        for ( int i = 1; i <= 40; ++i ) {
+            LOG ( DEBUG, "backtrace test message #{}", i );
+        }
+        spdlog::dump_backtrace();
+        spdlog::default_logger()->flush();
+    }
+
+    std::string content;
+    for ( const auto& message : sink->messages() ) {
+        content += message;
+        content += "\n";
+    }
+
+    const std::string startMarker = "****************** Backtrace Start ******************";
+    const std::string endMarker = "****************** Backtrace End ********************";
+    const auto startPos = content.find ( startMarker );
+    const auto endPos = content.find ( endMarker );
+    ASSERT_NE ( startPos, std::string::npos );
+    ASSERT_NE ( endPos, std::string::npos );
+    ASSERT_LT ( startPos, endPos );
+
+    const std::string block = content.substr ( startPos, endPos - startPos );
+    std::size_t pos = 0;
+    for ( int i = 9; i <= 40; ++i ) {
+        const std::string message = "backtrace test message #" + std::to_string ( i ) + "\n";
+        const auto found = block.find ( message, pos );
+        EXPECT_NE ( found, std::string::npos ) << "missing " << message;
+        if ( found != std::string::npos ) {
+            pos = found + message.size();
+        }
+    }
+    for ( int i = 1; i <= 8; ++i ) {
+        const std::string message = "backtrace test message #" + std::to_string ( i ) + "\n";
+        EXPECT_EQ ( block.find ( message ), std::string::npos ) << "unexpected " << message;
+    }
+}

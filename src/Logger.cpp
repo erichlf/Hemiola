@@ -308,7 +308,7 @@ Logger::Logger ( std::shared_ptr<spdlog::sinks::sink> sink, std::size_t queueSiz
     log->set_level ( level_enum::info );
     spdlog::register_logger ( log );
     m_Log = log.get();
-    spdlog::enable_backtrace ( 32 );
+    log->enable_backtrace ( 32 );
     spdlog::set_default_logger ( log );
 }
 
