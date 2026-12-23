@@ -1,0 +1,76 @@
+.TH HEMIOLA 1 "20 December 2026" "hemiola @PROJECT_VERSION@" "User Commands"
+.SH NAME
+hemiola \- USB HID chorded keyboard
+.SH SYNOPSIS
+.B hemiola
+.SH DESCRIPTION
+.B hemiola
+reads keyboard events and writes chorded keystrokes to the USB HID gadget
+device. It takes no command line arguments.
+.PP
+The program reads its chord map and settings from
+.IR @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml .
+It runs as the
+.B hemiola
+system service under the
+.B hemiola
+user and group, with supplementary access to the input devices and the HID
+gadget. Log messages are sent to the systemd journal, tagged with the
+identifier
+.BR hemiola .
+.SH CONFIGURATION
+The top-level
+.B log_level
+key in
+.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
+sets the log level. Accepted values are
+.BR trace ,
+.BR debug ,
+.BR info ,
+.BR warn ,
+.BR error ,
+.BR critical ,
+and
+.BR off ,
+in any letter case. The default is
+.B info
+when the key is missing or the file cannot be read. An unknown value uses
+.B info
+and logs a warning. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
+.PP
+The top-level
+.B chord_threshold_ms
+key in the same file sets the chord threshold as a positive number of
+milliseconds. Values above the steady-clock range are invalid. The default is
+.B 50
+when the key is missing or invalid, and a warning is logged. Unreadable or
+malformed settings do not abort startup; defaults apply instead. An untouched
+settings file from before the 50 ms default migrates on upgrade, while an
+edited file is preserved. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
+.PP
+Each chord value in the
+.B chords
+map in the same file must resolve to at least two distinct keys. An entry
+whose chord resolves to fewer than two distinct keys is skipped with a warning
+at startup. Restart the service with
+.B systemctl restart hemiola.service
+to apply a change.
+.SH FILES
+.TP
+.I @CMAKE_INSTALL_FULL_SYSCONFDIR@/hemiola/settings.yml
+Chord map and settings file.
+.SH EXAMPLES
+.TP
+View the service status:
+.B systemctl status hemiola.service
+.TP
+View the logs:
+.B journalctl \-t hemiola
+.SH SEE ALSO
+.BR hemiola_usb (1),
+.BR systemctl (1),
+.BR journalctl (1)

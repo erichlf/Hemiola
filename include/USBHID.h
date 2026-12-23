@@ -21,6 +21,8 @@
 
 #include "OutputHID.h"
 
+#include <array>
+#include <cstdint>
 #include <string>
 
 namespace hemiola
@@ -43,6 +45,13 @@ namespace hemiola
         USBHID& operator= ( const USBHID& ) = delete;
         USBHID& operator= ( USBHID&& ) = delete;
         ~USBHID();
+
+        /*!
+         * @brief serialize a report to the 33-byte NKRO HID report
+         * @param report the key report to serialize
+         * @return the modifier byte followed by the 32 key bitmap bytes
+         */
+        static std::array<uint8_t, 33> serialize ( const KeyReport& report );
 
         /*!
          * @brief write scan code to hid

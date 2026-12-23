@@ -1,89 +1,66 @@
 # Hemiola
+
 ## About Hemiola
 
 Hemiola aims to turn any n-key rollover keyboard into a chordable keyboard.
 Instead of typing one letter at a time one would press multiple letters at
 the same time and the letters would show as if one had typed the letters
-in order. The only physical requirements are a usb keyboard and a
-Rapberry Pi Zero. There are no dependency requirements on the OS side of
-things.
+in order. The only physical requirements are a USB keyboard and a
+Raspberry Pi Zero.
 
-## Building Hemiola
-### Build Dependencies
-- C++17 compiler, GCC >= v8, Clang >= v7, MSVC >= 2017
-- CMake >= v3.12
-- ICU4C
+## Quick Start
 
-We also provide a `Dockerfile` and `devcontainer` for convenience.
+Download the deb artifact for your Raspberry Pi target from the latest
+successful `CMake` workflow run on `main`:
 
-### Building on GNU/Linux and Unixes
+- `hemiola-arm64-deb` for 64-bit Raspberry Pi OS
+- `hemiola-armhf-deb` for 32-bit Raspberry Pi OS and Pi Zero
 
-We first need to download the dependencies. Some may already be
-preinstalled.
-
-For Ubuntu and Debian:
+Unzip the Raspberry Pi artifact, install it with apt, and reboot:
 
 ```bash
-sudo apt install gcc git cmake libicu-dev
+unzip hemiola-<arch>-deb.zip
+sudo apt install ./hemiola_*.deb
+sudo reboot
 ```
 
-To get the source code clone the repository
+To build the deb locally instead, see [Building Hemiola](docs/building.md).
 
-```bash
-git clone --recurse-submodules https://github.com/erichlf/Hemiola.git
-```
+## NKRO report protocol
 
-To build Hemiola
+Hemiola sends a 33-byte NKRO keyboard report: one modifier byte followed by a
+256-bit key bitmap covering HID usages 0x00 to 0xFF. Any number of keys can be
+held at once. The gadget uses the HID report protocol (`protocol=0`,
+`subclass=0`) and `report_length=33`. Boot protocol compatibility is out of
+scope, so the device is not a BIOS/UEFI boot keyboard.
 
-```bash
-cd Hemiola
-mkdir build
-cmake -B ./build .
-cmake --build ./build
-cmake --install ./build
-```
-
-## Setting Up HID
-### Dependencies
-- Raspberry Pi Zero Running Raspberry Pi OS
-- Micro USB Cable
-
-### Setting up Raspberry Pi
-
-```bash
-ssh pi@<ip-address-of-rpi>
-
-sudo apt install git
-
-git clone https://github.com/erichlf/hemiola
-cd hemiola/hid
-
-chmod +x install.sh
-chmod +x enableModules.sh
-
-sudo ./install.sh
-
-sudo shutdown
-```
-
-Now plug your raspberry pi into your computer. To test that things are working:
-1. on the machine connected to the rpi open a text editor and let it sit open
-2. on a separate machine from the one that is connected to your rpi
-```bash
-ssh pi@<ip-address-of-rpi>
-
-cd hemiola/hid
-sudo python3 testHID.py
-```
-3. on the machine connected to the rpi you should see
-> Hemiola
-> works
-in the editor that you left open.
+To verify on a Pi Zero manually, run `sudo python3 testHID.py` as described in
+[Setting Up HID and Running Hemiola](docs/hid.md). It types "Hemiola" and
+"works", then sends a single 33-byte report holding seven keys (A through G)
+at once and releases them, to confirm NKRO works.
 
 ## Running Hemiola
-To run hemiola one simply can execute the following command on your rpi:
-```bash
-sudo ./hemiola/build/hemiola
-```
 
-Currently logging is output to `/var/log/hemiola/hemiola.log`
+See [Setting Up HID and Running Hemiola](docs/hid.md) for HID setup, deb
+install, running as a service or in the foreground, and logs.
+
+### Stopping hemiola
+
+Pressing Ctrl+C in the SSH terminal, running `kill -TERM <pid>`, or closing the SSH session (SIGHUP) stops Hemiola gracefully, releases any held keys and exits with status 0.
+
+Ctrl+C and Ctrl+Z on the physical keyboard attached to the Pi are sent to the host machine and do not stop Hemiola.
+
+SIGQUIT, SIGKILL and fatal crashes give no release guarantee.
+
+## Documentation
+
+- [Building Hemiola](docs/building.md): build dependencies, formatting, native,
+  Debian package, sanitizer, Valgrind, and Docker builds.
+- [Cross-compiling for Raspberry Pi](docs/cross-compiling.md): cross builds for
+  64-bit Raspberry Pi OS and the Pi Zero.
+- [Setting Up HID and Running Hemiola](docs/hid.md): HID setup, deb install,
+  running as a service or in the foreground, and logs.
+
+## License
+
+Hemiola is licensed under the [MIT License](LICENSE).

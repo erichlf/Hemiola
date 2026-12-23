@@ -1,0 +1,32 @@
+.TH HEMIOLA_USB 1 "20 December 2026" "hemiola @PROJECT_VERSION@" "User Commands"
+.SH NAME
+hemiola_usb \- configure the hemiola USB HID gadget
+.SH SYNOPSIS
+.B hemiola_usb
+.SH DESCRIPTION
+.B hemiola_usb
+configures the Linux USB HID gadget through configfs, creating the
+.B /dev/hidg0
+device that
+.BR hemiola (1)
+writes to. It takes no command line arguments and runs as root from the
+.B hemiola\-gadget.service
+system service.
+.PP
+The gadget requires the
+.B dwc2
+and
+.B libcomposite
+kernel modules. Installing the Debian package adds those modules and the
+.B dtoverlay=dwc2
+line to the boot configuration; a reboot is needed for them to take effect.
+.SH FILES
+.TP
+.I /sys/kernel/config/usb_gadget/hemiola
+Configfs directory holding the USB gadget configuration.
+.TP
+.I /dev/hidg0
+HID gadget device created by the configuration.
+.SH SEE ALSO
+.BR hemiola (1),
+.BR systemctl (1)

@@ -1,0 +1,2 @@
+[codespell]
+skip = *config/settings.yml,*tests/fixtures/settings-pre-50ms.yml

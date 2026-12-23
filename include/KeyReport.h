@@ -22,66 +22,88 @@
 #include <linux/input.h>
 
 #include <array>
+#include <cstdint>
 
 namespace hemiola
 {
-    using KeyArray = std::array<uint8_t, 6>;
     /*!
      * @brief struct describing the current key press
      */
     struct KeyReport
     {
         /*!
+         * @brief set the bit for a HID usage in the key report
+         */
+        void setKey ( const uint8_t scanHex )
+        {
+            m_Bitmap [scanHex >> 3] |= static_cast<uint8_t> ( 1u << ( scanHex & 7u ) );
+            if ( scanHex >= 0xE0 && scanHex <= 0xE7 ) {
+                m_Modifiers |= static_cast<uint8_t> ( 1u << ( scanHex - 0xE0 ) );
+            }
+        }
+
+        /*!
+         * @brief clear the bit for a HID usage in the key report
+         */
+        void unsetKey ( const uint8_t scanHex )
+        {
+            m_Bitmap [scanHex >> 3] &= static_cast<uint8_t> ( ~( 1u << ( scanHex & 7u ) ) );
+            if ( scanHex >= 0xE0 && scanHex <= 0xE7 ) {
+                m_Modifiers &= static_cast<uint8_t> ( ~( 1u << ( scanHex - 0xE0 ) ) );
+            }
+        }
+
+        /*!
+         * @brief check whether a HID usage is set in the key report
+         */
+        bool isKeySet ( const uint8_t scanHex ) const
+        {
+            return ( m_Bitmap [scanHex >> 3] & ( 1u << ( scanHex & 7u ) ) ) != 0;
+        }
+
+        /*!
+         * @brief read the modifier byte
+         */
+        uint8_t modifiers() const { return m_Modifiers; }
+
+        /*!
+         * @brief read the 32 key bitmap bytes
+         */
+        const std::array<uint8_t, 32>& bytes() const { return m_Bitmap; }
+
+        void setModifier ( const uint8_t scanHex )
+        {
+            m_Modifiers |= scanHex;
+            for ( uint8_t bit = 0; bit < 8; ++bit ) {
+                if ( ( scanHex & ( 1u << bit ) ) != 0 ) {
+                    setKey ( static_cast<uint8_t> ( 0xE0 + bit ) );
+                }
+            }
+        }
+
+        void unsetModifier ( const uint8_t scanHex )
+        {
+            m_Modifiers &= static_cast<uint8_t> ( ~scanHex );
+            for ( uint8_t bit = 0; bit < 8; ++bit ) {
+                if ( ( scanHex & ( 1u << bit ) ) != 0 ) {
+                    unsetKey ( static_cast<uint8_t> ( 0xE0 + bit ) );
+                }
+            }
+        }
+
+    private:
+        // Modifier usages 0xE0-0xE7 appear in both fields; change them through the setters so the
+        // two stay consistent.
+        /*!
          * @modifier hex codes (bit 0 is L CTRL, bit 1 is L SHIFT, bit 2 is L ALT, bit 3 is L GUI,
          *                      bit 4 is R CTRL, bit 5 is R SHIFT, bit 6 is R ALT, and bit 7 is R
          *                      GUI).
          */
-        uint8_t modifiers;
+        uint8_t m_Modifiers {};
         /*!
-         * @brief list of keys pressed with modifier (6 allowed)
+         * @brief 256-bit NKRO bitmap covering HID usages 0x00 to 0xFF
          */
-        KeyArray keys {};
-
-        /*!
-         * @brief Add key to the key report
-         * @returns true if the key was added to the report and false otherwise
-         */
-        bool setKey ( const uint8_t scanHex )
-        {
-            // add current key press to the list of key presses, and don't overwrite
-            // TODO: handle KEY_ERR_OVF
-            bool overflow = true;
-            for ( auto& code : keys ) {
-                // key was already added to report
-                if ( code == scanHex ) {
-                    overflow = false;
-                    break;
-                } else if ( code == 0x00 ) {
-                    code = scanHex;
-                    overflow = false;
-                    break;
-                }
-            }
-            return overflow;
-        }
-
-        /*!
-         * @brief If a scancode exists in the key report remove it
-         */
-        void unsetKey ( const uint8_t scanHex )
-        {
-            // find the key and set to 0
-            for ( auto& code : keys ) {
-                if ( code == scanHex ) {
-                    code = 0x00;
-                    break;
-                }
-            }
-        }
-
-        void setModifier ( const uint8_t scanHex ) { modifiers |= scanHex; }
-
-        void unsetModifier ( const uint8_t scanHex ) { modifiers &= ~scanHex; }
+        std::array<uint8_t, 32> m_Bitmap {};
     };
 
     /*!
@@ -89,9 +111,6 @@ namespace hemiola
      */
     inline bool operator== ( const KeyReport& lhs, const KeyReport& rhs )
     {
-        return lhs.modifiers == rhs.modifiers
-               && ( lhs.keys [0] == rhs.keys [0] && lhs.keys [1] == rhs.keys [1]
-                    && lhs.keys [2] == rhs.keys [2] && lhs.keys [3] == rhs.keys [3]
-                    && lhs.keys [4] == rhs.keys [4] && lhs.keys [5] == rhs.keys [5] );
+        return lhs.modifiers() == rhs.modifiers() && lhs.bytes() == rhs.bytes();
     }
 }

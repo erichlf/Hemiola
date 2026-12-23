@@ -25,10 +25,12 @@
 
 #include <fcntl.h>
 #include <linux/input.h>
+#include <poll.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cassert>
+#include <cerrno>
 #include <fstream>
 #include <iostream>
 #include <queue>
@@ -51,14 +53,6 @@ void hemiola::Keyboard::open()
 
 std::string hemiola::Keyboard::getKeyboard()
 {
-    // better be safe than sory: while running other programs, switch user to nobody from root
-    if ( setegid ( 65534 ) < 0 ) {
-        throw CodedException ( "Unable to set user group to 65534", errno );
-    }
-    if ( seteuid ( 65534 ) < 0 ) {
-        throw CodedException ( "Unable to set user id to 65534", errno );
-    }
-
     // Look for devices with keybit bitmask that has keys a keyboard does
     // If a bitmask ends with 'e', it supports KEY_2, KEY_1, KEY_ESC, and KEY_RESERVED is set to 0,
     // so it's probably a keyboard keybit:
@@ -130,25 +124,35 @@ std::string hemiola::Keyboard::getKeyboard()
         throw KeyboardException ( "Couldn't determine keyboard." );
     }
 
-    // now we reclaim those root privileges
-    if ( setegid ( 0 ) < 0 ) {
-        throw CodedException ( "Unable to set user group to 0", errno );
-    }
-    if ( seteuid ( 0 ) < 0 ) {
-        throw CodedException ( "Unable to set user id to 0", errno );
-    }
-
     LOG ( INFO, "Found device: {}", devices.top().first );
 
     // Choose device with the best score
     return devices.top().first;
 }
 
-void hemiola::Keyboard::read ( input_event& event )
+bool hemiola::Keyboard::read ( input_event& event )
 {
     assert ( m_Opened );
 
-    if ( ::read ( m_HIDId, &event, sizeof ( struct input_event ) ) <= 0 ) {
+    pollfd descriptor { m_HIDId, POLLIN, 0 };
+    int pollResult = ::poll ( &descriptor, 1, 100 );
+    if ( pollResult == 0 ) {
+        return false;
+    }
+    if ( pollResult < 0 ) {
+        if ( errno == EINTR ) {
+            return false;
+        }
+        throw IoException ( "Unable to poll input device", errno );
+    }
+
+    ssize_t readResult = ::read ( m_HIDId, &event, sizeof ( struct input_event ) );
+    if ( readResult <= 0 ) {
+        if ( readResult < 0 && errno == EINTR ) {
+            return false;
+        }
         throw IoException ( "Unable to read from input device", errno );
     }
+
+    return true;
 }

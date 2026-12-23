@@ -48,30 +48,42 @@ void hemiola::KeyboardEvents::capture ( std::function<void ( KeyReport, unsigned
 {
     try {
         input_event event {};
-        while ( getEvent ( event ) ) {
+        while ( !m_Stop.load() ) {
+            if ( !getEvent ( event ) ) {
+                continue;
+            }
+            if ( m_Stop.load() ) {
+                break;
+            }
             updateKeyState ( event );           // process the captured event
             onEvent ( m_KeyReport, m_KeyRep );  // send the scan code directly to the output
         }
     } catch ( ... ) {
         LOG ( ERROR, "An error occurred while reading keyboard event" );
         m_InputHID->close();
-        onError ( std::current_exception() );
+        if ( !m_Stop.load() ) {
+            onError ( std::current_exception() );
+        }
     }
+}
+
+void hemiola::KeyboardEvents::stop()
+{
+    m_Stop.store ( true );
 }
 
 bool hemiola::KeyboardEvents::getEvent ( input_event& event ) const
 {
+    bool read = false;
     try {
-        m_InputHID->read ( event );
+        read = m_InputHID->read ( event );
     } catch ( ... ) {
         LOG ( ERROR, "Connection to keyboard seems to have been lost while updating key state" );
         throw;
     }
-    LOG ( DEBUG,
-          "(event.type, event.value, event.code) = ({}, {}, {})",
-          event.type,
-          event.value,
-          event.code );
+    if ( !read ) {
+        return false;
+    }
 
     return true;
 }
@@ -111,23 +123,12 @@ void hemiola::KeyboardEvents::updateKeyState ( const input_event& event )
 
     // we need to check if the key is a modifier first for this to work correctly
     if ( m_KeyTable->isModifier ( scanCode ) ) {
-        LOG ( DEBUG,
-              "MAKE Modifer: {} -> {} -> {}",
-              m_KeyTable->modKeys ( scanCode ),
-              scanCode,
-              m_KeyTable->modToHex ( scanCode ) );
         const auto scanHex { m_KeyTable->modToHex ( scanCode ) };
         m_KeyReport.setModifier ( scanHex );
         m_KeyRep = scanCode;
     } else if ( m_KeyTable->isKeyValid ( scanCode ) ) {
         const auto scanHex { m_KeyTable->scanToHex ( scanCode ) };
-        LOG ( DEBUG,
-              "MAKE key: \"{}\" -> {} -> {}",
-              m_KeyTable->charKeys ( scanCode ),
-              scanCode,
-              scanHex );
-        if ( !m_KeyReport.setKey ( scanHex ) ) {
-            m_KeyRep = scanCode;
-        }
+        m_KeyReport.setKey ( scanHex );
+        m_KeyRep = scanCode;
     }
 }
