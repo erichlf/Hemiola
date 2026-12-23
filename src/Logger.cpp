@@ -22,7 +22,6 @@
 #include "LogLevel.h"
 #include "Settings.h"
 
-#include <spdlog/async.h>
 #include <spdlog/details/log_msg_buffer.h>
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/sinks/systemd_sink.h>
