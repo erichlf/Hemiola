@@ -17,7 +17,6 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 */
-#include "../src/OverflowCount.h"
 #include "Logger.h"
 
 #include <gtest/gtest.h>
@@ -28,7 +27,6 @@
 
 #include <chrono>
 #include <condition_variable>
-#include <cstdint>
 #include <cstdio>
 #include <mutex>
 #include <regex>
@@ -89,53 +87,6 @@ namespace
             return m_Entries;
         }
 
-    protected:
-        void sink_it_ ( const spdlog::details::log_msg& msg ) override
-        {
-            std::unique_lock<std::mutex> lock ( m_StateMutex );
-            m_Entries.push_back (
-                Entry { std::string ( msg.payload.data(), msg.payload.size() ), msg.level } );
-            if ( !m_FirstEntrySeen ) {
-                m_FirstEntrySeen = true;
-                m_Cv.notify_all();
-                m_Cv.wait ( lock, [this] { return m_Released; } );
-            }
-        }
-
-        void flush_() override {}
-
-    private:
-        // Deliberately separate from the base-sink mutex, which the worker holds
-        // across the blocking wait in sink_it_; this mutex lets the test thread
-        // signal release and inspect state while the worker is blocked.
-        mutable std::mutex m_StateMutex;
-        std::condition_variable m_Cv;
-        bool m_FirstEntrySeen = false;
-        bool m_Released = false;
-        std::vector<Entry> m_Entries;
-    };
-
-    class OrderingSink : public spdlog::sinks::base_sink<std::mutex>
-    {
-    public:
-        void waitUntilBlocked()
-        {
-            std::unique_lock<std::mutex> lock ( m_StateMutex );
-            const bool blocked = m_Cv.wait_for ( lock, std::chrono::seconds ( 5 ), [this] {
-                return m_FirstEntrySeen;
-            } );
-            ASSERT_TRUE ( blocked );
-        }
-
-        void release()
-        {
-            {
-                std::lock_guard<std::mutex> lock ( m_StateMutex );
-                m_Released = true;
-            }
-            m_Cv.notify_all();
-        }
-
         std::vector<std::string> events() const
         {
             std::lock_guard<std::mutex> lock ( m_StateMutex );
@@ -146,6 +97,8 @@ namespace
         void sink_it_ ( const spdlog::details::log_msg& msg ) override
         {
             std::unique_lock<std::mutex> lock ( m_StateMutex );
+            m_Entries.push_back (
+                Entry { std::string ( msg.payload.data(), msg.payload.size() ), msg.level } );
             m_Events.emplace_back ( msg.payload.data(), msg.payload.size() );
             if ( !m_FirstEntrySeen ) {
                 m_FirstEntrySeen = true;
@@ -161,12 +114,37 @@ namespace
         }
 
     private:
+        // Deliberately separate from the base-sink mutex, which the worker holds
+        // across the blocking wait in sink_it_; this mutex lets the test thread
+        // signal release and inspect state while the worker is blocked.
         mutable std::mutex m_StateMutex;
         std::condition_variable m_Cv;
         bool m_FirstEntrySeen = false;
         bool m_Released = false;
+        std::vector<Entry> m_Entries;
         std::vector<std::string> m_Events;
     };
+
+    void waitForEntries ( const BlockingSink& sink, std::size_t count )
+    {
+        const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
+        while ( sink.entries().size() < count ) {
+            ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
+                << "worker did not drain queued records";
+            std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
+        }
+    }
+
+    std::vector<BlockingSink::Entry> warnSummaries ( const BlockingSink& sink )
+    {
+        std::vector<BlockingSink::Entry> summaries;
+        for ( const auto& entry : sink.entries() ) {
+            if ( entry.level == spdlog::level::warn ) {
+                summaries.push_back ( entry );
+            }
+        }
+        return summaries;
+    }
 
     class ThrowingSink : public spdlog::sinks::base_sink<std::mutex>
     {
@@ -381,24 +359,14 @@ TEST ( LoggerTest, queueOverflowReportsDropSummary )
         LOG ( INFO, "queued" );
     }
     sink->release();
-    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
-    while ( sink->entries().size() < 5 ) {
-        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
-            << "worker did not drain queued records";
-        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
-    }
+    waitForEntries ( *sink, 5 );
     spdlog::set_level ( spdlog::level::off );
     spdlog::default_logger()->flush();
     spdlog::default_logger()->flush();
     spdlog::shutdown();
     spdlog::set_level ( spdlog::level::info );
 
-    std::vector<BlockingSink::Entry> summaries;
-    for ( const auto& entry : sink->entries() ) {
-        if ( entry.level == spdlog::level::warn ) {
-            summaries.push_back ( entry );
-        }
-    }
+    const auto summaries = warnSummaries ( *sink );
     ASSERT_EQ ( summaries.size(), 1u );
     EXPECT_NE ( summaries [0].message.find ( "Logger queue overflow" ), std::string::npos );
     EXPECT_NE ( summaries [0].message.find ( "2 record(s)" ), std::string::npos );
@@ -479,22 +447,11 @@ TEST ( LoggerTest, flushEvictionDoesNotInflateDroppedCount )
         LOG ( INFO, "later" );
     }
     sink->release();
-
-    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
-    while ( sink->entries().size() < 5 ) {
-        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
-            << "worker did not drain queued records";
-        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
-    }
+    waitForEntries ( *sink, 5 );
     spdlog::default_logger()->flush();
     spdlog::shutdown();
 
-    std::vector<BlockingSink::Entry> summaries;
-    for ( const auto& entry : sink->entries() ) {
-        if ( entry.level == spdlog::level::warn ) {
-            summaries.push_back ( entry );
-        }
-    }
+    const auto summaries = warnSummaries ( *sink );
     ASSERT_EQ ( summaries.size(), 1u );
     EXPECT_NE ( summaries [0].message.find ( "3 record(s)" ), std::string::npos );
 }
@@ -519,13 +476,7 @@ TEST ( LoggerTest, otherLoggerDropsAreNotReported )
         other->log ( spdlog::level::info, "other queued" );
     }
     otherSink->release();
-
-    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
-    while ( otherSink->entries().size() < 5 ) {
-        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
-            << "other worker did not drain queued records";
-        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
-    }
+    waitForEntries ( *otherSink, 5 );
     spdlog::default_logger()->flush();
     spdlog::shutdown();
 
@@ -549,13 +500,7 @@ TEST ( LoggerTest, formattingFailureWritesRawSummaryToStderr )
         LOG ( INFO, "queued" );
     }
     sink->release();
-
-    const auto drainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds ( 5 );
-    while ( sink->entries().size() < 5 ) {
-        ASSERT_LT ( std::chrono::steady_clock::now(), drainDeadline )
-            << "worker did not drain queued records";
-        std::this_thread::sleep_for ( std::chrono::milliseconds ( 1 ) );
-    }
+    waitForEntries ( *sink, 5 );
     spdlog::default_logger()->sinks() [0]->set_formatter ( std::make_unique<ThrowingFormatter>() );
     spdlog::default_logger()->flush();
     spdlog::default_logger()->flush();
@@ -568,7 +513,7 @@ TEST ( LoggerTest, formattingFailureWritesRawSummaryToStderr )
 
 TEST ( LoggerTest, overflowSummaryWrittenBeforeInnerFlush )
 {
-    auto sink = std::make_shared<OrderingSink>();
+    auto sink = std::make_shared<BlockingSink>();
     hemiola::Logger logger ( sink, 4 );
     LOG ( INFO, "first" );
     sink->waitUntilBlocked();
@@ -605,11 +550,4 @@ TEST ( LoggerTest, destructorDrainsQueuedRecords )
         }
     }
     EXPECT_FALSE ( sink->messages().empty() );
-}
-
-TEST ( LoggerTest, wrapAwareUnsignedDelta )
-{
-    EXPECT_EQ ( hemiola::detail::overrunDelta<std::uint8_t> ( 1, 255 ), 2 );
-    EXPECT_EQ ( hemiola::detail::overrunDelta<std::uint8_t> ( 255, 255 ), 0 );
-    EXPECT_EQ ( hemiola::detail::overrunDelta<std::size_t> ( 5, 5 ), 0 );
 }

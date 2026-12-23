@@ -19,8 +19,6 @@
 */
 #include "Logger.h"
 
-#include "OverflowCount.h"
-
 #include <spdlog/details/log_msg_buffer.h>
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/sinks/systemd_sink.h>
@@ -57,7 +55,7 @@ namespace
         {
             try {
                 const auto dropped = m_Dropped->load ( std::memory_order_relaxed );
-                const auto delta = hemiola::detail::overrunDelta ( dropped, m_LastDropped );
+                const auto delta = dropped - m_LastDropped;
                 if ( delta != 0 ) {
                     const std::string text = "Logger queue overflow: overrun_oldest dropped "
                                              + std::to_string ( delta )
