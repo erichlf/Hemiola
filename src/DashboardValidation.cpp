@@ -27,6 +27,7 @@
 #include <cctype>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -192,6 +193,8 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
     }
 
     result.specialKeys = resolveSpecialKeys ( keyTable, result.specialMarkers );
+    std::unordered_set<std::string> seenWords;
+    seenWords.reserve ( form.chords.size() );
     for ( std::size_t i = 0; i < form.chords.size(); ++i ) {
         const auto& row = form.chords [i];
         const auto rowNumber = std::to_string ( i + 1 );
@@ -199,12 +202,9 @@ hemiola::dashboard::ValidationResult hemiola::dashboard::validateForm (
             result.errors.push_back ( "Chord row " + rowNumber + ": word is empty" );
             continue;
         }
-        for ( std::size_t j = 0; j < i; ++j ) {
-            if ( form.chords [j].word == row.word ) {
-                result.errors.push_back ( "Chord row " + rowNumber + ": word \"" + row.word
-                                          + "\" duplicates another word" );
-                break;
-            }
+        if ( !seenWords.insert ( row.word ).second ) {
+            result.errors.push_back ( "Chord row " + rowNumber + ": word \"" + row.word
+                                      + "\" duplicates another word" );
         }
         const bool onlyWhitespace
             = std::all_of ( row.chord.begin(), row.chord.end(), [] ( unsigned char c ) {

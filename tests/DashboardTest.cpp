@@ -1120,6 +1120,23 @@ TEST ( DashboardTest, parseFormFieldsAndValidateFormShareChordRules )
     EXPECT_TRUE ( hasWarning ( "fewer than two distinct keys" ) );
 }
 
+TEST ( DashboardTest, duplicateWordValidationReportsExactErrorForEachDuplicate )
+{
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    const auto parsed = hemiola::dashboard::parseFormFields (
+        "token=t&log_level=info&chord_threshold_ms=100&dup=%3D&plural=%3B&past=%2C"
+        "&word=begin&chord=bg&word=begin&chord=bg&word=begin&chord=bg" );
+    ASSERT_TRUE ( parsed.rowsComplete );
+
+    const auto result = hemiola::dashboard::validateForm ( parsed, keyTable );
+    const std::vector<std::string> expected {
+        "Chord row 2: word \"begin\" duplicates another word",
+        "Chord row 3: word \"begin\" duplicates another word",
+    };
+    EXPECT_EQ ( result.errors, expected );
+    EXPECT_TRUE ( result.warnings.empty() );
+}
+
 TEST ( DashboardTest, httpServerGetErrorResponseSetsNosniff )
 {
     TempTree tree;

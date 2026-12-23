@@ -120,6 +120,9 @@ with `cmake --install`:
 # creates the hemiola system user and group (or just reboot)
 sudo systemd-sysusers
 
+# gives the Pi settings directory its runtime group
+sudo chgrp hemiola /home/pi/hemiola
+
 # applies the /dev/hidg0 ownership rule (or just reboot)
 sudo udevadm control --reload-rules
 sudo udevadm trigger
