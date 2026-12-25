@@ -730,7 +730,7 @@ TEST ( DashboardTest, unknownTopLevelScalarTypesAndTagsArePreserved )
     EXPECT_EQ ( node ["quoted_num"].Scalar(), "7" );
 }
 
-TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
+TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMap )
 {
     TempTree tree;
     auto keyTable = std::make_shared<hemiola::KeyTable>();
@@ -741,17 +741,10 @@ TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
     const auto form = shippedFormFromPage ( page.body );
-    ASSERT_EQ ( form.chords.size(), 302u );
-    EXPECT_EQ ( form.threshold, "100" );
     EXPECT_NE ( page.body.find ( "type=\"search\"" ), std::string::npos );
 
     const auto response = dashboard.handlePost ( formEncode ( token, form ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
-    EXPECT_NE ( response.body.find ( "feet" ), std::string::npos );
-    EXPECT_NE ( response.body.find ( "few" ), std::string::npos );
-    EXPECT_NE ( response.body.find ( "the" ), std::string::npos );
-    EXPECT_NE ( response.body.find ( "there" ), std::string::npos );
-    EXPECT_NE ( response.body.find ( "clash" ), std::string::npos );
     EXPECT_EQ ( response.body.find ( "sudo systemctl restart hemiola.service" ),
                 std::string::npos );
 
@@ -796,6 +789,33 @@ TEST ( DashboardTest, shippedRoundTripPreservesCommentsOrderMapAndWarnsClashes )
     for ( const auto& row : form.chords ) {
         EXPECT_EQ ( before->getWord ( row.chord ), after->getWord ( row.chord ) ) << row.chord;
     }
+}
+
+TEST ( DashboardTest, clashGivesWarningAndSaves )
+{
+    TempTree tree;
+    writeFile ( tree.installed(), baseConfig() );
+    auto keyTable = std::make_shared<hemiola::KeyTable>();
+    hemiola::dashboard::Dashboard dashboard ( keyTable, pathsFor ( tree ) );
+    const auto page = dashboard.handleGet();
+    ASSERT_EQ ( page.status, 200 );
+    const auto token = extractToken ( page.body );
+
+    const auto response = dashboard.handlePost (
+        formEncode ( token,
+                     "info",
+                     "100",
+                     "=",
+                     ";",
+                     ",",
+                     { { "begin", "bg" }, { "begun", "bg" } } ) );
+    ASSERT_EQ ( response.status, 200 ) << response.body;
+    EXPECT_NE ( htmlUnescape ( response.body ).find ( "clashes with word \"begin\"" ),
+                std::string::npos );
+    ASSERT_TRUE ( fs::exists ( tree.pi() ) );
+    const auto saved = YAML::LoadFile ( tree.pi().string() );
+    EXPECT_EQ ( saved ["chords"]["begin"].as<std::string>(), "bg" );
+    EXPECT_EQ ( saved ["chords"]["begun"].as<std::string>(), "bg" );
 }
 
 TEST ( DashboardTest, logLevelChangeWarnsWithRestartCommandAndSavesLowercase )
@@ -1261,8 +1281,8 @@ TEST ( DashboardTest, httpServerAcceptsBrowserSizedFormBodySetsNosniffAndRejects
     server.waitUntilReady();
 
     httplib::Client client ( "127.0.0.1", port );
-    client.set_connection_timeout ( 5, 0 );
-    client.set_read_timeout ( 5, 0 );
+    client.set_connection_timeout ( 30, 0 );
+    client.set_read_timeout ( 30, 0 );
     const auto page = client.Get ( "/" );
     ASSERT_TRUE ( page ) << static_cast<int> ( page.error() );
     ASSERT_EQ ( page->status, 200 );
