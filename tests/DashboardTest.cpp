@@ -801,14 +801,14 @@ TEST ( DashboardTest, clashGivesWarningAndSaves )
     ASSERT_EQ ( page.status, 200 );
     const auto token = extractToken ( page.body );
 
-    const auto response = dashboard.handlePost (
-        formEncode ( token,
-                     "info",
-                     "100",
-                     "=",
-                     ";",
-                     ",",
-                     { { "begin", "bg" }, { "begun", "bg" } } ) );
+    const auto response
+        = dashboard.handlePost ( formEncode ( token,
+                                              "info",
+                                              "100",
+                                              "=",
+                                              ";",
+                                              ",",
+                                              { { "begin", "bg" }, { "begun", "bg" } } ) );
     ASSERT_EQ ( response.status, 200 ) << response.body;
     EXPECT_NE ( htmlUnescape ( response.body ).find ( "clashes with word \"begin\"" ),
                 std::string::npos );
