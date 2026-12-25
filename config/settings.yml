@@ -11,305 +11,3197 @@ past: ","
 # Each chord must resolve to at least two distinct keys.
 # Entries below that minimum are skipped with a warning at startup.
 chords:
+  "-------------------------------": "- + dup"
+  ".com": ".c"
+  "4042163853": mnpu
+  a: au
+  abbreviate: abrv
+  abbreviation: abenv
+  abcdefghijklmnopqrstuvwxyz: "'az"
+  ability: abily
+  able: abel
   about: abou
   above: abov
+  absolute: absu
+  absolutely: ablsu
+  abundance: abnu
+  academic: acdei
+  accelerator: acel + dup
+  accent: acen + dup
+  accept: acep
+  access: aces + dup
+  accessibility: acels + dup
+  accessible: aceis + dup
+  accessory: aceos + dup
+  accident: acdein
+  accommodate: acdo
+  accomplish: aclop
+  accord: acdor
+  accordingly: acdlory
+  account: acnou
+  accountant: acnou + dup
+  accuracy: acruy
+  accurate: acru
+  achieve: achi
+  achievement: emnt
+  acquire: aiqru
+  across: acors
+  act: act
+  action: acin
+  actionable: abcin
+  activate: acei
+  active: av
+  activity: avy
+  actual: aclu
+  actually: acluy
+  actuate: acu + dup
+  actuation: aciu
   add: ad
+  addict: acdi
+  addictive: adiv
+  addition: adin
+  additional: adil
+  address: adrs
+  adjective: adj
+  adjust: adu
+  adjustable: adjuw
+  adjustment: adjmu
+  administrate: adimn
+  administration: int + dup
+  admit: adim
+  adopt: ado
+  adore: adeo
+  advance: adv
+  advantage: adev
+  advantageous: adsv
+  advent: adnv
+  adventure: adenuv
+  advertise: adirv
+  advice: adeiv
+  aesthetic: aehis
+  affect: afg
+  affiliate: aefil
+  afford: acfor
+  affordable: afglor
+  afraid: acfir
   after: af
+  afternoon: afno
+  afterthought: ghotu
   again: agin
+  against: agins
+  age: aeg
+  agenda: adegn
+  ago: ago
+  agree: agr
+  ah: a + dup
+  ahead: ach
+  aid: adi
+  aim: aim
+  ain't: "'ain"
+  aioli: ail + dup
   air: air
+  airbag: abg
+  airport: oprt
+  alarm: almr
+  album: ablmu
+  alcohol: achlo
+  algorithm: agilr
+  alias: ails + dup
+  align: agil
+  alive: ail
   all: al
+  allocate: acelo + dup
+  allow: alow
+  ally: aly + dup
   almost: alm
+  alone: aelo
   along: alog
+  aloud: adlou
+  alpha: aelmp
+  alphabetical: ahl + dup
+  already: adlry
+  alright: ahilr
+  alrighty: aghilry
   also: alo
+  alternate: ael
+  alternative: alt
+  although: aghlo
+  aluminum: ailmu
+  alumni: almu
   always: alwy
+  am: am
+  amaze: aemq
+  amazing: aegmq
+  amazon: amnq
+  amen: aemn + dup
+  among: amno
+  amount: amnou
   an: an
+  anagram: agmnr + dup
+  analysis: "'ans"
+  analyze: anz
   and: and
+  angel: aegl + dup
+  angle: aegin
   animal: anim
+  animate: aeimn
+  animation: aimn + dup
+  anniversary: ainrv + dup
+  announce: anou + dup
+  announcement: amnou + dup
+  annoy: aoy
+  annual: anu
+  anodize: adnoz
+  anodyze: adnoy
   another: anoh
   answer: answr
+  antidisestablishmentarianism: "'adin"
   any: any
+  anybody: "'bn"
+  anymore: "'amnr"
+  anyone: "'ano"
+  anything: "'hn"
+  anything's: "'ahns"
+  anyway: "'anw"
+  anywhere: "'ahnw"
+  apocalypse: aclopy
+  apology: aglop
+  apostrophe: aops
+  apparent: gnprt
+  apparently: gnprty
+  appear: aepv
+  apple: aeglp
+  application: ap
+  apply: aglp
+  appointment: amnop
+  appreciate: acipr
+  approach: acopr
+  appropriate: aopr
+  approval: aloprv
+  approve: aoprv
+  arbitrary: abiry
+  architecture: lortv
+  archive: ahirv
   are: ar
+  area: ar + dup
+  aren't: "'ar"
+  argue: agru
+  argument: agmru
+  arm: amr
+  army: amry
   around: aroun
+  arpeggiate: agipr
+  arpeggio: agopr
+  arrange: agnr + dup
+  array: ary + dup
+  arrival: ailrv + dup
+  arrive: airv
+  arrow: aorw
   as: as
+  ascii: acis
   ask: ask
+  assemble: abelms
+  assembly: aelms + dup
+  assess: aes + dup
+  assessment: aems + dup
+  assign: agis + dup
+  assist: ais + dup
+  assistance: acis + dup
+  associate: acos + dup
+  association: aceos
+  assume: asu
+  assure: arsu + dup
+  asunder: adnrsu
   at: at
-  away: awy
+  atom: mo
+  attach: ct + dup
+  attachment: aceh + dup
+  attack: aek + dup
+  attend: aden
+  attention: aein + dup
+  attract: acr + dup
+  attractive: acir + dup
+  audience: acdu
+  audio: adiu
+  authority: ahoruy
+  auto: aou
+  autocomplete: acopu
+  autocorrect: acou
+  automatic: amou
+  automatically: almouy
+  automobile: abmou
+  autonomous: anou
+  autonomy: aouy
+  availability: abilvy
+  available: ailv
+  avenue: aenuv
+  average: aev
+  avoid: adov
+  aware: arw + dup
+  away: awy + dup
+  awesome: aesw
+  awful: afluw
+  awkward: akw
+  axe: aex
+  axial: ailx
+  axis: aisx
+  aye: ay
+  azellac: aelz
+  azeotrope: aeoz
+  azeotropic: ci + dup
+  babe: abeg
+  baby: "'aby"
   back: bak
+  background: abku
+  backspace: abks
+  backward: abkw
+  bad: ab
+  badly: ably
+  ball: abgl
+  ban: abn
+  band: abcn
+  bandwidth: abnw
+  bang: abgn
+  bank: abkn
+  bar: abr
+  barely: abely
+  barrier: abir
+  base: abes
+  based: abces
+  basic: abcis
+  basically: abcils
+  basis: abis
+  bat: abt
+  batch: abc
+  battery: brty
+  bay: aby
   be: be
+  beam: abem
+  bear: abe
+  beast: bst
+  beautiful: abeu
+  beauty: abeuy
+  became: abce
   because: bc
+  become: bceo
+  bed: bce
   been: ben
+  beer: ber
   before: bef
+  beg: beg
   began: bg + past
   begin: bg
+  begun: begnu
+  behind: bemn
   being: being
+  belief: befl
+  believe: bel
+  bell: begl
+  belly: bely
+  belong: bgl
   below: belo
+  bend: bcen
+  beneath: bent
+  benefit: befn
+  beside: beis
+  best: best
+  bet: bet
+  beta: begt
+  better: brt
   between: betw
+  beyond: beny
   big: big
+  biggest: bgist
+  bill: bil
+  billion: bgil
+  bin: bin
+  bind: bcin
+  binge: bgin
+  bio: bi
+  biology: bgily
+  bird: bir
+  birth: birt
+  birthday: bcirt
+  bit: bit
+  bite: beit
+  blaa: "'abl"
+  black: abkl
+  blame: abelm
+  blank: abklo
+  blast: abls
+  bless: bels
+  blew: belw
+  blind: biln
+  blink: bikl
+  block: bklo
+  blog: bglo
+  blood: bcl
+  blow: blo
+  blown: blnow
+  blue: blu
+  blur: blru
+  blurt: blrtu
+  board: abor
+  boat: abo
+  body: bcoy
+  bold: bclo
+  bolt: blt
+  bone: beno
+  bonus: bnosu
   book: bok
+  bookend: beko
+  boolean: abelo
+  boost: bost
+  boot: bgot
+  born: bnor
+  borrow: borw
+  boss: bos
   both: both
+  bother: bort
+  bottle: blot
+  bottom: bmot
+  bought: bgou
+  bounce: bcnou
+  bound: bnou
+  boundary: bnoru
+  bow: bow
+  bowl: blow
+  box: bo
   boy: boy
+  brace: abcr
+  brag: bgr
+  brain: abinr
+  brake: abekr
+  branch: abcnr
+  brand: abnr
+  bread: bcr
+  break: bkr
+  breath: bmrt
+  brick: bikr
+  bridge: bgir
+  brief: bfir
+  bright: bgirt
+  brightness: ens + dup
+  brilliant: abilr
+  bring: bginr
+  broad: abcor
+  broadcast: abcors
+  broke: bkor
+  broken: bknor
+  brother: bor
+  brought: boru
+  brown: bnorw
+  browse: borsw
+  brush: brsu
+  bubble: beglu
+  buck: bku
+  buffer: bfru
+  bug: bgu
+  build: bilu
+  built: biltu
+  bulk: bklu
+  bull: bglu
+  bullet: beltu
+  bumble: belmu
+  bun: bnu
+  bunch: bcnu
+  bunk: bknu
+  burden: bcnru
+  burn: bnru
+  burst: brstu
+  bury: bruy
+  bus: bu
+  business: biz
+  busy: bsu
   but: but
+  butter: brtu
+  button: bnotu
+  buy: buy
   by: by
+  bye: bey
+  bypass: bvy
+  byte: bety
+  c'mon: "'cn"
+  cable: abcl
+  cajun: acju
+  cake: aek
+  calculate: acl + dup
+  calculation: acil + dup
+  calendar: acdlr
+  calendly: acdely
   call: cal
   came: cae
+  campaign: anp
   can: can
+  can't: cnt
+  cancel: acen
+  candid: acdin
+  cannot: acno
+  cap: acp
+  capability: abcily
+  capacity: acipy
+  capital: acip
+  caption: cnpt
   car: car
+  card: acdr
+  care: cr
+  careful: cfr
+  carefully: cfry
+  carpool: aclopr
   carry: cary + dup
+  case: aces
+  cash: achs
+  catch: acht
+  category: ace + dup
+  caught: achu
+  cause: acu
+  caution: acnu
+  cautious: acisu
+  cautiously: acilsu
+  cc'd: "'cd"
+  cdaddmen: dlnt
+  celebrate: bcel
+  celebrity: bceil
+  celerity: celty
+  cell: cel
+  cent: cent
+  century: centu
+  certain: cinrt
+  certainly: cirty
+  certification: cfinrt
+  certify: cfirty
+  chain: achin
+  chair: achir
+  challenge: acehl
+  chance: acehn
   change: change
+  channel: chl
+  chaos: achos
+  chapter: chrt + dup
+  character: achr
+  charge: achr + dup
+  charity: chirty
+  charographer: achor
+  chart: chrt
+  chase: acehs
+  chat: ch + dup
+  chatroom: ct
+  cheap: cp
+  cheat: ceht + dup
+  check: ceh
+  cheer: chr + dup
+  chemical: cehil
+  chenter: cent + dup
+  chentry: achry
+  chest: cehst
+  chick: chi + dup
+  chief: cehi
+  child: chil
+  childish: chils
   children: chilr
+  chill: chil + dup
+  chip: chi
+  chocolate: cho + dup
+  choice: ceho
+  choose: cehos + dup
+  chord: chor
+  chose: chos
+  chosen: cehnos
+  chronographic: chor + dup
+  church: chru
+  cinema: acein
+  circle: cilr
+  circuit: cirtu
+  cite: ceit
   city: city
+  claim: acil
+  clarification: acfilr
+  clarify: acfilry
+  class: cls
+  classification: cils
+  classify: "'cls"
+  clean: acel
+  clear: clr
+  clearly: clry
+  click: cil
+  clicky: cily
+  client: cilt
+  climb: bcil
+  clip: cilp
+  clock: clo
+  clone: celo
   close: close
+  closet: celost
+  cloth: chlot
+  cloud: clou
+  clout: clotu
+  club: bclu
+  clue: celu
+  coast: acos
+  coat: aco
+  code: cdeo
+  cohort: chort
+  cold: cdlo
+  collaborate: abclo
+  collaboration: abclor
+  colleague: acelou
+  collect: celot
+  collection: celot + dup
+  colony: cloy
+  color: clor
+  colorful: flu
+  column: clou + dup
+  combination: bcno
+  combine: bceno
+  combo: bco
   come: coe
+  comfort: cfort
+  comfortable: bcfort
+  comfortably: cforty
+  comma: aco + dup
+  command: acdno
+  commandment: acdeno
+  comment: ceno + dup
+  committtee: cehot
+  common: cno
+  commonly: cnoy + dup
+  communicate: chnotu
+  communication: cnou + dup
+  community: chou
+  compact: acop
+  company: co
+  compare: aceop
+  compatible: cpt
+  compete: ceopt
+  competition: ceinpt
+  compile: ceilp
+  complain: clop
+  complete: celop
+  completely: celopy
+  complex: celox
+  complicate: acelop
+  compliment: clopt
+  component: cnopt
+  compose: cops
+  compound: cnopu
+  comprehend: cehno
+  comprehension: cnoprs
+  computer: cpu
+  concept: cenopt
+  conceptual: cenoptu
+  concern: cnor + dup
+  conduct: cdnotu
+  conference: cefno
+  confide: cfno
+  confident: cefnot
+  configuration: acfnoru
+  configure: cfnoru
+  confirm: cfnor
+  conflate: acfno
+  conflict: cflno
+  confuse: cfnou
+  congratulations: acnoru
+  connect: cno + dup
+  connection: cnot + dup
+  conquer: cnoq
+  conscious: cnosu + dup
+  consensus: cenos
+  consider: cdnrs
+  consideration: cdnors
+  consistent: cenost + dup
+  consonant: cnost + dup
+  constant: acnos
+  constituent: cnostu
+  constitution: cnostu + dup
+  consume: cnosu
+  consumer: cnorsu
+  consumption: cnopsu
+  contact: cnot
+  contain: acno + dup
+  container: acnor
+  content: cenot
+  contest: cenost
+  context: cenotx
+  continue: cenotu
+  continuous: cenostu
+  continuously: cenostu + dup
+  contract: cnort
+  contrast: cnorst
+  contribute: bcnort
+  control: clrt
+  convene: cnop
+  convenience: ceinp
+  convert: cnoprt
+  convince: cenop
+  cook: co + dup
+  cookie: ceo + dup
+  cool: clo + dup
+  coolest: clos + dup
+  cop: cop
+  copy: copy
+  cord: cdor
+  corn: cnr
+  corny: cnory
+  corporate: copr
+  corpus: coprsu
+  correct: cort
+  correction: cnort + dup
+  correctly: clorty
+  cost: cost
+  cotton: cot + dup
   could: could
+  couldn't: cnou
+  count: cnotu
   country: countr
+  county: cnotuy
+  couple: clopu
+  courage: acoru
+  course: coru
+  court: cortu
+  cover: cpr
+  coy: coy
+  craft: cfrt
+  crash: achrs
+  crawl: aclr
+  crazy: acry
+  crease: acers
+  create: crt
+  creative: cirt
+  creativity: ity + dup
+  credit: cdrt
+  crime: chirt
+  criminal: chinrt
+  critic: cirt + dup
+  critical: cilrt
+  critique: ciqrt
+  cross: cors + dup
+  crown: bcnor
+  crush: chrsu
+  cry: cry
+  cryptocurrency: coprty
+  cuff: cfu
+  culture: clrtu
+  cumulative: ciltu
+  curiosity: cirstu
+  curious: cirsu
+  curl: clru
+  currency: cnruy
+  current: crtu
+  currently: crtuy
+  curriculum: cilru
+  curse: crsu
+  curve: cru
+  custom: cstu
+  customer: corstu
+  customizable: abilz
+  customization: costu
+  customize: iz + dup
   cut: cut
+  cute: cetu
+  cyborg: bcory
+  cycle: cely
+  dad: adg
+  daily: adily
+  dam: admn
+  damage: adgm
+  dance: acden
+  dang: adgn
+  dangerous: adgnoru
+  dark: adkr
+  darkness: adknr
+  dash: adms
+  data: dt
+  date: det
+  daughter: adgu
   day: dy
+  daylight: adgily
+  days: aduy
+  de: dhp + dup
+  dead: dg
+  deal: dl
+  dealer: dlr
+  dear: dr
+  debounce: cdenou
+  debris: dirsw
+  decay: acdey
+  decent: cdent
+  decide: cde
+  decimal: cdeil
+  decision: cdei
+  deck: dek
+  declare: acdel
+  decorate: cdeot
+  decrease: cdrs
+  dedicate: cdeit
+  default: deklu
+  defend: dekn
+  defense: dekns
+  define: deik
+  definite: deiknt
+  definitely: deiky
+  definition: deikt
+  degree: "'dg"
+  delay: adely
+  delete: del
+  delever: delv
+  deliberate: deilw
+  deliberately: adeilwy
+  deliver: deilv
+  delivery: deilvy
+  delusion: deilsu
+  delusional: delsu
+  demand: ademn
+  democracy: demoy
+  demonstrate: demno
+  demonstration: demnot
+  deny: deny
+  depend: denv
+  dependant: dentv
+  depends: densv
+  deploy: delovy
+  derivative: drv
+  describe: cdes
+  description: cdest
+  desert: drst
+  deserve: desv
+  design: dgs
+  desire: dirs
+  desk: deks
+  desktop: dekst
+  despite: ceipst
+  dessert: dgrst
+  destiny: denst
+  destroy: deost
+  detail: deilt
+  determine: demt
+  detour: dortu
+  develop: delov
+  development: delotv
+  device: dev
+  devour: deouv
+  dexterity: "-de"
+  diagonal: adgil
+  diagonally: adginy
+  dialogue: adilu
+  dictate: cdit
+  diction: cdint
+  dictionary: "'cdit"
   did: di
+  didn't: din
+  die: dei
+  difference: dikr
   different: dif
+  difficult: iu
+  difficulty: ciy
+  dig: dgi
+  digit: dgit
+  digital: dgilt
+  dimension: dim
+  dimensional: adimns
+  diminish: dimns
+  ding: dgin
+  dinosaur: adinrsu
+  direct: cdirt
+  direction: cdinrt
+  disability: adisw
+  disable: adils
+  disadvantage: adenv
+  disbelief: disw
+  discard: acdis
+  disciple: cdils
+  discord: cd
+  discount: cdintu
+  discourage: acdoru
+  discover: cdirs
+  discuss: cdis
+  discussion: cdins
+  disk: diks
+  display: disv
+  distance: cdist
+  distant: dist
+  distinct: cdinst
+  distinctly: "'cdinst"
+  distribute: dirst
+  dive: deiv
+  diverse: dirsv
+  diversity: dirvy
+  divide: dilv
+  division: dinsv
   do: do
+  dock: dko
+  docs: cdos
+  doctor: cdo
+  document: cdou
   does: do + plural
+  doesn't: denost
+  dog: dgo
+  dollar: adlor
+  domain: admno
   don: don'
+  don't: "'do"
+  donate: adno
+  done: deno
+  dongle: dgno
+  door: dgor
+  dot: ".d"
+  double: dluw
+  doubt: dou
+  dovetail: deov
   down: down
+  download: dlow
+  draft: dkrt
+  drag: adgr
+  drama: admr
+  dramatic: adimr
+  dramatically: admry
+  draw: adrw
+  drawn: adnrw
+  dream: dmr
+  dress: drs
+  dribble: dilrw
+  drill: dilr
+  drink: diknr
+  drive: dirv
+  driven: dinrv
+  drop: dorv
+  drown: dnorw
+  drum: dmru
+  drunk: dknru
+  dry: dry
+  dual: adlu
+  duck: dku
+  due: deu
+  duet: detu
+  dug: dgu
+  dumb: dm
+  dummy: dmuy
+  dunno: dnou
+  duplicate: duv
+  duration: adnru
+  during: dnru
+  dust: dst
+  duty: dtuy
+  dynamic: cdiny
+  dyslexic: dluy
   each: each
+  eachother: aceho
+  early: aely
+  earn: aen + dup
   earth: e + dup
+  ease: aeu
+  easier: "'aes + dup"
+  easily: aeis
+  east: aest
+  easy: "'aes"
   eat: eat
+  echo: ceho + dup
+  eclipse: ceil
+  ecosystem: ceos
+  edge: deg
+  edit: deit
+  educate: cdeu
+  education: cdenu
+  effect: efg
+  effective: cefit
+  effectively: cefty
+  efficiency: cefiny
+  efficient: cefi
+  efficiently: cefinty
+  effort: efrt
+  effortless: els
+  egg: eg + dup
+  eighty: eghity
+  either: ehit
+  elect: celt
+  electric: ceilt
+  electricity: ceilty
+  electron: celt + dup
+  electronic: ceilt + dup
+  element: elmt + dup
+  elevate: eltv
+  else: el
+  email: aeilm
+  embarrass: abems
+  embed: bem
+  embrace: abmr
+  emoji: ejmo
+  empathy: aempy
+  employ: elmpy
+  employee: elmy + dup
+  employment: elmopty
+  empty: empty
+  enable: aben
+  encourage: cenou
   end: end
+  endoskeleton: degno
+  enemy: emny
+  energy: "'egn"
+  engage: aegn + dup
+  engine: egin + dup
+  engrave: aegnp
+  enjoy: ej
   enough: enou
+  ensure: ensu
+  entangle: eglt + dup
+  enter: enrt
+  entire: eint
+  entirely: einty
+  entrepreneur: enpt
+  entrepreneurship: enstu + dup
+  entry: ent
+  envelope: enp
+  environment: einv
+  envision: einsv
+  equal: aelqu
+  equally: aelquy
+  equate: aequ
+  equation: aenqu
+  equip: eiq
+  equipment: emqu
+  ergonomic: aego
+  error: eo + dup
+  escape: ces + dup
+  especially: celps
+  essence: cens + dup
+  essentially: "'enst + dup"
+  establish: beist
+  estate: es
+  estimate: eimst
+  etaoinshrdlucmfwypvbgkjqxz: "'ez"
   even: evn
+  evening: env + dup
+  event: entv + dup
+  eventually: entuv
+  ever: ev
   every: evy
+  everybody: bevy
+  everyone: eovy
+  everything: ehtvy
+  everywhere: ehvy
+  evidence: deinv
+  evident: deintv
+  evil: eilv
+  evolution: elouv
+  evolve: elov + dup
+  exact: acex
+  exactly: cetxy
+  exam: aemx
+  examine: aeimnx
   example: ex
+  excel: celx
+  excellent: celtx
+  except: cept
+  exception: ceipt
+  exchange: acenx
+  excite: cex
+  exclusive: celsux
+  excuse: ceux
+  execute: cetux
+  executive: ceitux
+  exemption: emnptx
+  exercise: cesx
+  exhaust: aehsu
+  exist: eistx
+  exit: eitx
+  exoskeleton: eosx
+  expand: aepx
+  expect: ceptx
+  expedite: eiptx
+  expense: enpsx
+  expensive: einpsx
+  experience: px
+  experiment: ipx
+  expert: eptx
+  explain: epx
+  explanation: aeilx
+  exploit: eilpx
+  explore: elox
+  export: eotx
+  express: epsx
+  extend: ntx
+  extension: nstx
+  extra: etx
+  extreme: emtx
+  extremely: elmtx
+  extrude: etux
   eye: ey
+  fabricate: abf
+  fabrication: abfn
+  fabulous: abfu
   face: face
+  fact: acf
+  factor: acfo
+  factory: acfory
+  faculty: acfluy
+  fade: aef
+  fail: afil
+  failure: afilu
+  fair: afir
+  fairly: afilry
+  faith: afi
+  fake: aefk
+  fall: afl
+  "false": aefls
+  fame: aefm
   family: fam
+  famous: afmou
+  fan: afn
+  fancy: acfn
+  fantastic: aefn
   far: far
+  farm: afgmr
+  fascinate: acfins
+  fast: afs
+  faster: afrs
+  fastest: aefsu
+  fate: ft
   father: ftr
+  fault: aflu
+  favor: afrv
+  favorite: aefv
+  fear: aefr
+  feasible: aefis
+  feature: aefu
+  fed: ef
+  feed: cef
+  feedback: bcef
+  feel: efl
   feet: fet
-  few: fet
+  fell: efgl
+  fellow: eflo
+  fellowship: eflosw
+  female: eflm
+  few: fw
+  field: efi
+  fifty: fity
+  fight: fgi
+  figure: fgu
+  filament: afilm
+  file: efil
+  fill: fil
+  film: film
+  final: afin
+  finalize: afinz
+  finally: "'afin"
+  finance: acfin
   find: fn
+  fine: efin
+  finger: fgin
+  fingertip: fginrt
+  finish: fins
+  fire: fir
+  firm: fimr
+  firmware: bfimr
   first: first
+  fiscal: acfil
+  fish: fis
+  fit: fit
+  five: fiv
+  fix: fij
+  flag: afgl
+  flash: afls
+  flaw: flw
+  fleet: efglt
+  flex: "-efl"
+  flexibility: efily
+  flexible: befil
+  flight: fgilt
+  flip: filv
+  float: aflo
+  floor: flor
+  flour: floru
+  flow: flo
+  flower: eflow
+  fluent: efltu
+  fluently: efltuy
+  fluid: filu
+  fluidly: filuy
+  flusheray: flrsu
+  fly: fly
+  focus: cfosu
+  fold: cflo
+  folk: fklo
   follow: folw
+  font: fnt
   food: foc
+  fool: fglo
+  foolish: flos
+  foot: fot
+  footage: fgot
+  football: bfot
   for: fr
+  force: cfor
+  foreign: fgnor
+  forever: frv
+  forge: fgor
+  forget: fgort
   form: fm
+  formal: aflm
+  formally: aflmy
+  format: fmt
+  formation: afmn
+  formula: aflmu
+  fort: fort
+  forth: fmort
+  fortunate: fnortu
+  fortunately: fortuy
+  fortune: fortu
+  forty: forty
+  forum: fmou
+  forward: frw
   found: foun
   four: fou
+  fox: fjo
+  fraction: acfr
+  frame: afmr
+  frank: afknr
+  freak: fkr
+  free: efr
+  freely: fglry
+  freeze: frz
+  frequency: fruz
+  frequent: fnrtuz
+  fresh: frs
+  friction: cfir
+  friend: finr
+  friendly: finry
+  friendship: finrs
   from: from
+  front: fnort
+  frown: fnorw
+  frozen: fnorz
+  fruit: firtu
+  fry: fry
+  fuel: eflu
+  fulfill: fgilu
+  fullest: flsu
+  fully: fluy
+  fun: fnu
+  function: cfintu
+  functionality: cfntu
+  fund: cfnu
+  funnel: efnu
+  funny: fnuy
+  further: fmrtu
+  future: frtu
+  gain: agin + dup
+  game: aegh
+  gang: agn + dup
+  gangster: agns + dup
+  gap: agp
+  garage: agr + dup
+  garden: dgnr
+  gas: ags
+  gasoline: agos
+  gate: aegt
+  gather: aghr
+  gender: degn
+  general: egn
+  generally: egny
+  generate: egn + dup
+  generation: egnt + dup
+  generic: egin
+  generosity: ipq + dup
+  generous: egnosu
+  genetic: egint
+  genius: egnsu
+  gentle: egnt
+  gently: egnty
+  genuine: egnu
+  genuinely: egnuy
+  geometry: ego
   get: gt
+  ghost: ghost
+  gibberish: bgirs
+  gift: fgit
   girl: girl
   give: gi
+  given: gin
+  glad: adgl
+  gladiator: adgilr
+  gladly: adgly
+  glass: agl + dup
+  global: abglo
+  glossary: aglors
+  glue: eglu
+  gmail: agilm
   go: go
+  goal: glo
+  gold: dglo
+  gone: egno
+  gonna: agno + dup
   good: god + dup
+  goodbye: goy + dup
+  goodness: gnos + dup
+  goodnight: gno + dup
+  gosh: ghos
   got: got
+  gotta: got + dup
+  govern: gnopr
+  grab: abgr
+  grade: dgr
+  graduation: adgir
+  grand: adgnr
+  grant: agnr
+  graph: agpr
+  grasp: agprs
+  grass: agrs + dup
+  gratitude: grtu
+  grave: "'agr"
+  gray: agry
   great: grt
+  greatly: glrty
+  green: gnr + dup
+  grey: gry
+  grid: dgir
+  grind: dginr
+  grip: gipr
+  gross: gors
+  ground: dgnoru
   group: grou
   grow: gro
+  growth: ghort
+  guarantee: agu
+  guard: adgru
+  guardian: adgnru
+  guess: egsu
+  guest: egstu
+  guidance: dginu
+  guide: dgiu
+  guitar: girtu
+  gun: gnu
+  guy: guy
+  ha: h + dup
+  habit: ahiw
+  hack: ahk
   had: ha + past
+  hadn't: "'ah"
+  haha: ah + dup
+  hahahaha: agh + dup
+  hai: ahi
+  hair: ahir
+  half: ahl
+  halfway: ahkl
+  hallelujah: aehlu
+  ham: ahm
   hand: han
+  handle: aehn
+  hang: aghn
+  hangar: aghnr
+  happen: hv
+  happiness: ahivy
+  happy: ahvy
   hard: har
+  hardly: ahlry
+  hardware: ahrw
+  hardy: ahry
+  harm: ahmr
+  harmony: ahmnr
   has: ha
+  hasn't: ahns
+  hat: ht + dup
+  hate: ahv
+  hateful: ahlv
+  hater: hrv
+  haul: ahlu
+  haunt: ahnu
+  hauntie: ahinu
   have: have
+  haven't: aehnv
+  hazard: ahrz
   he: he
+  he'll: "'ehl"
+  he's: "'eh"
   head: hc
+  headquarters: hz
+  heal: aehl
+  health: ehlt
+  healthy: aehly
   hear: hea
+  heart: hrt
+  heat: aeh + dup
+  heaven: ehnv
+  heavy: aehvy
+  heck: ehk
+  height: eghit
+  held: cehl
+  hell: ehl + dup
   hello: helo
   help: hel
+  helpful: ehkl
   hemiola: hem
+  hence: cehn
   her: hr
   here: he + dup
+  here's: "'gh"
+  hero: hor
+  herself: hrs
+  hesitate: ehist
+  hexagon: aehnov
+  hey: ehy
+  hi: hi
+  hibernation: hinrtw
+  hidden: ehin
+  hide: ei
+  hierarchy: achiry
   high: hig
+  highest: ghis
+  highlight: ghilt
+  highly: ghily
+  hilarious: ahilru
+  hill: hil
   him: him
+  himself: hims
+  hint: hint
+  hire: hir
   his: his
+  historic: "'chirst"
+  historically: ly + dup
+  history: hirty
+  hit: hit
+  hoard: ahor
+  hobby: hoy
+  hold: chlo
+  hole: hlo
+  holiday: chloy
+  hollow: hlow
+  holy: hloy
   home: home
+  honest: ehnost
+  honor: hno
+  hood: cho
+  hook: hko
+  hooray: ahory
+  hope: eho
+  hopeful: ehko
+  hopefully: ehkoy
+  hopeless: ehlos
+  horizen: hnorz
+  horizontal: hlort
+  horn: hnor
+  horrible: hlor
+  horrify: hory + dup
+  horse: hors + dup
+  hospital: hlostv
+  host: hos
+  hot: hot
+  hotel: ehlot
+  hotkey: ehkoty
+  hotswap: hostw
+  hour: hou
   house: house
+  hover: horv
   how: how
+  how's: "'how"
+  howdy: howy
+  however: ehow
+  hug: ghu
+  huge: eghu
+  huh: hu + dup
+  human: ahmnu
+  humanity: ahimnu
+  hundo: hnou
+  hundred: hnru
+  hung: ghnu
+  hungry: ghnruy
+  hunt: hntu
+  hurry: hruy
+  hurt: hru
+  husband: ahnsuw
+  hyper: hrvy
+  hyperspace: aceps
+  hypothesis: hoty
+  ice: cei
+  iceburg: bgru
+  icon: cin
   idea: idea
+  ideal: adeil
+  identical: cdeint
+  identify: "'deint"
+  identity: deinty
+  idle: deil
   if: if
+  ignore: ginr + dup
+  illusion: ilsu + dup
+  image: gim
+  imagery: agimy
+  imagine: gimn
+  immediate: im + dup
+  immediately: imy + dup
+  impact: impt
+  impetus: impstu
+  implant: ailmp
+  implement: eilmpt
+  imply: ilmpy
+  import: imprt
+  importance: imnp
   important: imp
+  impossible: ips
+  impress: imprs
+  improve: impr
+  impulse: ilmpsu
   in: in
+  inch: chin
+  include: ciln
+  includes: cdn
+  incorrect: cinr + dup
+  increase: acinr
+  incredible: cinr
+  incredibly: cinry
+  increment: chinr
+  incremental: cilnr
+  indeed: dein
+  independant: dintv
+  index: inx
+  indicate: cdin
+  individual: dinv
+  individually: dinvy
+  industry: dinrsu
+  inevitable: beinv
+  infect: cfint
+  infinite: efint
+  influence: finu
+  influencer: finru
+  inform: fimn
+  information: fin
+  initialize: intz + dup
+  initially: inty + dup
+  inject: cijt
+  injection: ceijt
+  injury: ijru
+  innovate: inv + dup
+  innovation: ainv + dup
+  input: inpt
+  inquiry: inqruy
+  insane: aeins
+  insanity: "'ains"
+  inside: dins
+  insight: ghinst
+  inspect: ceinpst
+  inspiration: ainprs
+  inspire: eips
+  install: inst + dup
+  instance: cinst
+  instant: inst
+  instantly: "'inst + dup"
+  instead: dinst
+  instruct: cinrstu
+  instruction: cinrstu + dup
+  instrument: inrstu
+  insurance: ainsu
+  insure: insu
+  intangible: gint + dup
+  integrate: gint
+  intelligence: cen + dup
+  intelligent: egint + dup
+  intend: deint
+  intense: einst + dup
+  intent: eint + dup
+  inter: einrt
+  interact: cinrt + dup
+  interaction: acin + dup
+  interest: inrst
+  interface: acefi
+  intermitted: imnrt + dup
+  internet: inrt + dup
+  interpret: eginpt
+  interrupt: inprtu
+  interrupting: ginprtu
+  interview: inrtv
   into: int
+  introduce: v + dup
+  introduction: dinrt
+  intuition: intu + dup
+  intuitive: intuv
+  intuitively: intuvy
+  invent: eintv
+  inventory: eintvy + dup
+  invest: einstv
+  investment: instv
+  investor: inrstv
+  invite: intv
+  invoice: denov
+  involve: inv
+  iron: inr
   is: is
+  isn't: "'is"
+  issue: isu + dup
   it: it
+  it'd: "'dit"
+  it'll: "'ilt"
   it's: "it'"
+  item: eimt
   its: its
+  itself: efist
+  jar: ajr
+  javascript: jsv
+  jet: ejt
+  jiggle: gij
+  jitter: ijrt
+  job: bj
+  join: jo
+  joke: ejko
+  journal: ajoru
+  journey: joru
+  joy: "'jo"
+  judge: dgju
+  judgment: dgjmu
+  juice: ciju
+  jumble: bjmu
+  jump: jmu
   just: jus
+  justify: fju
+  "k-pop": kop
+  keen: ekn + dup
   keep: ke
+  kept: ekpt
+  key: eky
+  keyb: efkty
+  keyboard: beky
+  keycap: deky
+  keycaps: ekpuy
+  keymap: ehky
+  keys: ekuy
+  keystroke: korst
+  kick: ik + dup
+  kickstart: krst + dup
+  kid: dik
+  kill: ikl + dup
+  kin: ikn
   kind: kind
+  king: ikn + dup
+  kiss: iks + dup
+  kit: ikt
+  kk: k + dup
+  knack: akn + dup
+  knee: kn + dup
+  knew: ekn
+  knife: fikn
+  knock: ckno
+  knot: knot
   know: kno
+  knowledge: degl
+  known: kno + dup
+  kooky: koy + dup
+  la: al + dup
+  lab: abl
+  label: abegl
+  labor: ablor
+  laboratory: ablo
+  lack: akl
+  lady: adly
+  lag: agl
+  lake: aekl
+  lame: aelm
+  lamp: almp
   land: lad
+  language: aglu
+  lanyard: adlory
   large: larg
+  laser: lrs
   last: las
+  late: lt
+  lately: lvy
   later: lvr
+  latest: lsv
+  laugh: aghlu
+  launch: achlu
+  law: alw
+  lawyer: alrwy
+  lay: aly
+  layer: lry
+  layout: alouy
+  lazy: alyz
+  lead: adel
+  leader: adlr
+  leadership: adels
+  leaf: aefl
+  league: aeglu
+  leak: ekl
   learn: lr
+  lease: aels + dup
+  least: aels
+  leather: hlrt
   leave: leav + dup
   left: lft
+  leg: egl
+  legal: aegl
+  length: eghlt
+  lens: elo
   let: let
+  let's: "'elt"
   letter: ltr
+  letterhead: chlrt
+  level: lv + dup
+  library: elv
+  license: ceil + dup
+  lie: ly
   life: lf
+  lift: filt
   light: ligh
   like: lik
+  likely: ikly
+  limit: ilmt
+  limitation: ilmt + dup
   line: lin
+  link: kl
+  liquid: ilq
   list: li
+  listen: ils
+  literal: ailr + dup
+  literally: ilrty
   little: lite + dup
   live: liv
+  load: adlo
+  loan: alo + dup
+  local: aclo
+  locally: acloy
+  locate: acelo
+  lock: klo + dup
+  lodge: deglo
+  log: glo + dup
+  logic: dgl
+  logo: gl + dup
+  lone: elno
   long: lng
+  longest: est + dup
   look: lok
+  loop: lop
+  loose: elos + dup
+  lose: elos
+  loss: los + dup
+  lot: lot
+  loud: dlou
+  loudly: dlouy
+  love: fku
+  low: low
+  loyal: aloy
+  luck: klu
+  luckily: ikluy
+  lucky: kluy
+  lunch: chlu
+  lyric: cilry
+  ma'am: "'am"
+  machine: ahimn
+  macro: amor
+  mad: adm
   made: make + past
+  magic: agim
+  magnet: agmn
+  mail: ailm
+  mainstream: mrst + dup
+  maintenance: adeimn
+  major: jm
   make: mae
+  male: elm
+  mall: alm + dup
   man: man
+  manage: agn
+  manager: agmnr
+  manifest: afimn
+  manual: amnu
+  manufacture: afmnu
   many: mny
+  map: amp
+  march: hmr
+  margin: aginr
+  mark: fmr
+  market: fmrt
+  mash: ahms
+  mask: afms
+  mass: ams + dup
+  massage: agms + dup
+  massive: aims + dup
+  master: mrst
+  master's: "'amrs"
+  mastery: "'mrst"
+  match: hmt
+  material: ailmr
+  math: hm
+  mathematic: hm + dup
+  mathematical: hlmt + dup
+  mathematics: hmst + dup
+  matrix: mx
+  matter: amr + dup
+  mature: amru
+  maturity: amruy
+  maximum: amx
   may: may
+  maybe: abemy
   me: me
+  meal: lm
   mean: mean
+  measure: aemsu
+  measureable: abemsu
+  measurement: aemsu + dup
+  meat: aem + dup
+  mechanic: ehimn
+  mechanical: ehlm
+  media: adeim
+  medical: adeilm
+  medicine: deimn
+  medium: dem
+  meet: emt + dup
+  meeting: egmt + dup
+  melody: delmoy
+  membership: bems
+  membrane: abemn
+  memorable: em + dup
+  memorize: emq
+  memory: emoy
   men: men
+  mental: mnt
+  mention: eimnt
+  menu: emnu
+  merge: gmr
+  merry: mry
+  mess: ems + dup
+  message: ms
+  messenger: gmnrs
+  met: emt
+  metal: elmt
+  method: ehmot
+  metric: imrt
+  mezzanine: aemnq
+  micro: imr + dup
+  middle: dilm
   might: miht
   mile: mil
+  milestone: eilm
+  mill: ilm + dup
+  million: lmo + dup
+  millisecond: ilms + dup
+  mind: dimn
+  mine: eimn
+  mini: imn + dup
+  minimize: gimn + dup
+  minimum: imnu + dup
+  minus: imnsu
+  minute: imn
+  miracle: adilmr
+  mirror: imr
   miss: mis + dup
+  mission: imns
+  misspell: lmps
+  mistake: imst
+  mistaken: imnst
+  misunderstood: demnostu
+  mix: imx
+  mobile: belmo
+  mobility: bmo
+  mock: fmo
+  mode: demo
+  model: delmo
+  moderate: dmor
+  modern: dmnor
+  modification: dmno
+  modify: dmo
+  module: delmou
+  mold: dlmo
+  mole: elmo
+  molecule: elmou
+  mom: mo + dup
+  moment: mnot
+  momma: amo + dup
+  money: emnoy
+  monica: mno
+  monitor: mnort
+  monk: fmno
+  monkey: mnoy
+  month: hmnot
+  monument: emnotu
+  moon: mno + dup
+  moral: almor
+  morbid: bmor
   more: mor
+  morning: mnor + dup
   most: most
+  mostly: lmost
   mother: mothr
+  motherhood: hmort + dup
+  motion: imnt
+  motive: emot
+  motto: mot + dup
+  mount: mnotu
   mountain: mount + dup
+  mourn: mnoru
+  mouse: emosu
+  mouth: hmotu
   move: moe
+  movement: emno + dup
   much: muh
+  multi: ilmtu
+  multiple: bilmtu
+  multiply: ilmptuy
+  multitask: kst
+  muscle: lmsu
+  museum: emsu
+  music: imsu
+  musical: ilmsu
   must: must
+  mute: emtu
   my: my
+  myself: muy
+  myth: hmty
   name: ne
+  nanny: an + dup
+  narrow: anorw
+  nation: ano + dup
+  native: aeinv
+  natural: ainru
+  nature: aenu
+  navigate: anv
   near: nr
-  need: ned
+  nearly: nry
+  necessarily: "'cen"
+  necessary: cen
+  neck: cekn
+  need: dn
+  negative: aegn
+  neighbor: eghin
+  neighborhood: eghin + dup
+  neither: ehint
+  nerd: dnr
+  nerve: nrv + dup
+  net: nt
+  network: enotw
   never: nvr
+  nevermind: knv
   new: new
+  newcomer: denw
+  newfound: efnw
   next: next
-  night: night
+  nexus: ensux
+  niave: ainv
+  nice: cein
+  niche: cehin
+  nickname: aen
+  night: ghin
+  nine: ein + dup
   no: n + dup
+  nobody: bno
+  none: eno + dup
+  nonverbal: bnrv
+  noon: no + dup
+  nope: nop
+  nor: nor
+  normal: mnor
+  normalize: mnoqr
+  normally: mnory
+  north: hnort
+  nose: enos
   not: not
-  now: now
+  note: enot
+  notepad: denot
+  noteworthy: enotwy
+  nothing: hnot
+  notice: cint
+  notification: cfnoty
+  notify: fnot
+  noun: nou
+  novel: enov
+  novice: enov + dup
+  now: nw
+  nub: bn
+  numb: bmnu
   number: num
+  nut: nu
+  nylon: noy
+  object: bjo
+  objection: bcejot
+  observe: brsv
+  obtain: bnot
+  obvious: bosv
+  obviously: blosv
+  occupy: copuy
+  occur: cou + dup
+  ocean: aceno
   of: of
   off: of + dup
+  offend: efno
+  offense: efnos
+  offer: efo
+  office: cefo
+  official: acflo
+  officially: acfloy
   often: ofte
+  oh: ho
   oil: ol + dup
+  okay: akoy
   old: old
   on: on
   once: once
   one: one
+  online: elo + dup
   only: oly
+  onto: not + dup
+  oops: gops
+  opacity: acopy
   open: ope
+  operate: aeop
+  operation: aenop
+  opinion: gnop
+  opportunity: oprtu
+  opposite: eopst
+  optimal: lmopt
+  option: opt
+  optional: lopt
+  optionally: lopty
   or: or
+  order: dor
+  ordinary: dnor
+  organ: agnor
+  organic: adgnor
+  organize: gor + dup
+  orient: nort
+  origin: gnor + dup
+  original: glor + dup
+  originally: gnory
   other: othe
+  otherwise: ehotw
   our: ou
+  ourself: orsu
   out: out
+  outcome: cotu
+  outdate: dotu
+  outgrown: gno
+  output: goptu
+  outshine: ehnostu
+  outside: ostu
   over: ove
+  overall: aelov
+  overlay: aelovy
+  overview: eopv
+  owe: eow
   own: own
+  oxygen: oxy
+  pack: akp
+  package: aekp
   page: pg
+  paid: aip
+  pain: ainp
+  painful: aiknp
+  paint: aeinp
+  pair: aipr
+  panel: aenp
+  pants: aenps
   paper: pae
+  paperwork: aeopw
+  parency: cpry
+  parent: nprt
+  parenthesis: "'m"
+  parenthetical: cinprt
+  park: akpr
   part: par
+  partial: ailpr
+  partially: ailpry
+  particular: apru
+  particularly: acilpry
+  partner: anpr
+  partnership: anprs
+  party: prty
+  pass: aps
+  passion: aginps
+  passive: apv
+  password: aoprsw
+  past: apu
+  paste: aeps
+  patent: egnpt
+  path: mpt
+  patience: aceinp
+  patient: einpt
+  pattern: agnpr
+  pause: aepsu
+  paw: apw
+  pay: apy
+  paycheck: acpy
+  payment: ampy
+  payroll: alopry
+  pays: apuy
+  peace: cep
+  peak: kp
+  peanut: aenpu
+  penalty: enpty
   people: pl
+  per: pr
+  percent: cprt
+  perfect: kprt
+  perfectly: kprty
+  perform: kpr
+  performance: aknpr
+  perhaps: mprs
+  perimeter: ipr
+  period: ir
+  peripheral: ailmpr
+  permanent: mnprt
+  permission: imns + dup
+  permit: mprt
+  persistent: ginprst
+  person: nps
+  person's: "'nps"
+  personal: ainps
+  personally: "'ainps"
+  perspective: cprs
+  phone: emnop
+  photo: mopt
+  phrase: aemps
+  physical: ilpy
+  physically: ipy
+  piano: anop
+  pick: ikp
   picture: pic
+  piece: ceip
+  pig: gip
+  pigeon: eginp
+  pile: eilp
+  pill: ilp
+  pillow: ilpw
+  pin: inp
+  ping: ginp
+  pink: iknp
+  pinky: iknpy
+  pipe: ip
+  pit: gipt
+  pitch: cipt
+  pizza: aipz
+  placard: alprz
   place: plac
+  plain: ailp
+  plan: alp
+  plane: elp
+  planet: lpt
   plant: pln
+  plaque: aelpuz
+  plastic: acilps
+  plate: lpv
+  platform: aklp
+  platinum: alpu
+  platitude: aclpu
   play: play
+  players: alpruy
+  pleasant: alpz
+  please: lpz
+  pleasure: lpuz
+  plenty: elpty
+  pluck: klpu
+  plug: glpu
+  plural: lpru
+  plus: lpsu
+  pocket: kopt
+  poem: emop
+  poet: eopt
   point: pont
+  poke: ekop
+  policy: clopy
+  poll: glp
+  polygon: glopy
+  pool: glop
+  poor: gop
+  popular: lopu
+  populate: loptu
+  portion: noprt
+  pose: eops
+  position: nopst
+  positive: opstv
+  possibility: "'ips"
+  possible: ps
+  possibly: "'ps"
+  post: ops
+  posture: opstu
+  potato: aop
+  potential: enopt
+  potentially: enopty
+  pouch: copu
+  pound: bl
+  pour: opru
+  power: opw
+  powerful: lprw
+  practically: aclpry
+  practice: acpr
+  pray: apry
+  preach: acepr
+  precise: ciprs
+  preemptive: eimpt
+  preference: knpr
+  premiere: eimp
+  premise: gprs
+  premium: impru
+  preparation: gpr
+  prepare: epr
+  present: nprst
+  president: iprs
+  press: prs
+  pressure: gprsu
+  pretext: tvx
+  pretty: prt
+  prevent: enptv
+  previous: prsv
+  price: cipr
+  primary: aimpry
+  prime: mpr
+  prince: cinpr
+  princess: cinprs
+  principle: inpr
+  print: inprt
+  prioritize: iprtyz
+  priority: iprty
+  private: aiprv
+  privy: iprvy
+  prize: iprz
+  probability: glopry
+  probable: lopr
+  probably: lopry
+  problem: lmp
+  procedure: cor
+  process: coprs
+  produce: copru
+  product: cptu
+  production: cnoprtu
+  productive: coprtu
+  productivity: coprtuy
+  profess: koprs
+  profession: knoprs
+  proficient: knoprt
+  profile: klopr
+  program: gopr
+  progress: goprs
+  progression: gnoprs
+  project: jopr
+  promise: moprs
+  promotion: mnoprt
+  prompt: moprt
+  proof: kopr
+  prop: opr
+  property: oprty
+  propose: oprs
+  protect: coprt
+  protocal: loprt
+  protocol: cloprt
+  prototype: goprty
+  proud: oru
+  proudly: clopruy
+  prove: oprv
+  provide: rv
+  pry: pry
+  public: ipu
+  publication: lpuw
+  publicly: lpuwy
+  publish: lpsuw
+  puede: cepu
+  pull: lpu
+  punch: cnpu
+  punctuate: cenptu
+  punctuation: cnptu
+  punk: knpu
+  pupil: ilpu
+  purchase: cprsu
+  pure: pru
+  purely: lpruy
+  purify: pruy
+  purple: glpru
+  purpose: oprsu
+  push: psu
   put: put
+  putt: gptu
+  puzzle: elpuz
+  qualify: aiklquy
+  quality: ablu
+  quantity: anqu
+  quantum: amnqu
+  quart: aqru
+  queen: enqu
+  queer: qru
+  quest: eqstu
   question: ques
+  queue: equ
   quick: quik
   quickly: quikly
+  quiet: eiqtu
+  quit: iqtu
   quite: qute
+  quotation: eoqtu
+  quotient: inqtu
+  qwerty: qrtwy
+  race: cr + dup
+  rachel: achlr
+  rack: akr
+  radical: acdilr
+  radio: adinr
+  raid: adir
+  rail: ailr
+  rain: ainr
+  rainbow: abinrw
+  raise: airs
+  ran: anr
+  random: admnor
+  range: gnr
+  rank: knr
+  rapid: adrv
+  rapidly: adilrvy
+  rate: rt
+  ratio: ort
+  raw: arw
+  ray: ary
+  reach: chr
+  react: crt + dup
+  reaction: cnrt + dup
   read: rad
+  readable: adlrw
+  ready: adry
+  real: alr
+  reality: ailry
+  realize: alrz
+  realized: adilrz
   really: realy + dup
+  reason: anrs
+  reasonable: abnrs
+  recall: aclr + dup
+  receive: cir
+  recent: cnrt
+  recently: "'cnrt"
+  reciept: ciprt
+  recollection: clort + dup
+  recommend: cdr
+  record: cdir
+  red: der
+  redesign: dgrs
+  reduce: cdru
+  reference: fnr
+  reflect: cflrt
+  reflection: cfilrt
+  refresh: fgmrs
+  refund: cfnru
+  regard: gr
+  regardless: glr
+  regimen: gimnr
+  region: gnor
+  register: girst
+  regret: gr + dup
+  regular: aglru
+  regulate: glru
+  regulation: glrtu
+  reject: cjr
+  relate: lrv + dup
+  relation: lort
+  relationship: lorst
+  relative: ilrtv + dup
+  relatively: "'ilrv + dup"
+  relax: alrx
+  relearn: lr + dup
+  release: alrs
+  rely: lry + dup
+  remain: aimnr
+  remark: fgmr
+  remember: bmr
+  remind: dimnr
+  reminder: bimr
+  reminisce: imnrs
+  remove: emo + dup
+  renegade: nr + dup
+  rent: nrt
+  repeat: gprt
+  repetitive: iv + dup
+  replace: alpr
+  replacement: almpr
+  replacements: aclpr
+  replay: alpry
+  replicate: cilpr
+  reply: lpry
+  report: goprt
+  repository: opry
+  represent: gnprst
+  reputation: nprtu
+  request: qr
+  require: iqr
+  requirement: imqr
+  research: chrs + dup
+  reserve: rsv + dup
+  reset: grst
+  resilience: cinrst
+  resilient: inrst + dup
+  resolution: lorstu
+  resolve: lorsv
+  resource: corsu + dup
+  respond: dnrs
+  response: noprs
+  responsibility: "'inprs"
+  responsible: nprs
+  responsibly: bily
+  responsive: nprsv
+  rest: rst
+  restless: lrst
+  result: lrtu
+  retry: rty + dup
+  return: nrtu + dup
+  revelation: inrtv + dup
+  revenue: nruv
+  reverse: rs + dup
+  revert: rtv + dup
+  review: irv + dup
+  revolution: ilrv
+  revolutionary: ilrvy
+  revolve: lorv
+  reward: drw
+  rhino: hinr
+  rhyme: hmry
+  rhythm: hmrt
+  rich: chir
+  richard: achilr
+  rid: "'dir"
+  ride: dir
+  ridicule: cdilru
+  ridiculous: cdilrs
+  rig: gir
   right: righ
+  rigorous: giru
+  ring: ginr
+  rinse: inrs
+  rise: irs
+  risk: ikrs
+  risky: ikry
   river: riv
+  rivet: irtv
+  road: ador
+  robot: bgor
+  robotic: bcort
+  rock: kor
+  rocket: kort
+  role: lor
+  roll: lor + dup
+  roof: or + dup
+  room: mor + dup
+  root: ort + dup
+  rope: eopr
+  rose: ors
+  rough: fru
+  round: dnoru
+  routine: nortu
+  row: rw + dup
+  rub: bru
+  rude: dru
+  rule: lru
   run: run
+  rung: gnru
+  rush: hrsu
+  sack: aks + dup
+  sad: ads
+  safe: aefs
+  safety: "'aefs"
+  sag: "'gs"
+  saga: ags + dup
   said: sai
+  sail: ails
+  sake: aeks
+  sale: ls
   same: same
+  sample: amps
+  sand: adns
+  sat: ast
+  satisfaction: acfis
+  satisfactory: "'acfis"
+  satisfy: afis
+  savage: aesv + dup
+  save: aesv
   saw: sw
   say: s + dup
+  scale: acels
+  scam: acs
+  scan: acns
+  scar: acrs
+  scary: "'acrs"
+  scenario: aceins
+  scene: cens
+  schedule: cdelsu
+  scholar: achlors
   school: schol
+  science: cis
+  scientific: cfis
+  scope: ceops
+  score: cors
+  scratch: crs
+  scream: crs + dup
+  screen: cnrs
+  screenshot: host
+  screw: bcrs
+  script: ciprst
+  scroll: clors + dup
+  scrub: bcrsu
   sea: c + dup
+  seamless: aelms
+  seamlessly: "'aelms"
+  search: chrs
+  season: aens
+  seat: aes
+  seating: gst
   second: sec
-  see: se
+  secret: crst
+  section: cest
+  secure: cesu
+  security: cestu
+  see: es + dup
+  seed: des
+  seek: eks
   seem: sem
+  segment: egs
+  select: cels
+  selection: ceilst
+  selective: celst
+  self: efls
+  selfish: efils
+  sell: els + dup
+  semi: eims
+  semicolon: "' + plural"
+  semiconductor: "'cs"
+  send: dens
+  senior: rs
+  sense: ens
+  sensible: beins
+  sensor: enos + dup
+  sent: enst
   sentence: sentc
+  sentiment: eimnst
+  separate: prst
+  sequel: elqsu
+  sequence: eqs
+  serial: ailrs
+  serious: irsu
+  seriously: ilrsu
+  servant: nrsv
+  serve: rsv
+  service: irsv
+  session: eins + dup
   set: set
+  settle: lst
+  setup: estu
+  seven: ensv
+  seventy: estv
+  several: elsv
+  severe: esv
+  sex: esx
+  sextant: nt + dup
+  shadow: ahosw
+  shady: "'ahs"
+  shake: aehks
+  shall: ahls
+  shame: aehms
+  shape: aehs
+  share: ahrs
+  shares: ahrsu
+  shark: ahkrs
+  sharp: ahrsv
+  sharpen: ahnrsv
+  shave: ahsv
   she: she
+  she'll: "'ehls"
+  she's: "'ehs"
+  sheet: eghst
+  shelf: ehkls
+  shell: ehls
+  shield: ehils
+  shift: hikst
+  shimmer: himrs
+  shine: hins
+  shiny: "'hins"
+  ship: hsv
+  shirt: hirst
+  shit: histv
+  shock: hkos
+  shoe: ehos
+  shoot: host + dup
+  shop: hosv
+  shore: hors
+  short: horst
+  shortage: ghorst
+  shortcut: chorst
+  shorthand: ahors
+  shortness: hnorst
   should: shoul
+  shouldn't: hnosu
+  shout: hostu
+  shove: ehosv
   show: show
+  shown: hnosw
+  shrink: hiknrs
+  shrug: ghrsu
+  shut: hstu
+  shuttle: ehlstu
+  sick: iks
   side: sid
+  sight: ghist
+  sign: gs
+  signal: gls
+  signature: aginsu
+  significant: fgs
+  silent: eils
+  silly: "'ils"
+  silver: ilsv
+  similar: ailms
+  simple: ilmps
+  simplify: "'films"
+  simply: "'ilmps"
+  simulate: ailmsu
+  simulation: aimsu
+  simultaneous: ilmst
+  sin: ins
+  since: cns
+  sincere: ceins + dup
+  sing: gins
+  single: gils
+  situation: istu + dup
+  six: isx
+  sixty: istx
+  size: isz
+  skeleton: eklost
+  skibidi: biks
+  skill: ikls
+  skin: kns
+  skip: ikps
+  skit: ikst + dup
+  skull: klsu
+  sky: "'ks"
+  slack: akls
+  slang: agls + dup
+  slash: aghls
+  sleep: elps
+  slide: deils
+  slider: dilrs
+  slight: ghils
+  slip: ilps
+  sliver: ilrsv
+  slogan: aglos
+  slope: elops
+  slot: lost
+  slow: losw
+  slur: lrsu
   small: smal
+  smart: mrs
+  smell: elms
+  smile: ilms
+  smoke: emos + dup
+  smooth: hmost
+  snake: ekns
+  snap: anps
+  snipe: einps
+  snow: nosw
   so: so
+  social: aclos
+  sock: kos
+  socket: ekost
+  soft: fost
+  software: fostw
+  soil: los
+  sold: dlos
+  solder: dlrs
+  soldier: dlors
+  solid: dils
+  solo: glos
+  solution: losu
+  solve: elosv
   some: som
+  somebody: bemos
+  someone: emnos
   something: somethng
+  sometime: emost
   sometimes: someti
+  somewhat: ahw
+  somewhere: emos
+  somniscape: mnos
+  son: nos
+  sonar: anos
   song: song
   soon: son + dup
+  sophisticate: ceopst
+  sorrow: orsw + dup
+  sorry: osz
+  sort: orst
+  soul: lsu
   sound: soun
+  source: corsu
+  south: osu
+  spare: aprs
+  spark: akprs
+  sparky: "'akprs"
+  speak: kps
+  special: ceps
+  specialist: cepst
+  specific: cips
+  specifically: ceips
+  specification: ceinps
+  speech: cehs
+  speed: eps
   spell: spl
+  spend: enps
+  spent: enpst
+  spicy: "'cips"
+  spike: eikps
+  spin: inps
+  spirit: giprst
+  spite: eipst
+  splash: alps
+  splendid: eilps
+  splish: ailps
+  split: sx
+  spoke: ekops
+  spoken: eknops
+  spoon: nops
+  sport: oprst
+  spot: pst
+  spread: eprs
+  spreadsheet: eghst + dup
+  spring: ginprs
+  spur: prsu
+  square: aqrsu
+  squirrel: lqrs
+  squish: iqsu
+  staff: fst
+  stage: egst
+  stake: ekst
+  stakeholder: ehkst
+  stance: cnst
+  stand: dnst
+  standard: dnrst
+  staple: aelps
+  star: ars
+  stare: irst + dup
+  starry: "'ars"
   start: str + dup
-  state: se
+  startup: rstu + dup
+  stat: st + dup
+  state: ast + dup
+  statement: emnst
+  station: nost
+  status: stu + dup
+  stay: st
+  stead: dest
+  steady: "'dest"
+  steal: elst
+  steam: mst
+  steel: lst + dup
+  stem: emst
+  steno: enost + dup
+  stenograph: egnost + dup
+  stenographer: gnorst + dup
+  stenography: "'egnost + dup"
+  step: epst
+  stick: ikst
+  stiff: fist
+  stigma: gist
   still: sti + dup
+  stir: irst
+  stitch: chist
+  stoccato: cost + dup
+  stock: kost
+  stone: enost
   stop: sto
+  storage: egost
+  store: eost
+  storm: morst
   story: str'
+  stow: ostw
+  strafe: frst
+  straight: ghirst
+  strain: ginrst + dup
+  strange: gnrst
+  strategy: "'grst"
+  streak: krst
+  street: ".st"
+  strength: ghnrst
+  strengthen: ghnrst + dup
+  stretch: chrst
+  strike: ikrst
+  string: ginrst
+  strip: iprst
+  strive: irstv
+  strong: norst
+  structure: crstu
+  struggle: grstu
+  stuck: kstu
+  studder: drstu
+  student: dnstu
+  studio: distu
   study: stdy
+  stuff: fstu
+  stun: nstu
+  stupid: pstu
+  style: "'est"
+  stymie: "'imst"
+  subject: js
+  submit: bmsu
+  subscribe: bcirsu
+  subscription: bcirstu
+  subsidize: bsuz
+  substance: bnsu
+  substitute: bistu
+  subtle: bstu
+  subtract: bcrstu
+  success: csu
+  successful: cfsu
   such: such
+  suck: ksu
+  sudden: dsu
+  suddenly: dlsu
+  suffer: frsu
+  sufficient: cfistu
+  suffix: fsu
+  sugar: agrsu
+  suggest: gsu + dup
+  suggestion: egnstu
+  suit: istu
+  suite: eistu
+  sum: msu
+  summary: amrsu
+  summer: mrsu
+  sun: nsu
+  sunrise: nrsu
+  super: epsu
+  supercalifragilisticexpialodocious: "'ceops"
+  superhud: empsu
+  supernatural: aenu + dup
+  supply: gpsu
+  support: opsu
+  suppose: eopsu
+  sure: rsu
+  surface: cfrs
+  surge: grsu
+  surprise: iprsu
+  surprised: ciprsu
+  surround: orsu + dup
+  survey: rsuv
+  survive: irsuv
+  sustain: instu
+  svelte: elstv
+  swallow: alosw
+  swap: apsw
+  swear: arsw
+  sweat: stw
+  sweep: epsw
+  sweet: estw + dup
+  swim: isw
+  swipe: eipsw
+  switch: histw
+  sword: dorsw
+  symbol: "'ms"
+  synonym: "'nos"
+  syntax: "'nstx"
+  synthesizor: "'hnrst"
+  system: "'s + dup"
+  tab: bt
+  table: belt
+  taco: cot
+  taekwondo: dkt
+  tag: gt + dup
+  tail: ilt
   take: tke
+  taken: eknt
   talk: tlk
+  tall: glt
+  tangle: eglt
+  tank: knt
+  tap: ptv
+  tape: ept
+  target: egt + dup
+  task: kst + dup
+  tax: atx
+  teach: cht
+  team: mt
+  tear: ert
+  technical: cehlt
+  technically: cehnty
+  technician: cehint
+  technique: ceqt
+  technology: ceht
+  teeth: eght
+  television: tv
   tell: let + dup
+  temperature: empt
+  template: elmpt
+  temporarily: emopty
+  temporary: emopt
+  tend: dent
+  tense: nst
+  term: emrt
+  terminal: lmrt
+  terminology: mrt
+  testimony: eimst + dup
+  testtest: efknostu
+  testy: ehmnostu
+  tetsttest: efknostuw
+  text: tx
   than: thn
+  thank: kt
+  thankful: fkltu
   that: th
-  the: the
+  that'd: "'cht"
+  that's: "'ht"
+  the: et
   their: thir
   them: them
+  theme: ehmt + dup
+  themself: ehmst
   then: then
+  theory: ehoty
   there: the
+  there's: "'eht"
+  therefore: ehkt
   these: thes
   they: they
+  they'd: "'dety"
+  they'll: ehlty
+  they're: "'ehty"
+  they've: "'ehtvy"
+  thick: hikt
+  thickness: hiknst
+  thief: ehikt
+  thin: hint + dup
   thing: thing
   think: think
   this: this
+  thorough: ghortu + dup
   those: those
+  though: hotu
   thought: though + dup
+  thousand: hnotu
+  thread: dmrt
   three: thre + dup
+  threshold: hrst
   through: thru
+  throw: hort
+  thumb: hmtu
+  thumbnail: hmntu
+  thus: htu
+  ticket: ikt + dup
+  tide: degit
+  tie: eit
+  tier: eit + dup
+  tight: ghit
   time: tim
+  timeline: lo
+  tiny: "'int"
+  tip: ipt
+  tire: irt
+  title: ilt + dup
   to: to
+  toast: gost
+  today: dot
+  today's: "'dot"
   together: togeh
+  toggle: eglot
+  told: dlt
+  tolerance: clort
+  tomorrow: mot
+  tone: enot + dup
+  tongue: egnotu
+  tonight: gnot
   too: to + dup
   took: tok + dup
+  tool: lot + dup
+  tooth: hot + dup
+  top: pt
+  topic: copt
+  torque: oqrt
+  toss: ost + dup
+  total: lt + dup
+  totally: "'lt + dup"
+  touch: chotu
+  tough: ftu
+  tour: ortu
+  toward: drtw
+  towards: dorstw
+  town: notw
+  toxic: cotx
+  toy: oty
+  track: krt
+  trackball: bkrt
+  trade: drt
+  tradition: dirt
+  traditional: dilrt
+  traffic: cfirt
+  train: inrt
+  transcript: cinprst
+  transfer: fnrst
+  translate: lv
+  transmission: imnst + dup
+  transmit: mnrst
+  transportation: noprst
+  trauma: mrtu
+  traumatic: imrtu
+  travel: rtv
+  treat: t + dup
   tree: tr + dup
+  trend: dnrt
+  trial: ilrt
+  triangle: gilrt
+  trick: ikrt
+  tries: rtuy
+  trigger: girt
+  trip: iprt
+  triumph: giprt
+  trouble: bortu
+  truck: krtu
+  "true": rtu
+  truly: lrtuy
+  trump: mprtu
+  trunk: knrtu
+  trust: rstu
+  truth: rtu + dup
   try: try
+  tube: betu
+  tuck: ktu
+  tumble: blmtu
+  tune: entu
+  tuned: dentu
   turn: turn
+  tutorial: lortu
+  twin: intw
+  twinkle: eintw
+  twist: istw + dup
   two: two
+  type: ty
+  typed: dty
+  types: tuy
+  typewrite: twy
+  typewriter: rtwy
+  typically: cipty
+  typist: ity
+  typo: opty
+  typographic: gopty
+  ugly: gluy
+  uh: hu
+  ultimate: iltu
+  ultimately: ltuy
+  ultra: ltu
+  unable: abenu
+  unaware: aruw + dup
+  unbelievable: benu
+  uncertain: cinrtu
+  unclear: clru + dup
+  uncomfortable: cflortu
   under: unde
+  understand: densu
+  understood: denostu
+  unfortunate: fgnortu
+  unify: finuy
+  unique: inqu
+  unit: intu
+  universal: ainuv
+  universe: inuv
+  university: inu
+  unless: elsu
+  unnecessary: cenu
+  unprecidented: cnpru
+  unreasonable: abnrsu
   until: unt
+  unusual: nsu + dup
+  uoetns: enostu
   up: up
+  upcoming: ceou
+  update: eptu
+  upgrade: gpu
+  upload: lu
+  upon: nopu
+  upset: epstu
+  upvote: eotv
+  urban: abnru
+  urgent: gnrtu
   us: us
+  usable: abelsu
+  usage: aegsu
   use: use
+  used: desu
+  useful: efsu
+  useless: elsu + dup
+  user: esu + dup
+  usual: su + dup
+  usually: lsu + dup
+  utility: iltuy
+  utilize: iltuz
+  vacation: adinv
+  valid: adilv
+  valley: alvy
+  valorant: alorv
+  valuable: abluv
+  value: aluv
+  vanskelig: ansv
+  variable: arv
+  variety: rtvy
+  various: arsv
+  vary: arvy
+  vehicle: ehv
+  vent: entv
+  verb: brv
+  verbal: blrv
+  verify: firvy
+  version: inrsv
+  versus: sv
+  vertical: ilrtv
   very: vry
+  via: aiv
+  viable: abiv
+  vibe: biv
+  video: div
+  view: iv
+  village: ilv + dup
+  violet: iltv
+  viral: ailrv
+  virtual: ilrtuv
+  virtually: ilrtuvy
+  visible: bilsv
+  vision: insv
+  visit: istv
+  visual: isuv
+  vitrify: firtvy
+  vocal: alov
+  vocalization: aloqv
+  voice: ov
+  "voicebox.iq-eq.us": ".bv"
+  void: dov
+  volt: lotv
+  volume: louv
+  volunteer: lnouv
+  vowel: belov
+  vulnerability: bluvy
+  vulnerable: luv
+  wait: aiw
+  wake: aefw
   walk: walf
+  wall: alw + dup
+  wallet: aelw
   want: wan
+  warn: anrw
   was: is + past
+  wash: ahsw
+  wasn't: "'aw"
+  waste: aesw + dup
   watch: wat
   water: wtr
+  wave: aepw
   way: way
+  ways: auwy
   we: we
+  we'd: "'dew"
+  we'll: "'lw"
+  we're: "'rw"
+  we've: "'ew"
+  weapon: aenopw
+  wear: aew
+  wearable: abelw
+  weather: aetw
+  web: bew
+  website: besw
+  week: ew + dup
+  week's: "'ew + dup"
+  weekend: enw + dup
+  weekly: elwy + dup
+  weigh: eiw
+  weight: ehiw
+  weird: dirw
+  welcome: delw
   well: wel + dup
   went: wnt
   were: wer
+  west: estw
+  wet: etw
   what: what
+  what's: "'ahw"
+  whatever: aehw
+  whatsoever: aehsw
+  wheel: ehlw
+  wheelchair: hlw
   when: when
+  whenever: ehnw + dup
   where: whr
+  where's: "'hrw"
+  whereas: hrsw
+  whether: hrtw
   which: whi
   while: whil
+  whip: ipw
+  whisper: hirsw
+  whistle: hilstw
   white: white
+  whiten: ehintw
   who: wh
+  who's: "'hw"
+  whoa: ahow
+  whoever: ehw
+  whole: ehlow
+  whose: ehosw
   why: y + dup
+  wide: diw
+  widely: deilwy
+  width: ditw
+  wife: efiw
+  wifi: bfiw
+  wig: iw + dup
+  wiggle: eilw + dup
+  wild: dilw
+  wildly: dilwy
   will: wil
+  win: inw
+  wind: dinw
+  window: dnw
+  wine: einw
+  wing: inw + dup
+  winter: nrtw
+  wipe: eipw
+  wire: irw
+  wireframe: firw
+  wireless: ilrw
+  wise: eisw
+  wish: hisw
+  witch: itw + dup
   with: with
+  within: hintw
   without: withu
+  woman: anow
+  won't: "'w"
+  wonder: dnrw
+  wonderful: efnow
+  wood: dow
+  wooden: deow
+  woot: otw + dup
   word: word
   work: wor
   world: wrld
+  world's: dlorsw
+  worry: orwy
+  worse: orsw
+  worship: horsw
+  worst: orstw
+  worth: hortw
+  worthy: hortwy
   would: wld
+  wouldn't: nouw
+  wound: dnouw
+  wow: ow + dup
+  wrap: aprw
+  wrist: irstw
   write: writ
+  written: inrtw + dup
+  wrong: norw
+  wrote: ortw
+  www: w + dup
+  "www.": ".w"
+  y'all: "'aly"
+  yeah: aehy
   year: year
+  years: aeuy
+  yell: ely
+  yellow: eloy
+  yep: epy
+  yesterday: dety
+  yet: ety
+  yikes: eiky
+  yo: oy
   you: yu
+  you'd: "'dy"
+  you'll: "'ly"
+  you're: "'ry"
+  you've: "'vy"
   young: yng
   your: yr
+  yours: ruy
+  yourself: lruy
+  zero: orz
+  zone: enoz
+  zuffix: fuz
