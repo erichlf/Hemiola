@@ -16,8 +16,15 @@ on:
       HEMIOLA_APT_SIGNING_KEY:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   publish:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

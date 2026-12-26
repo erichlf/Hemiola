@@ -56,7 +56,7 @@ build_repository() {
 	unset HEMIOLA_APT_SIGNING_KEY
 	local fingerprint
 	fingerprint="$(gpg --homedir "$gnupg" --batch --with-colons --list-secret-keys 2>/dev/null |
-		awk -F: '$1 == "fpr" { print $10; exit }')"
+		awk -F: '$1 == "fpr" { print $10; exit }')" # codespell:ignore fpr
 	[ -n "$fingerprint" ] || fail "HEMIOLA_APT_SIGNING_KEY contains no secret key"
 
 	local tags tag

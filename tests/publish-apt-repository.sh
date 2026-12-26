@@ -134,11 +134,12 @@ expected_pool="$(printf '%s\n' \
 	hemiola_0.2.0-1_arm64.deb hemiola_0.2.0-1_armhf.deb \
 	hemiola_0.3.0-1_arm64.deb hemiola_0.3.0-1_armhf.deb \
 	hemiola_0.4.0-1_arm64.deb hemiola_0.4.0-1_armhf.deb | sort)"
-actual_pool="$(ls -1 "$site/pool/main/h/hemiola" | sort)"
+actual_pool="$(find "$site/pool/main/h/hemiola" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
 assert_eq "$actual_pool" "$expected_pool" "pool contains only the newest three releases"
-if ls -1 "$site/pool/main/h/hemiola" | grep -qF '0.1.0'; then
+for deb in "$site/pool/main/h/hemiola"/*0.1.0*; do
+	[ -e "$deb" ] || continue
 	fail "pool still contains 0.1.0 deb"
-fi
+done
 pass
 
 for arch in arm64 armhf; do

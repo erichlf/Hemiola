@@ -238,7 +238,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/publish-apt-job.yml
+    uses: ./.github/workflows/publish-apt-job.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax
     with:
       version: ${{ github.ref_name }}
       strip_v: true

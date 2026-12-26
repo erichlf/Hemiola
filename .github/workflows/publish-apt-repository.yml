@@ -1,7 +1,7 @@
 name: Publish APT repository
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: # checkov:skip=CKV_GHA_7:manual recovery workflow takes the release version as an input
     inputs:
       version:
         description: Release version without leading v, for example 0.1.0
@@ -17,7 +17,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/publish-apt-job.yml
+    uses: ./.github/workflows/publish-apt-job.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax
     with:
       version: ${{ inputs.version }}
     secrets:

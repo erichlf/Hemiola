@@ -57,7 +57,7 @@ that is malformed, has no published Release, or falls outside those newest
 three. It downloads both debs and `SHA256SUMS` for each selected release and
 checks every deb against that checksum file.
 
-The script regenerates the package indexes with `dpkg-scanpackages`, writes
+The script regenerates the package indices with `dpkg-scanpackages`, writes
 `Release` with `apt-ftparchive`, signs `Release` twice with the imported key,
 and exports the public key to `hemiola.gpg`. It copies the completed tree into
 `<output-dir>` only after every check and signature succeeds; it fails if the
@@ -247,7 +247,7 @@ push it out of the pool.
 `tests/publish-apt-repository.sh` is a standalone test that builds fixture
 releases, injects fake `gh`, `curl`, and `apt-get` commands and a temporary
 Ed25519 key, runs `build 0.4.0` and `verify` against the fixture site, and
-checks pool pruning, package indexes, `Release` checksums, signatures,
+checks pool pruning, package indices, `Release` checksums, signatures,
 rejection cases, and verification failure cases. It needs no GitHub access,
 Pages deployment, network, or real secret. It requires `dpkg-deb`,
 `dpkg-scanpackages` (`dpkg-dev`), `apt-ftparchive` (`apt-utils`), and `gnupg`
