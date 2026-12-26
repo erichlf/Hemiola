@@ -127,7 +127,7 @@ gpg --show-keys --with-fingerprint "$key_export/hemiola-apt-signing-key.asc"
 The last command prints the public key fingerprint. Put that fingerprint in
 the `Fingerprint:` value below and in [README.md](../README.md).
 
-Fingerprint: D29C C27F 4E07 C168 927A  7DBF 5420 31DA 6E25 BEC8
+Fingerprint: `D29C C27F 4E07 C168 927A  7DBF 5420 31DA 6E25 BEC8`
 
 Store the contents of `$key_export/hemiola-apt-signing-key.asc` as the GitHub
 Actions repository secret `HEMIOLA_APT_SIGNING_KEY` (for example, with
