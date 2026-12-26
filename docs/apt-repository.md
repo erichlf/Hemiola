@@ -3,7 +3,7 @@
 [Back to readme](../README.md) | [Building Hemiola](building.md) | [Setting Up HID and Running Hemiola](hid.md)
 
 Hemiola publishes signed Debian packages for Raspberry Pi OS through a
-GitHub Pages repository at `https://erichlf.github.io/hemiola/`. Users add the
+GitHub Pages repository at `https://erichlf.github.io/Hemiola/`. Users add the
 repository once, install `hemiola` with apt, and receive new versions through
 `apt upgrade`. The repository reuses the debs attached to GitHub Releases; no
 publish step rebuilds a package.
@@ -13,7 +13,7 @@ publish step rebuilds a package.
 The site is served from GitHub Pages using the GitHub Actions source:
 
 ```text
-https://erichlf.github.io/hemiola/
+https://erichlf.github.io/Hemiola/
   hemiola.gpg
   pool/main/h/hemiola/hemiola_<version>-1_arm64.deb
   pool/main/h/hemiola/hemiola_<version>-1_armhf.deb
@@ -65,7 +65,7 @@ output directory exists and is not empty. The secret is imported into a
 temporary GnuPG home inside a temporary work directory, is never printed, and
 the work directory is removed on exit.
 
-`verify` defaults to the base URL `https://erichlf.github.io/hemiola/`. It
+`verify` defaults to the base URL `https://erichlf.github.io/Hemiola/`. It
 fetches `hemiola.gpg`, `InRelease`, `Release`, and `Release.gpg` with a
 cache-busting query string, checks both signatures with `gpgv`, and for
 `arm64` and `armhf` runs `apt-get update` in isolated apt directories with a
@@ -220,7 +220,7 @@ push it out of the pool.
 6. Run the manual publish workflow with version `0.1.0` from the default
    branch.
 7. Verify the live repository:
-   - `https://erichlf.github.io/hemiola/hemiola.gpg`,
+   - `https://erichlf.github.io/Hemiola/hemiola.gpg`,
      `pool/main/h/hemiola/hemiola_0.1.0-1_arm64.deb`,
      `pool/main/h/hemiola/hemiola_0.1.0-1_armhf.deb`, both architectures'
      `Packages` and `Packages.gz`, `Release`, `Release.gpg`, and `InRelease`
@@ -232,7 +232,7 @@ push it out of the pool.
      value in the Signing key section and the fingerprint in
      [README.md](../README.md).
    - A clean apt source with
-     `deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/hemiola/ stable main`
+     `deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/Hemiola/ stable main`
      passes `apt update`, and `apt-cache policy hemiola` shows `0.1.0-1` as
      the candidate for the target architecture.
 8. Run the Raspberry Pi smoke tests: install and launch Hemiola from this

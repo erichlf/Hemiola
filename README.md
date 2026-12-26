@@ -16,7 +16,7 @@ Download and install the repository keyring:
 
 ```bash
 sudo install -d -m 0755 /usr/share/keyrings
-curl -fsSL https://erichlf.github.io/hemiola/hemiola.gpg |
+curl -fsSL https://erichlf.github.io/Hemiola/hemiola.gpg |
   sudo tee /usr/share/keyrings/hemiola.gpg >/dev/null
 gpg --show-keys --with-fingerprint /usr/share/keyrings/hemiola.gpg
 ```
@@ -28,7 +28,7 @@ The fingerprint printed by `gpg --show-keys --with-fingerprint` must match
 Then add the repository, install Hemiola, and reboot:
 
 ```bash
-echo 'deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/hemiola/ stable main' |
+echo 'deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/Hemiola/ stable main' |
   sudo tee /etc/apt/sources.list.d/hemiola.list
 sudo apt update
 sudo apt install hemiola
