@@ -125,10 +125,9 @@ gpg --show-keys --with-fingerprint "$key_export/hemiola-apt-signing-key.asc"
 ```
 
 The last command prints the public key fingerprint. Put that fingerprint in
-the `Fingerprint:` value below and replace the fingerprint placeholder in
-[README.md](../README.md).
+the `Fingerprint:` value below and in [README.md](../README.md).
 
-Fingerprint: <HEMIOLA_APT_KEY_FINGERPRINT>
+Fingerprint: D29C C27F 4E07 C168 927A  7DBF 5420 31DA 6E25 BEC8
 
 Store the contents of `$key_export/hemiola-apt-signing-key.asc` as the GitHub
 Actions repository secret `HEMIOLA_APT_SIGNING_KEY` (for example, with
@@ -185,8 +184,7 @@ If the signing key is suspected to have leaked:
 3. Run the manual publish workflow for the newest published version. The tree
    redeploys with the new `hemiola.gpg` and fresh signatures from the new key.
 4. Replace the `Fingerprint:` value in the Signing key section and the
-   fingerprint placeholder in [README.md](../README.md) with the new
-   fingerprint.
+   fingerprint in [README.md](../README.md) with the new fingerprint.
 5. Tell users to replace `/usr/share/keyrings/hemiola.gpg` by rerunning the
    keyring download step and then run `sudo apt update`.
 
@@ -215,8 +213,7 @@ push it out of the pool.
    `SHA256SUMS`. The tag workflow publishes that Release; do not recreate the
    Release or re-push the `v0.1.0` tag.
 5. Replace the `Fingerprint:` value in the Signing key section and the
-   fingerprint placeholder in [README.md](../README.md) with the new key
-   fingerprint.
+   fingerprint in [README.md](../README.md) with the new key fingerprint.
 6. Run the manual publish workflow with version `0.1.0` from the default
    branch.
 7. Verify the live repository:

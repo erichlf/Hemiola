@@ -22,8 +22,8 @@ gpg --show-keys --with-fingerprint /usr/share/keyrings/hemiola.gpg
 ```
 
 The fingerprint printed by `gpg --show-keys --with-fingerprint` must match
-`<HEMIOLA_APT_KEY_FINGERPRINT>`. If it does not match, stop and remove
-`/usr/share/keyrings/hemiola.gpg`.
+`D29C C27F 4E07 C168 927A  7DBF 5420 31DA 6E25 BEC8`. If it does not match,
+stop and remove `/usr/share/keyrings/hemiola.gpg`.
 
 Then add the repository, install Hemiola, and reboot:
 
