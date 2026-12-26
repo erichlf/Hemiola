@@ -22,7 +22,7 @@ checksum, install with apt, and reboot:
 
 ```bash
 curl -fLO https://github.com/erichlf/hemiola/releases/latest/download/SHA256SUMS &&
-sha256sum -c --ignore-missing SHA256SUMS &&
+grep -F 'hemiola_<version>-1_<arch>.deb' SHA256SUMS | sha256sum -c - &&
 sudo apt install ./hemiola_<version>-1_<arch>.deb &&
 sudo reboot
 ```
