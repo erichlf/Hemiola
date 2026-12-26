@@ -26,7 +26,7 @@ cmake -B build-aarch64 \
 cmake --build build-aarch64
 ```
 
-`build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so.0.0.1` (with
+`build-aarch64/hemiola` and `build-aarch64/libhemiolalib.so.0.1.0` (with
 `libhemiolalib.so.1` and `libhemiolalib.so` symlinks) are dynamically linked
 aarch64 binaries built against Debian Bullseye's GCC 10 and glibc 2.31, so they
 run on 64-bit Raspberry Pi OS Bullseye and newer.
@@ -60,7 +60,7 @@ defaulting to `$HOME/opt/raspbian-bullseye-armhf`. To use another location,
 set `HEMIOLA_ARMHF_SYSROOT` in the environment before both commands. The CMake
 toolchain also accepts `-DHEMIOLA_ARMHF_SYSROOT=...` as an override; when using
 it, set the same path in the environment for provisioning.
-`build-armhf/hemiola` and `build-armhf/libhemiolalib.so.0.0.1` (with
+`build-armhf/hemiola` and `build-armhf/libhemiolalib.so.0.1.0` (with
 `libhemiolalib.so.1` and `libhemiolalib.so` symlinks) are dynamically linked
 ARMv6 hard-float binaries built with Debian Bullseye GCC 10, and run on 32-bit
 Raspberry Pi OS Bullseye and newer.

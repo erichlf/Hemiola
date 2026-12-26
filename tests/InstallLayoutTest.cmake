@@ -78,8 +78,8 @@ function(set_mode file mode)
 endfunction()
 
 function(require_private_library libdir)
-    require_file("${libdir}/libhemiolalib.so.0.0.1")
-    require_symlink("${libdir}/libhemiolalib.so.1" "libhemiolalib.so.0.0.1")
+    require_file("${libdir}/libhemiolalib.so.${PROJECT_VERSION}")
+    require_symlink("${libdir}/libhemiolalib.so.1" "libhemiolalib.so.${PROJECT_VERSION}")
     require_symlink("${libdir}/libhemiolalib.so" "libhemiolalib.so.1")
 endfunction()
 

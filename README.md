@@ -10,17 +10,20 @@ Raspberry Pi Zero.
 
 ## Quick Start
 
-Download the deb artifact for your Raspberry Pi target from the latest
-successful `CMake` workflow run on `main`:
+Download the deb for your Raspberry Pi target from the
+[latest release](https://github.com/erichlf/hemiola/releases/latest):
 
-- `hemiola-arm64-deb` for 64-bit Raspberry Pi OS
-- `hemiola-armhf-deb` for 32-bit Raspberry Pi OS and Pi Zero
+- `hemiola_<version>-1_arm64.deb` for 64-bit Raspberry Pi OS
+- `hemiola_<version>-1_armhf.deb` for 32-bit Raspberry Pi OS and Pi Zero
 
-Unzip the Raspberry Pi artifact, install it with apt, and reboot:
+Download the chosen deb and `SHA256SUMS` into the same directory, replace
+`<version>` and `<arch>` with the downloaded file's values, verify the
+checksum, install with apt, and reboot:
 
 ```bash
-unzip hemiola-<arch>-deb.zip
-sudo apt install ./hemiola_*.deb
+curl -fLO https://github.com/erichlf/hemiola/releases/latest/download/SHA256SUMS &&
+sha256sum -c --ignore-missing SHA256SUMS &&
+sudo apt install ./hemiola_<version>-1_<arch>.deb &&
 sudo reboot
 ```
 
