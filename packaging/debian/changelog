@@ -1,3 +1,9 @@
+hemiola (0.1.1-1) unstable; urgency=medium
+
+  * Remove the unintended mnpu chord. Upstream GitHub issue #97.
+
+ -- Erich L Foster <erichlf@gmail.com>  Sat, 26 Dec 2026 16:45:00 +0000
+
 hemiola (0.1.0-1) unstable; urgency=medium
 
   * Release 0.1.0. Upstream GitHub issue #89.
