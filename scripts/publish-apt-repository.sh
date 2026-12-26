@@ -53,6 +53,7 @@ build_repository() {
 		gpg --homedir "$gnupg" --batch --import >/dev/null 2>&1; then
 		fail "failed to import HEMIOLA_APT_SIGNING_KEY"
 	fi
+	unset HEMIOLA_APT_SIGNING_KEY
 	local fingerprint
 	fingerprint="$(gpg --homedir "$gnupg" --batch --with-colons --list-secret-keys 2>/dev/null |
 		awk -F: '$1 == "fpr" { print $10; exit }')"
@@ -189,15 +190,15 @@ verify_attempt() {
 	local dir="$1" base_url="$2" attempt="$3"
 	local query="?attempt=$attempt"
 	curl -fsSL --proto '=https' --tlsv1.2 -H 'Cache-Control: no-cache' \
-		-o "$dir/hemiola.gpg" "${base_url}hemiola.gpg$query"
+		-o "$dir/hemiola.gpg" "${base_url}hemiola.gpg$query" || return 1
 	curl -fsSL --proto '=https' --tlsv1.2 -H 'Cache-Control: no-cache' \
-		-o "$dir/InRelease" "${base_url}dists/stable/InRelease$query"
+		-o "$dir/InRelease" "${base_url}dists/stable/InRelease$query" || return 1
 	curl -fsSL --proto '=https' --tlsv1.2 -H 'Cache-Control: no-cache' \
-		-o "$dir/Release" "${base_url}dists/stable/Release$query"
+		-o "$dir/Release" "${base_url}dists/stable/Release$query" || return 1
 	curl -fsSL --proto '=https' --tlsv1.2 -H 'Cache-Control: no-cache' \
-		-o "$dir/Release.gpg" "${base_url}dists/stable/Release.gpg$query"
-	gpgv --keyring "$dir/hemiola.gpg" "$dir/InRelease"
-	gpgv --keyring "$dir/hemiola.gpg" "$dir/Release.gpg" "$dir/Release"
+		-o "$dir/Release.gpg" "${base_url}dists/stable/Release.gpg$query" || return 1
+	gpgv --keyring "$dir/hemiola.gpg" "$dir/InRelease" || return 1
+	gpgv --keyring "$dir/hemiola.gpg" "$dir/Release.gpg" "$dir/Release" || return 1
 
 	local arch
 	for arch in arm64 armhf; do
@@ -207,10 +208,10 @@ verify_attempt() {
 			"$aptdir/etc/apt/preferences.d" \
 			"$aptdir/var/lib/apt/lists/partial" \
 			"$aptdir/var/cache/apt/archives/partial" \
-			"$aptdir/var/lib/dpkg"
-		: >"$aptdir/var/lib/dpkg/status"
+			"$aptdir/var/lib/dpkg" || return 1
+		: >"$aptdir/var/lib/dpkg/status" || return 1
 		printf 'deb [signed-by=%s] %s stable main\n' \
-			"$dir/hemiola.gpg" "$base_url" >"$aptdir/etc/apt/sources.list"
+			"$dir/hemiola.gpg" "$base_url" >"$aptdir/etc/apt/sources.list" || return 1
 		apt-get \
 			-o Dir="$aptdir" \
 			-o Dir::Etc::sourcelist="$aptdir/etc/apt/sources.list" \
@@ -220,9 +221,10 @@ verify_attempt() {
 			-o APT::Sandbox::User="$(id -un)" \
 			-o Acquire::Languages=none \
 			-o Debug::NoLocking=1 \
-			update
-		compgen -G "$aptdir/var/lib/apt/lists/*_binary-${arch}_Packages" >/dev/null
+			update || return 1
+		compgen -G "$aptdir/var/lib/apt/lists/*_binary-${arch}_Packages" >/dev/null || return 1
 	done
+	return 0
 }
 
 verify_repository() {
@@ -236,7 +238,7 @@ verify_repository() {
 	while [ "$attempt" -le "$attempts" ]; do
 		local dir="$work/attempt-$attempt"
 		mkdir -p "$dir"
-		if (set -e; verify_attempt "$dir" "$base_url" "$attempt"); then
+		if verify_attempt "$dir" "$base_url" "$attempt"; then
 			return 0
 		fi
 		if [ "$attempt" -lt "$attempts" ]; then

@@ -12,22 +12,28 @@ Raspberry Pi Zero.
 
 ### APT repository
 
-Add the Hemiola APT repository on Raspberry Pi OS:
+Download and install the repository keyring:
 
 ```bash
 sudo install -d -m 0755 /usr/share/keyrings
 curl -fsSL https://erichlf.github.io/hemiola/hemiola.gpg |
   sudo tee /usr/share/keyrings/hemiola.gpg >/dev/null
 gpg --show-keys --with-fingerprint /usr/share/keyrings/hemiola.gpg
+```
+
+The fingerprint printed by `gpg --show-keys --with-fingerprint` must match
+`<HEMIOLA_APT_KEY_FINGERPRINT>`. If it does not match, stop and remove
+`/usr/share/keyrings/hemiola.gpg`.
+
+Then add the repository, install Hemiola, and reboot:
+
+```bash
 echo 'deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/hemiola/ stable main' |
   sudo tee /etc/apt/sources.list.d/hemiola.list
 sudo apt update
 sudo apt install hemiola
 sudo reboot
 ```
-
-The fingerprint printed by `gpg --show-keys --with-fingerprint` must match
-`<HEMIOLA_APT_KEY_FINGERPRINT>` before you run `sudo apt update`.
 
 ### Direct deb download
 

@@ -234,36 +234,13 @@ jobs:
   publish-apt:
     if: startsWith(github.ref, 'refs/tags/')
     needs: release
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Install APT publishing tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apt-utils gnupg
-      - name: Build APT repository tree
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEMIOLA_APT_SIGNING_KEY: ${{ secrets.HEMIOLA_APT_SIGNING_KEY }}
-        run: ./scripts/publish-apt-repository.sh build "${GITHUB_REF_NAME#v}" site
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: site
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      - name: Verify live APT repository
-        run: ./scripts/publish-apt-repository.sh verify
+    uses: ./.github/workflows/publish-apt-job.yml
+    with:
+      version: ${{ github.ref_name }}
+      strip_v: true
+    secrets:
+      HEMIOLA_APT_SIGNING_KEY: ${{ secrets.HEMIOLA_APT_SIGNING_KEY }}

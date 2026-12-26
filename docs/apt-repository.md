@@ -82,52 +82,67 @@ Pushing a `v*` tag runs the `CMake` workflow:
 1. `package` builds the `arm64` and `armhf` debs in Debian Bullseye.
 2. `release` validates the tag version and creates the GitHub Release
    `vX.Y.Z` with both debs and `SHA256SUMS`.
-3. `publish-apt` runs after `release`, passes `${GITHUB_REF_NAME#v}` to
+3. `publish-apt` runs after `release` and calls the reusable workflow
+   `.github/workflows/publish-apt-job.yml` with the tag name and
+   `strip_v: true`. That workflow strips the leading `v`, passes the version to
    `scripts/publish-apt-repository.sh build`, uploads the `site` directory as
    the Pages artifact, deploys it, and runs the live `verify` step.
 
-The `publish-apt` job reads `HEMIOLA_APT_SIGNING_KEY` only in its build step.
-The manual workflow runs the same build, deploy, and verify steps and passes
-its version input to the script. Only those two workflows read the secret.
+The reusable workflow holds the shared checkout, tool install, build, deploy,
+and verify steps. The tag caller passes the tag name with its leading `v` and
+`strip_v: true`; the manual caller passes its `version` input with the default
+`strip_v: false`. Both callers grant `contents: read`, `pages: write`, and
+`id-token: write` and pass `HEMIOLA_APT_SIGNING_KEY` as a workflow-call
+secret. Only the tag publish job and the manual publish workflow read the
+secret, and the reusable workflow exposes it only in the build step.
 
 ## Enable GitHub Pages
 
 Enable Pages once before the first publish. In the repository settings, open
 **Pages** and set **Build and deployment** -> **Source** to **GitHub Actions**.
 
-Both publishing workflows declare the permissions the deployment needs:
-`contents: read` for checkout and `gh release download`, `pages: write`, and
-`id-token: write`. They use the `github-pages` environment and the `pages`
-concurrency group with `cancel-in-progress: false`, so a tag publish and a
-manual publish cannot race.
+The caller jobs declare the permissions the deployment needs: `contents: read`
+for checkout and `gh release download`, `pages: write`, and `id-token: write`.
+The reusable workflow's publish job uses the `github-pages` environment and
+the `pages` concurrency group with `cancel-in-progress: false`, so a tag
+publish and a manual publish cannot race.
 
 ## Signing key
 
 Create one dedicated sign-only Ed25519 signing key outside CI, with no expiry
 date and no passphrase. Do not reuse a personal GPG key. Run the commands in a
-temporary GnuPG home or another trusted offline environment:
+private temporary directory with `umask 077`, or another trusted offline
+environment:
 
 ```bash
+umask 077
 export GNUPGHOME="$(mktemp -d)"
+key_export="$(mktemp -d)"
 gpg --batch --pinentry-mode loopback --passphrase '' \
   --quick-generate-key "Hemiola APT Repository Signing Key" ed25519 sign never
-gpg --armor --export-secret-keys > hemiola-apt-signing-key.asc
-gpg --show-keys --with-fingerprint hemiola-apt-signing-key.asc
+gpg --armor --export-secret-keys >"$key_export/hemiola-apt-signing-key.asc"
+gpg --show-keys --with-fingerprint "$key_export/hemiola-apt-signing-key.asc"
 ```
 
-The last command prints the public key fingerprint. Replace
-`<HEMIOLA_APT_KEY_FINGERPRINT>` with that fingerprint in
-[README.md](../README.md) and in this document, keeping the placeholder only
-until the key exists.
+The last command prints the public key fingerprint. Put that fingerprint in
+the `Fingerprint:` value below and replace the fingerprint placeholder in
+[README.md](../README.md).
 
-Store the contents of `hemiola-apt-signing-key.asc` as the GitHub Actions
-repository secret `HEMIOLA_APT_SIGNING_KEY` (for example, with
-`gh secret set HEMIOLA_APT_SIGNING_KEY < hemiola-apt-signing-key.asc` or in
-**Settings** -> **Secrets and variables** -> **Actions**). Keep an offline
-backup of that armored private key outside the repository, such as on
-encrypted media or in a password manager. Do not commit it. Remove the
-temporary key export and temporary GnuPG home after storing the secret and
-backup.
+Fingerprint: <HEMIOLA_APT_KEY_FINGERPRINT>
+
+Store the contents of `$key_export/hemiola-apt-signing-key.asc` as the GitHub
+Actions repository secret `HEMIOLA_APT_SIGNING_KEY` (for example, with
+`gh secret set HEMIOLA_APT_SIGNING_KEY < "$key_export/hemiola-apt-signing-key.asc"`
+or in **Settings** -> **Secrets and variables** -> **Actions**). Keep an
+offline backup of that armored private key outside the repository, such as on
+encrypted media or in a password manager. Do not commit it. As soon as the
+secret and offline backup are stored, delete the export and temporary GnuPG
+home:
+
+```bash
+rm -rf "$key_export" "$GNUPGHOME"
+unset GNUPGHOME
+```
 
 Only the tag publish job and the manual publish workflow read
 `HEMIOLA_APT_SIGNING_KEY`. The script imports it into a temporary GnuPG home,
@@ -169,8 +184,9 @@ If the signing key is suspected to have leaked:
    armored private key, keep its offline backup, and retire the old key.
 3. Run the manual publish workflow for the newest published version. The tree
    redeploys with the new `hemiola.gpg` and fresh signatures from the new key.
-4. Replace `<HEMIOLA_APT_KEY_FINGERPRINT>` in [README.md](../README.md) and in
-   this document with the new fingerprint.
+4. Replace the `Fingerprint:` value in the Signing key section and the
+   fingerprint placeholder in [README.md](../README.md) with the new
+   fingerprint.
 5. Tell users to replace `/usr/share/keyrings/hemiola.gpg` by rerunning the
    keyring download step and then run `sudo apt update`.
 
@@ -198,8 +214,9 @@ push it out of the pool.
 4. Confirm the `v0.1.0` GitHub Release exists with both debs and
    `SHA256SUMS`. The tag workflow publishes that Release; do not recreate the
    Release or re-push the `v0.1.0` tag.
-5. Replace `<HEMIOLA_APT_KEY_FINGERPRINT>` in [README.md](../README.md) and in
-   this document with the new key fingerprint.
+5. Replace the `Fingerprint:` value in the Signing key section and the
+   fingerprint placeholder in [README.md](../README.md) with the new key
+   fingerprint.
 6. Run the manual publish workflow with version `0.1.0` from the default
    branch.
 7. Verify the live repository:
@@ -211,8 +228,9 @@ push it out of the pool.
    - `gpgv --keyring hemiola.gpg InRelease` and
      `gpgv --keyring hemiola.gpg Release.gpg Release` accept the live
      metadata using the downloaded `hemiola.gpg`.
-   - `gpg --show-keys --with-fingerprint hemiola.gpg` matches the fingerprint
-     in [README.md](../README.md) and this document.
+   - `gpg --show-keys --with-fingerprint hemiola.gpg` matches the `Fingerprint:`
+     value in the Signing key section and the fingerprint in
+     [README.md](../README.md).
    - A clean apt source with
      `deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/hemiola/ stable main`
      passes `apt update`, and `apt-cache policy hemiola` shows `0.1.0-1` as
@@ -227,11 +245,13 @@ push it out of the pool.
 ## Local fixture test
 
 `tests/publish-apt-repository.sh` is a standalone test that builds fixture
-releases, injects a fake `gh` and a temporary Ed25519 key, runs `build 0.4.0`,
-and checks pool pruning, package indexes, `Release` checksums, signatures, and
-rejection cases. It needs no GitHub access, Pages deployment, or real secret.
-It requires `dpkg-deb`, `dpkg-scanpackages` (`dpkg-dev`), `apt-ftparchive`
-(`apt-utils`), and `gnupg` (`gpg` and `gpgv`). Run it from the repository root:
+releases, injects fake `gh`, `curl`, and `apt-get` commands and a temporary
+Ed25519 key, runs `build 0.4.0` and `verify` against the fixture site, and
+checks pool pruning, package indexes, `Release` checksums, signatures,
+rejection cases, and verification failure cases. It needs no GitHub access,
+Pages deployment, network, or real secret. It requires `dpkg-deb`,
+`dpkg-scanpackages` (`dpkg-dev`), `apt-ftparchive` (`apt-utils`), and `gnupg`
+(`gpg` and `gpgv`). Run it from the repository root:
 
 ```bash
 bash tests/publish-apt-repository.sh

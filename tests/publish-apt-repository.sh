@@ -210,6 +210,110 @@ gpgv --keyring "$site/hemiola.gpg" "$site/dists/stable/Release.gpg" \
 	fail "gpgv rejected Release.gpg"
 pass
 
+cat >"$fakebin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+out=""
+url=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-o)
+		out="$2"
+		shift 2
+		;;
+	-H | --proto)
+		shift 2
+		;;
+	-*)
+		shift
+		;;
+	*)
+		url="$1"
+		shift
+		;;
+	esac
+done
+if [ -z "$out" ] || [ -z "$url" ]; then
+	echo "fake curl: missing -o or URL" >&2
+	exit 2
+fi
+clean="${url%%\?*}"
+path="${clean#*/hemiola/}"
+src="$FAKE_CURL_SITE/$path"
+if [ ! -f "$src" ]; then
+	echo "fake curl: 404 $path" >&2
+	exit 22
+fi
+cp "$src" "$out"
+EOF
+cat >"$fakebin/apt-get" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+aptdir=""
+arch=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-o)
+		opt="$2"
+		case "$opt" in
+		Dir=*)
+			aptdir="${opt#Dir=}"
+			;;
+		APT::Architecture=*)
+			arch="${opt#APT::Architecture=}"
+			;;
+		esac
+		shift 2
+		;;
+	*)
+		shift
+		;;
+	esac
+done
+if [ -z "$aptdir" ] || [ -z "$arch" ]; then
+	echo "fake apt-get: missing Dir or APT::Architecture" >&2
+	exit 2
+fi
+if [ "${FAKE_APT_FAIL_ARCH:-}" = "$arch" ]; then
+	echo "fake apt-get: failing $arch" >&2
+	exit 100
+fi
+mkdir -p "$aptdir/var/lib/apt/lists"
+: >"$aptdir/var/lib/apt/lists/fake_binary-${arch}_Packages"
+EOF
+chmod +x "$fakebin/curl" "$fakebin/apt-get"
+
+verify_base_url='https://apt.test/hemiola/'
+if ! VERIFY_ATTEMPTS=1 VERIFY_DELAY=0 FAKE_CURL_SITE="$site" \
+	"$script" verify "$verify_base_url" >"$tmp/output" 2>&1; then
+	fail "verify failed against valid fixture site: $(cat "$tmp/output")"
+fi
+pass
+
+missing_release_gpg_site="$tmp/site-missing-release-gpg"
+cp -a "$site" "$missing_release_gpg_site"
+rm "$missing_release_gpg_site/dists/stable/Release.gpg"
+if VERIFY_ATTEMPTS=1 VERIFY_DELAY=0 FAKE_CURL_SITE="$missing_release_gpg_site" \
+	"$script" verify "$verify_base_url" >"$tmp/output" 2>&1; then
+	fail "verify succeeded with missing Release.gpg"
+fi
+pass
+
+corrupt_release_gpg_site="$tmp/site-corrupt-release-gpg"
+cp -a "$site" "$corrupt_release_gpg_site"
+printf 'corrupt release signature\n' >"$corrupt_release_gpg_site/dists/stable/Release.gpg"
+if VERIFY_ATTEMPTS=1 VERIFY_DELAY=0 FAKE_CURL_SITE="$corrupt_release_gpg_site" \
+	"$script" verify "$verify_base_url" >"$tmp/output" 2>&1; then
+	fail "verify succeeded with corrupted Release.gpg"
+fi
+pass
+
+if VERIFY_ATTEMPTS=1 VERIFY_DELAY=0 FAKE_CURL_SITE="$site" FAKE_APT_FAIL_ARCH=arm64 \
+	"$script" verify "$verify_base_url" >"$tmp/output" 2>&1; then
+	fail "verify succeeded when arm64 apt-get update failed"
+fi
+pass
+
 expect_failure_without_output() {
 	local label="$1" out="$2"
 	shift 2
