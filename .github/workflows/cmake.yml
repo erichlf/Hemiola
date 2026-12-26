@@ -3,6 +3,7 @@ name: CMake
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -18,6 +19,7 @@ jobs:
     # The CMake configure and build commands are platform agnostic and should work equally well on Windows or Mac.
     # You can convert this to a matrix build if you need cross-platform coverage.
     # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -44,6 +46,7 @@ jobs:
         run: ctest -C ${{env.BUILD_TYPE}}
 
   sanitizers:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -72,6 +75,7 @@ jobs:
         run: ctest --output-on-failure
 
   valgrind:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     env:
       BUILD_TYPE: RelWithDebInfo
@@ -156,3 +160,73 @@ jobs:
         with:
           name: hemiola-${{ matrix.arch }}-deb
           path: build-${{ matrix.arch }}/hemiola_*.deb
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate release version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]; then
+            echo "::error::tag '$tag' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+
+          project_version="$(sed -n 's/^[[:space:]]*project(hemiola VERSION \([^ )]*\).*/\1/p' CMakeLists.txt | head -n 1)"
+          changelog_version="$(sed -n '1s/^hemiola (\([^)]*\)).*/\1/p' packaging/debian/changelog)"
+
+          if [ "$project_version" != "$version" ]; then
+            echo "::error::tag version $version differs from CMakeLists.txt project version '$project_version'"
+            exit 1
+          fi
+          if [ "$changelog_version" != "${version}-1" ]; then
+            echo "::error::tag version $version differs from top changelog version '$changelog_version' (expected ${version}-1)"
+            exit 1
+          fi
+
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: hemiola-arm64-deb
+          path: dist
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: hemiola-armhf-deb
+          path: dist
+
+      - name: Verify packages and create checksums
+        run: |
+          arm64="hemiola_${RELEASE_VERSION}-1_arm64.deb"
+          armhf="hemiola_${RELEASE_VERSION}-1_armhf.deb"
+          shopt -s nullglob
+          files=(dist/*)
+          if [ "${#files[@]}" -ne 2 ] || [ ! -f "dist/$arm64" ] || [ ! -f "dist/$armhf" ]; then
+            echo "::error::expected exactly dist/$arm64 and dist/$armhf"
+            exit 1
+          fi
+          (cd dist && sha256sum "$arm64" "$armhf" > SHA256SUMS && sha256sum -c SHA256SUMS)
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/hemiola_${RELEASE_VERSION}-1_arm64.deb" \
+            "dist/hemiola_${RELEASE_VERSION}-1_armhf.deb" \
+            "dist/SHA256SUMS" \
+            --verify-tag \
+            --generate-notes \
+            --latest
