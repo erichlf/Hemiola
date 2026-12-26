@@ -10,6 +10,27 @@ Raspberry Pi Zero.
 
 ## Quick Start
 
+### APT repository
+
+Add the Hemiola APT repository on Raspberry Pi OS:
+
+```bash
+sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://erichlf.github.io/hemiola/hemiola.gpg |
+  sudo tee /usr/share/keyrings/hemiola.gpg >/dev/null
+gpg --show-keys --with-fingerprint /usr/share/keyrings/hemiola.gpg
+echo 'deb [signed-by=/usr/share/keyrings/hemiola.gpg] https://erichlf.github.io/hemiola/ stable main' |
+  sudo tee /etc/apt/sources.list.d/hemiola.list
+sudo apt update
+sudo apt install hemiola
+sudo reboot
+```
+
+The fingerprint printed by `gpg --show-keys --with-fingerprint` must match
+`<HEMIOLA_APT_KEY_FINGERPRINT>` before you run `sudo apt update`.
+
+### Direct deb download
+
 Download the deb for your Raspberry Pi target from the
 [latest release](https://github.com/erichlf/hemiola/releases/latest):
 
@@ -71,6 +92,8 @@ for setup, service commands, and settings details.
   64-bit Raspberry Pi OS and the Pi Zero.
 - [Setting Up HID and Running Hemiola](docs/hid.md): HID setup, deb install,
   running as a service or in the foreground, logs, and the settings dashboard.
+- [APT Repository](docs/apt-repository.md): repository layout, signing key,
+  publishing, recovery, and rotation.
 
 ## License
 

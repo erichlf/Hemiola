@@ -1,6 +1,6 @@
 # Building Hemiola
 
-[Back to readme](../README.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md) | [Setting Up HID and Running Hemiola](hid.md)
+[Back to readme](../README.md) | [Cross-compiling for Raspberry Pi](cross-compiling.md) | [Setting Up HID and Running Hemiola](hid.md) | [APT Repository](apt-repository.md)
 
 ## Build Dependencies
 
@@ -127,6 +127,8 @@ files still exist, and keeps both `/etc/hemiola/settings.yml` and
 `/home/pi/hemiola/settings.yml`.
 On a host without a running systemd the package still configures and skips the
 systemd calls.
+
+Published packages are served from the [Hemiola APT repository](apt-repository.md).
 
 ## Testing
 
