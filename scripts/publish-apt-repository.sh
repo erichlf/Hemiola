@@ -228,7 +228,7 @@ verify_attempt() {
 }
 
 verify_repository() {
-	local base_url="${1:-https://erichlf.github.io/hemiola/}"
+	local base_url="${1:-https://erichlf.github.io/Hemiola/}"
 	base_url="${base_url%/}/"
 	require_tool curl gpgv apt-get
 	local attempts="${VERIFY_ATTEMPTS:-12}"
