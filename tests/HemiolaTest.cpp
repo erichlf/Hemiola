@@ -526,6 +526,7 @@ TEST_F ( HemiolaTest, handleEventEmitsUnmatchedKeysOnce )
     EXPECT_EQ ( pressedKeys ( *h.output ), expected );
 }
 
+// Name predates the blanket-rule change; this test now pins the unmatched skip of timer output.
 TEST_F ( HemiolaTest, runEmitsSpecialCharacterForUnmatchedChord )
 {
     HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n" };
@@ -595,6 +596,7 @@ TEST_F ( HemiolaTest, matchedControlSpecialStillEmitsWord )
     EXPECT_EQ ( pressedKeys ( *h.output ), expected );
 }
 
+// Name predates the blanket-rule change; this test now pins the unmatched skip of timer output.
 TEST_F ( HemiolaTest, unmatchedReplayStillCoversPrintableSpecialAndTab )
 {
     HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n" };
@@ -608,6 +610,7 @@ TEST_F ( HemiolaTest, unmatchedReplayStillCoversPrintableSpecialAndTab )
     EXPECT_TRUE ( h.output->reports().empty() );
 }
 
+// Name predates the blanket-rule change; this test now pins forwarded-only reports with no replay.
 TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
 {
     HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n" };
@@ -625,6 +628,7 @@ TEST_F ( HemiolaTest, repeatedCapturedKeyEmitsRepeatedBackspacesAndReplay )
     EXPECT_EQ ( pressedKeys ( *h.output ), expected );
 }
 
+// Name predates the blanket-rule change; this test now pins the forwarded-only modified report.
 TEST_F ( HemiolaTest, unmatchedReplayPreservesModifiers )
 {
     HemiolaHarness h { "past: \",\"\nchords:\n  begin: bg\n" };
