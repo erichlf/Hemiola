@@ -354,8 +354,8 @@ void hemiola::Hemiola::run()
 
                         std::string base;
                         std::string specials;
-                        unsigned int rawLength = 0;
-                        std::vector<std::pair<unsigned int, uint8_t>> rawKeys;
+                        unsigned int backspaceCount = 0;
+                        std::vector<std::pair<unsigned int, uint8_t>> suppressedKeys;
                         for ( const auto& e : expired ) {
                             const auto name = m_KeyChords->specialName ( e.keyCode );
                             const auto keyText = m_KeyTable->charKeys ( e.keyCode );
@@ -367,8 +367,9 @@ void hemiola::Hemiola::run()
                             }
 
                             // Erase only printable keys and non-special space/enter/tab that the
-                            // host saw. Replay those plus suppressed control specials; other <...>
-                            // tokens are neither counted nor replayed.
+                            // host saw, emitting backspaces only on word != chord. Replay only
+                            // suppressed control specials, which the host never saw; other <...>
+                            // tokens and modifiers are neither counted nor replayed.
                             const bool printable = !keyText.empty() && keyText.front() != '<';
                             const bool rawControl = keyText == "<SPACE/>" || keyText == "<ENTER/>"
                                                     || keyText == "<TAB/>";
@@ -377,11 +378,11 @@ void hemiola::Hemiola::run()
                             if ( printable || ( rawControl && name.empty() ) ) {
                                 const unsigned int unit
                                     = printable ? static_cast<unsigned int> ( keyText.size() ) : 1u;
-                                rawLength += unit * e.count;
+                                backspaceCount += unit * e.count;
                             }
-                            if ( printable || rawControl || suppressedControlSpecial ) {
+                            if ( suppressedControlSpecial ) {
                                 for ( unsigned int i = 0; i < e.count; ++i ) {
-                                    rawKeys.emplace_back ( e.keyCode, e.modifiers );
+                                    suppressedKeys.emplace_back ( e.keyCode, e.modifiers );
                                 }
                             }
                         }
@@ -393,15 +394,14 @@ void hemiola::Hemiola::run()
                         const std::string chord = base + specials;
                         const std::string word = m_KeyChords->getWord ( chord );
                         try {
-                            for ( unsigned int i = 0; i < rawLength; ++i ) {
-                                emitBackspace();
-                            }
-
                             if ( word == chord ) {
-                                for ( const auto& [keyCode, mods] : rawKeys ) {
+                                for ( const auto& [keyCode, mods] : suppressedKeys ) {
                                     emitKey ( keyCode, mods );
                                 }
                             } else {
+                                for ( unsigned int i = 0; i < backspaceCount; ++i ) {
+                                    emitBackspace();
+                                }
                                 for ( const auto& charKey : word ) {
                                     emitKey ( m_KeyTable->getKeyCode ( std::string ( 1, charKey ) ),
                                               0 );
