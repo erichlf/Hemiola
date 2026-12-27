@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.12)
 
-project(hemiola VERSION 0.1.1)
+project(hemiola VERSION 0.2.0)
 
 set(PROJECT_HOMEPAGE_URL "https://github.com/erichlf/Hemiola")
 

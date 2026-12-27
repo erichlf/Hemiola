@@ -1,3 +1,9 @@
+hemiola (0.2.0-1) unstable; urgency=medium
+
+  * Fix duplicate key entry when no chord matches. Upstream GitHub issue #99.
+
+ -- Erich L Foster <erichlf@gmail.com>  Sun, 27 Dec 2026 13:45:00 +0000
+
 hemiola (0.1.1-1) unstable; urgency=medium
 
   * Remove the unintended mnpu chord. Upstream GitHub issue #97.
